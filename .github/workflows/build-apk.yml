@@ -1,8 +1,9 @@
 name: Build TradeLog APK
 
+# Sadece elle çalışır (Actions → Build TradeLog APK → Run workflow).
+# index.html değişiklikleri için APK'yı yeniden derlemeye gerek yok:
+# uygulama siteyi canlı açtığı için güncellemeler otomatik gelir.
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
 
 jobs:
@@ -18,8 +19,11 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Setup Android SDK (runner'da hazır gelen SDK)
+        run: |
+          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
+          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          echo "$ANDROID_SDK_ROOT/platform-tools" >> $GITHUB_PATH
 
       - name: Accept Android licenses
         run: yes | sdkmanager --licenses || true
