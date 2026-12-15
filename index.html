@@ -379,19 +379,6 @@
   .mistake-plus { font-size: 18px; color: var(--muted); font-weight: 300; flex: 0 0 auto; }
   .mistake-item.selected .mistake-plus { color: var(--red); transform: rotate(45deg); display: inline-block; }
   .mistake-item[data-val="Hatasız"].selected .mistake-plus { color: var(--green); }
-
-  /* SETTINGS */
-  .set-hint { color: var(--muted); font-weight: 400; text-transform: none; letter-spacing: 0; font-size: 10px; }
-  textarea.set-list { height: 120px; font-size: 13px; line-height: 1.5; resize: vertical; font-family: 'Syne', sans-serif; }
-  .set-sym-row { display: grid; grid-template-columns: 70px 1fr; gap: 8px; align-items: center; margin-bottom: 6px; }
-  .set-sym-row span { font-size: 11px; font-weight: 700; color: #b0b0c8; text-transform: uppercase; letter-spacing: 0.5px; }
-  .set-sym-row input { padding: 8px 10px; font-size: 13px; }
-  #settings-modal .set-compact { padding: 8px 12px; font-size: 14px; height: 38px; }
-  #settings-modal .form-group { margin-bottom: 9px; }
-  #settings-modal .form-section { margin-bottom: 14px; }
-  .strat-label { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 500; }
-  .card-r { font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; margin-top: 2px; }
-  .calc-btn { font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 6px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; margin-left: 8px; }
 </style>
 </head>
 <body>
@@ -401,8 +388,8 @@
     <div class="logo" style="display:flex;align-items:center;gap:0"><img src="data:image/png;base64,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" style="height:36px;width:auto" alt="TradeLog"></div>
     <div style="display:flex;gap:8px">
       <button class="btn-export" id="sync-btn" onclick="syncButtonClick()">☁ GİRİŞ</button>
+      <button class="btn-export" onclick="resetAllData()" style="border-color:var(--muted);color:var(--muted)">🗑 SIFIRLA</button>
       <button class="btn-export" onclick="exportToExcel()">↓ EXCEL</button>
-      <button class="btn-export" onclick="openSettings()" title="Ayarlar" style="border-color:var(--muted);color:var(--text);padding:7px 10px">⚙</button>
     </div>
   </div>
   <div class="stats-bar">
@@ -507,7 +494,56 @@
       <div class="form-title">🧠 Strateji & Psikoloji</div>
       <div class="form-group">
         <label>Strateji / Setup <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:10px">(birden fazla seçilebilir)</span></label>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px" id="strategy-checkboxes"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px" id="strategy-checkboxes">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Breakout" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Breakout
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="MSB Backtest" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> MSB Backtest
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Destek/Direnç" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Destek/Direnç
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" id="strategy-fib-cb" value="Fibonacci" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Fibonacci
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="EMA Crossover" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> EMA Crossover
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Kırılım Backtest" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Kırılım Backtest
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="VWAP" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> VWAP
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="SFP" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> SFP
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="RSI Uyumsuzluğu" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> RSI Uyumsuzluğu
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="News Trade" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> CVD Uyumsuzluğu
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Haftalık H/L Likidite" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Haftalık H/L Likidite
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Hacim Uyumsuzluğu" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Hacim Uyumsuzluğu
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="POC" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> POC
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="nPOC" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> nPOC
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Trend Takibi" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Trend Takibi
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Diğer" id="strategy-other-cb" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Diğer
+          </label>
+        </div>
         <div id="strategy-fib-field" style="display:none;margin-top:10px">
           <label style="font-size:10px;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted);font-weight:600;display:block;margin-bottom:6px">📐 Fibonacci Seviyesi</label>
           <div style="display:flex;flex-wrap:wrap;gap:6px">
@@ -528,7 +564,19 @@
       </div>
       <div class="form-group">
         <label>Duygusal Durum</label>
-        <select id="f-emotion" style="font-size:14px"><option value="">Duygu seç...</option></select>
+        <select id="f-emotion" style="font-size:14px">
+          <option value="">Duygu seç...</option>
+          <option value="Özgüvenli">😎 Özgüvenli</option>
+          <option value="Nötr">😐 Nötr</option>
+          <option value="Endişeli">😟 Endişeli</option>
+          <option value="Korkulu">😰 Korkulu</option>
+          <option value="Açgözlü">🤑 Açgözlü</option>
+          <option value="Sinirli">😠 Sinirli</option>
+          <option value="Coşkulu">🤩 Coşkulu</option>
+          <option value="Sabırsız">😤 Sabırsız</option>
+          <option value="Sakin">🧘 Sakin</option>
+          <option value="Kararsız">😕 Kararsız</option>
+        </select>
       </div>
       <div class="form-group">
         <label>Setup Kalitesi</label>
@@ -597,10 +645,6 @@
           </div>
         </div>
         
-        <div class="form-group">
-          <label>Komisyon / Fee ($) <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:10px">(opsiyonel · giriş + çıkış toplamı)</span></label>
-          <input type="number" id="f-fee" placeholder="0" step="any" min="0" oninput="recalcEntry()" style="padding:9px 12px;font-size:13px">
-        </div>
         <div class="calc-box" id="entry-calc-box" style="margin-top:8px">
           <div class="calc-empty">Çıkış fiyatı gir → Sonuç ve P&L otomatik hesaplanır</div>
         </div>
@@ -638,7 +682,68 @@
 
           <div class="form-group" style="margin-bottom:11px">
             <label>⚠️ Yapılan Hatalar <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:10px">(birden fazla seçilebilir)</span></label>
-            <div style="margin-top:8px" id="inline-mistake-list"></div>
+            <div style="margin-top:8px" id="inline-mistake-list">
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Hatasız">
+                <span class="mistake-name" style="color:var(--green)">✓ Hatasız</span>
+                <span class="mistake-desc" style="color:var(--muted)">Mükemmel uygulama</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="FOMO">
+                <span class="mistake-name">FOMO</span>
+                <span class="mistake-desc">Kaçırma korkusuyla girilen trade</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Erken Çıkış">
+                <span class="mistake-name">Erken Çıkış</span>
+                <span class="mistake-desc">Hedef beklemeden çıkıldı</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Geç Çıkış">
+                <span class="mistake-name">Geç Çıkış</span>
+                <span class="mistake-desc">Stop veya hedefi kaçırdın</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Overtrading">
+                <span class="mistake-name">Overtrading</span>
+                <span class="mistake-desc">Çok fazla trade</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Plansız">
+                <span class="mistake-name">Plansız</span>
+                <span class="mistake-desc">Plan olmadan girilen trade</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="İntikam">
+                <span class="mistake-name">İntikam</span>
+                <span class="mistake-desc">Kayıptan sonra intikam tradesi</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Yanlış Pozisyon">
+                <span class="mistake-name">Yanlış Pozisyon</span>
+                <span class="mistake-desc">Pozisyon boyutu hatalı</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Hatalı SL/TP Planı">
+                <span class="mistake-name">Hatalı SL/TP Planı</span>
+                <span class="mistake-desc">SL/TP seviyeleri yanlış planlandı</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Stop Yok Sayıldı">
+                <span class="mistake-name">Stop Yok Sayıldı</span>
+                <span class="mistake-desc">Stop loss taşındı/kaldırıldı</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Duygusal">
+                <span class="mistake-name">Duygusal</span>
+                <span class="mistake-desc">Duygusal karar</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Kötü Zamanlama">
+                <span class="mistake-name">Kötü Zamanlama</span>
+                <span class="mistake-desc">Yanlış zaman diliminde giriş</span>
+                <span class="mistake-plus">+</span>
+              </div>
+            </div>
           </div>
 
           <div class="form-group" style="margin-bottom:11px">
@@ -725,10 +830,6 @@
         <div class="a-sub" id="a-worst-sym">—</div>
       </div>
       <div class="analytics-card full">
-        <div class="a-label">📐 R Analizi (sonuç ÷ başlangıç riski)</div>
-        <div id="r-breakdown" style="margin-top:8px"></div>
-      </div>
-      <div class="analytics-card full">
         <div class="a-label">📈 Equity Curve (Kümülatif P&L)</div>
         <div id="equity-curve" style="margin-top:10px"></div>
       </div>
@@ -778,7 +879,6 @@
         <div class="form-group"><label>Kapanış Fiyatı</label><input type="number" id="cf-exit" placeholder="0.00" step="any" oninput="recalcClose()"></div>
         <div class="form-group"><label>Kapanış Tarihi</label><input type="date" id="cf-date"></div>
       </div>
-      <div class="form-group" style="margin-bottom:11px"><label>Komisyon / Fee ($) <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:10px">(opsiyonel)</span></label><input type="number" id="cf-fee" placeholder="0" step="any" min="0" oninput="recalcClose()"></div>
 
       <div class="calc-box" id="close-calc-box" style="margin-bottom:16px">
         <div class="calc-empty">Kapanış fiyatı gir → P&L ve sonuç otomatik hesaplanır</div>
@@ -816,7 +916,68 @@
 
       <div class="form-group" style="margin-bottom:11px">
         <label>⚠️ Yapılan Hatalar <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:10px">(birden fazla seçilebilir)</span></label>
-        <div style="margin-top:8px" id="mistake-list"></div>
+        <div style="margin-top:8px" id="mistake-list">
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Hatasız">
+            <span class="mistake-name" style="color:var(--green)">✓ Hatasız</span>
+            <span class="mistake-desc" style="color:var(--muted)">Mükemmel uygulama</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="FOMO">
+            <span class="mistake-name">FOMO</span>
+            <span class="mistake-desc">Kaçırma korkusuyla girilen trade</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Erken Çıkış">
+            <span class="mistake-name">Erken Çıkış</span>
+            <span class="mistake-desc">Hedef beklemeden çıkıldı</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Geç Çıkış">
+            <span class="mistake-name">Geç Çıkış</span>
+            <span class="mistake-desc">Stop veya hedefi kaçırdın</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Overtrading">
+            <span class="mistake-name">Overtrading</span>
+            <span class="mistake-desc">Çok fazla trade</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Plansız">
+            <span class="mistake-name">Plansız</span>
+            <span class="mistake-desc">Plan olmadan girilen trade</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="İntikam">
+            <span class="mistake-name">İntikam</span>
+            <span class="mistake-desc">Kayıptan sonra intikam tradesi</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Yanlış Pozisyon">
+            <span class="mistake-name">Yanlış Pozisyon</span>
+            <span class="mistake-desc">Pozisyon boyutu hatalı</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Hatalı SL/TP Planı">
+            <span class="mistake-name">Hatalı SL/TP Planı</span>
+            <span class="mistake-desc">SL/TP seviyeleri yanlış planlandı</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Stop Yok Sayıldı">
+            <span class="mistake-name">Stop Yok Sayıldı</span>
+            <span class="mistake-desc">Stop loss taşındı/kaldırıldı</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Duygusal">
+            <span class="mistake-name">Duygusal</span>
+            <span class="mistake-desc">Duygusal karar</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Kötü Zamanlama">
+            <span class="mistake-name">Kötü Zamanlama</span>
+            <span class="mistake-desc">Yanlış zaman diliminde giriş</span>
+            <span class="mistake-plus">+</span>
+          </div>
+        </div>
       </div>
 
       <div class="form-group" style="margin-bottom:11px">
@@ -850,9 +1011,25 @@
   <div class="modal">
     <div class="modal-handle"></div>
     <div class="modal-title">✅ Kayıt Öncesi Kontrol</div>
-    <div style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.5">Bu trade'i kaydetmeden önce kontrol listeni onayla. Disiplin önce gelir.</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.5">Bu trade'i kaydetmeden önce 3 soruya yanıt ver. Disiplin önce gelir.</div>
 
-    <div id="checklist-items"></div>
+    <div id="checklist-items">
+      <div class="mistake-item" data-check="plan" onclick="toggleCheck(this)">
+        <span class="mistake-name">Plan var mı?</span>
+        <span class="mistake-desc">Önceden yazılı plan</span>
+        <span class="mistake-plus">+</span>
+      </div>
+      <div class="mistake-item" data-check="sl" onclick="toggleCheck(this)">
+        <span class="mistake-name">SL belirli mi?</span>
+        <span class="mistake-desc">Stop loss hesaplandı</span>
+        <span class="mistake-plus">+</span>
+      </div>
+      <div class="mistake-item" data-check="quality" onclick="toggleCheck(this)">
+        <span class="mistake-name">Setup A+/A mı?</span>
+        <span class="mistake-desc">Yüksek kalite kurulum</span>
+        <span class="mistake-plus">+</span>
+      </div>
+    </div>
 
     <div id="checklist-warning" style="display:none;background:rgba(255,61,110,0.1);border:1px solid var(--red);color:var(--red);padding:11px 14px;border-radius:10px;font-size:12px;margin-top:12px;line-height:1.5"></div>
 
@@ -908,7 +1085,6 @@
         <input type="number" id="pc-size" placeholder="Örn: 500" step="any" oninput="recalcPartialClose()">
       </div>
     </div>
-    <div class="form-group"><label>Komisyon / Fee ($) <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:10px">(opsiyonel)</span></label><input type="number" id="pc-fee" placeholder="0" step="any" min="0" oninput="recalcPartialClose()"></div>
     <div class="calc-box" id="pc-calc" style="margin-bottom:16px">
       <div class="calc-empty">Fiyat ve miktar gir → kısmi P&L hesaplanır</div>
     </div>
@@ -931,90 +1107,6 @@
   </div>
   <div style="flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:10px">
     <img id="crop-image" style="max-width:100%;max-height:100%">
-  </div>
-</div>
-
-<!-- SETTINGS MODAL -->
-<div class="modal-overlay" id="settings-modal" onclick="if(event.target===this) closeSettings()">
-  <div class="modal">
-    <div class="modal-handle"></div>
-    <div class="modal-title">⚙ Ayarlar</div>
-
-    <div class="form-section">
-      <div class="form-title">💰 Sermaye & Risk</div>
-      <div class="row-2">
-        <div class="form-group">
-          <label>Sermaye ($) <span class="set-hint">(ops.)</span></label>
-          <input type="number" id="set-capital" class="set-compact" placeholder="Örn: 5000" step="any" min="0" oninput="updateSettingsPreview()">
-        </div>
-        <div class="form-group">
-          <label>Min. R:R <span class="set-hint">(tüm piyasalar)</span></label>
-          <input type="number" id="set-minrr" class="set-compact" placeholder="1.5" step="0.1" min="0">
-        </div>
-      </div>
-      <div class="form-group" style="margin-bottom:6px">
-        <label>İşlem Başı Maks. Risk</label>
-        <div style="display:grid;grid-template-columns:118px 1fr;gap:8px">
-          <div class="dir-toggle" style="height:38px">
-            <button type="button" class="dir-btn" id="set-riskmode-usd" onclick="setRiskModeUI('usd')" style="font-size:12px;padding:6px">$</button>
-            <button type="button" class="dir-btn" id="set-riskmode-pct" onclick="setRiskModeUI('pct')" style="font-size:12px;padding:6px">%</button>
-          </div>
-          <input type="number" id="set-risk-usd" class="set-compact" placeholder="Sabit tutar, örn: 200" step="any" min="0" oninput="updateSettingsPreview()">
-          <input type="number" id="set-risk-pct" class="set-compact" placeholder="Sermayenin %'si, örn: 1" step="any" min="0" max="100" oninput="updateSettingsPreview()" style="display:none">
-        </div>
-        <div id="set-risk-preview" class="set-hint" style="margin-top:5px;display:block"></div>
-      </div>
-    </div>
-
-    <div class="form-section">
-      <div class="form-title">🚦 Disiplin Uyarıları</div>
-      <div class="row-3">
-        <div class="form-group"><label>Maks. işlem/gün</label><input type="number" id="set-maxtrades" class="set-compact" placeholder="3" min="0" step="1"></div>
-        <div class="form-group"><label>Maks. kayıp/gün</label><input type="number" id="set-maxlosses" class="set-compact" placeholder="2" min="0" step="1"></div>
-        <div class="form-group"><label>Bekleme (saat)</label><input type="number" id="set-revenge" class="set-compact" placeholder="2" min="0" step="0.5"></div>
-      </div>
-      <div class="set-hint" style="display:block;margin-top:-4px">Bekleme: kayıplı işlemden sonra intikam uyarısının süresi. 0 = uyarı kapalı.</div>
-    </div>
-
-    <div class="form-section">
-      <div class="form-title">📋 Listelerim <span class="set-hint">(her satıra bir tane)</span></div>
-      <div class="form-group">
-        <label>Stratejiler / Setup'lar</label>
-        <textarea id="set-strategies" class="set-list" placeholder="Breakout&#10;Fibonacci&#10;..."></textarea>
-        <div class="set-hint" style="display:block">"Fibonacci" yazarsan seviye seçici açılır. "Diğer" her zaman en sonda otomatik eklenir.</div>
-      </div>
-      <div class="form-group">
-        <label>Hatalar <span class="set-hint">(İsim — açıklama)</span></label>
-        <textarea id="set-mistakes" class="set-list" placeholder="FOMO — Kaçırma korkusuyla girilen trade"></textarea>
-        <div class="set-hint" style="display:block">"✓ Hatasız" her zaman en üstte otomatik gelir.</div>
-      </div>
-      <div class="form-group">
-        <label>Duygular <span class="set-hint">(emoji + isim)</span></label>
-        <textarea id="set-emotions" class="set-list" placeholder="😎 Özgüvenli"></textarea>
-      </div>
-      <div class="form-group">
-        <label>Kayıt Öncesi Kontrol Listesi <span class="set-hint">(Soru — açıklama)</span></label>
-        <textarea id="set-checklist" class="set-list" style="height:90px" placeholder="SL belirli mi? — Stop loss hesaplandı"></textarea>
-        <div class="set-hint" style="display:block">Boş bırakırsan açık işlem kaydederken kontrol listesi çıkmaz.</div>
-      </div>
-      <div class="form-group">
-        <label>Hızlı Semboller <span class="set-hint">(virgülle ayır)</span></label>
-        <div class="set-sym-row" style="margin-bottom:10px"><span>Varsayılan</span><select id="set-default-market" class="set-compact"><option>Kripto</option><option>Forex</option><option>Hisse</option><option>Emtia</option><option>Endeks</option></select></div>
-        <div id="set-symbols"></div>
-      </div>
-      <div class="set-hint" style="display:block">Listeden bir şeyi silmek eski işlemlerini değiştirmez; sadece yeni kayıtta seçenek olarak çıkmaz.</div>
-    </div>
-
-    <button class="btn-confirm-close" onclick="saveSettingsFromUI()">AYARLARI KAYDET ✓</button>
-
-    <div style="margin-top:22px;padding-top:14px;border-top:1px solid var(--border)">
-      <div class="form-title" style="color:var(--muted)">Diğer</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-        <button type="button" class="btn-export" style="border-color:var(--muted);color:var(--muted)" onclick="resetSettingsToDefault()">↺ Varsayılan ayarlar</button>
-        <button type="button" class="btn-export" style="border-color:var(--red);color:var(--red)" onclick="closeSettings();resetAllData()">🗑 Tüm işlemleri sil</button>
-      </div>
-      <div class="set-hint" style="display:block;margin-top:8px">Ayarlar giriş yaptıysan bulut üzerinden diğer cihazlarınla eşitlenir ve JSON yedeğe dahil edilir.</div>
-    </div>
   </div>
 </div>
 
@@ -1129,9 +1221,7 @@ function cloudInit() {
       document.getElementById('sync-menu-user').textContent = user.email || user.displayName || '';
       cloudLoadSynced();
       cloudSubscribe();
-      cloudSettingsSubscribe();
     } else {
-      if (settingsUnsub) { settingsUnsub(); settingsUnsub = null; }
       document.getElementById('sync-menu').style.display = 'none';
     }
     setSyncStatus(user ? (navigator.onLine ? 'syncing' : 'offline') : 'off');
@@ -1314,16 +1404,15 @@ async function cloudPush() {
   }
 }
 
-// ── JSON YEDEK ── (v2: { app, version, exportedAt, settings, trades } — eski düz dizi formatı da okunur)
+// ── JSON YEDEK ──
 function downloadJsonBackup() {
-  const payload = { app: 'tradelog', version: 2, exportedAt: new Date().toISOString(), settings, trades };
-  const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify(trades)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'tradelog-yedek-' + new Date().toISOString().slice(0, 10) + '.json';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  showToast('✓ Yedek indirildi (' + trades.length + ' işlem + ayarlar)');
+  showToast('✓ Yedek indirildi (' + trades.length + ' işlem)');
 }
 function restoreJsonBackup(input) {
   const file = input.files[0]; input.value = '';
@@ -1332,364 +1421,20 @@ function restoreJsonBackup(input) {
   reader.onload = () => {
     let data;
     try { data = JSON.parse(reader.result); } catch (e) { showToast('⚠️ Geçersiz yedek dosyası', 'err'); return; }
-    const list = Array.isArray(data) ? data : (data && Array.isArray(data.trades) ? data.trades : null);
-    if (!list) { showToast('⚠️ Geçersiz yedek dosyası', 'err'); return; }
-    const hasSettings = !Array.isArray(data) && data.settings && typeof data.settings === 'object';
-    if (!confirm(list.length + ' işlem' + (hasSettings ? ' ve ayarlar' : '') + ' içeren yedek yüklensin mi?\nAynı işlemler yedekteki haliyle güncellenir, eksikler eklenir. Hiçbir işlem silinmez.')) return;
+    if (!Array.isArray(data)) { showToast('⚠️ Geçersiz yedek dosyası', 'err'); return; }
+    if (!confirm(data.length + ' işlem içeren yedek yüklensin mi?\nAynı işlemler yedekteki haliyle güncellenir, eksikler eklenir. Hiçbir şey silinmez.')) return;
     let added = 0, updated = 0;
-    list.forEach(t => {
+    data.forEach(t => {
       if (!t || t.id == null) return;
-      migrateTrade(t);
       const idx = trades.findIndex(x => String(x.id) === String(t.id));
       if (idx >= 0) { trades[idx] = t; updated++; } else { trades.push(t); added++; }
     });
     trades.sort((a, b) => Number(b.id) - Number(a.id));
-    if (hasSettings) applySettings(data.settings, true);
-    saveData(); renderTradeList(); updateStats(); updateDisciplineWarnings();
+    saveData(); renderTradeList(); updateStats();
     document.getElementById('sync-menu').style.display = 'none';
-    showToast(`✓ ${added} eklendi, ${updated} güncellendi` + (hasSettings ? ' · ayarlar yüklendi' : ''));
+    showToast(`✓ ${added} eklendi, ${updated} güncellendi`);
   };
   reader.readAsText(file);
-}
-
-// ══════════════════════════════════════════════════════════════
-// ── AYARLAR ──
-// Yerel: localStorage 'tradelog_settings'. Bulut: users/{uid}/meta/settings → { data: JSON string, u }
-// ══════════════════════════════════════════════════════════════
-const SETTINGS_KEY = 'tradelog_settings';
-const MARKETS = ['Kripto', 'Forex', 'Hisse', 'Emtia', 'Endeks'];
-const DEFAULT_SETTINGS = {
-  capital: null,            // hesap sermayesi ($)
-  riskMode: 'usd',          // 'usd' | 'pct'
-  riskUsd: 200,             // sabit maks. risk ($)
-  riskPct: 2,               // sermayenin %'si
-  minRR: 1.5,
-  maxTradesPerDay: 3,
-  maxLossesPerDay: 2,
-  revengeHours: 2,
-  defaultMarket: 'Kripto',
-  strategies: ['Breakout', 'MSB Backtest', 'Destek/Direnç', 'Fibonacci', 'EMA Crossover', 'Kırılım Backtest', 'VWAP', 'SFP',
-    'RSI Uyumsuzluğu', 'CVD Uyumsuzluğu', 'Haftalık H/L Likidite', 'Hacim Uyumsuzluğu', 'POC', 'nPOC', 'Trend Takibi'],
-  mistakes: [
-    { name: 'FOMO', desc: 'Kaçırma korkusuyla girilen trade' },
-    { name: 'Erken Çıkış', desc: 'Hedef beklemeden çıkıldı' },
-    { name: 'Geç Çıkış', desc: 'Stop veya hedefi kaçırdın' },
-    { name: 'Overtrading', desc: 'Çok fazla trade' },
-    { name: 'Plansız', desc: 'Plan olmadan girilen trade' },
-    { name: 'İntikam', desc: 'Kayıptan sonra intikam tradesi' },
-    { name: 'Yanlış Pozisyon', desc: 'Pozisyon boyutu hatalı' },
-    { name: 'Hatalı SL/TP Planı', desc: 'SL/TP seviyeleri yanlış planlandı' },
-    { name: 'Stop Yok Sayıldı', desc: 'Stop loss taşındı/kaldırıldı' },
-    { name: 'Duygusal', desc: 'Duygusal karar' },
-    { name: 'Kötü Zamanlama', desc: 'Yanlış zaman diliminde giriş' },
-  ],
-  emotions: [
-    { value: 'Özgüvenli', emoji: '😎' }, { value: 'Nötr', emoji: '😐' }, { value: 'Endişeli', emoji: '😟' },
-    { value: 'Korkulu', emoji: '😰' }, { value: 'Açgözlü', emoji: '🤑' }, { value: 'Sinirli', emoji: '😠' },
-    { value: 'Coşkulu', emoji: '🤩' }, { value: 'Sabırsız', emoji: '😤' }, { value: 'Sakin', emoji: '🧘' },
-    { value: 'Kararsız', emoji: '😕' },
-  ],
-  checklist: [
-    { name: 'Plan var mı?', desc: 'Önceden yazılı plan' },
-    { name: 'SL belirli mi?', desc: 'Stop loss hesaplandı' },
-    { name: 'Setup A+/A mı?', desc: 'Yüksek kalite kurulum' },
-  ],
-  symbols: { Kripto: ['BTC', 'ETH', 'SOL', 'LTC', 'XRP', 'AVAX'], Forex: [], Hisse: [], Emtia: ['Altın', 'Gümüş', 'UKOIL'], Endeks: [] },
-  _u: 0,
-};
-
-function cloneDefaults() { return JSON.parse(JSON.stringify(DEFAULT_SETTINGS)); }
-function normalizeSettings(raw) {
-  const d = cloneDefaults();
-  if (!raw || typeof raw !== 'object') return d;
-  const out = { ...d, ...raw };
-  out.symbols = { ...d.symbols, ...(raw.symbols || {}) };
-  ['strategies', 'mistakes', 'emotions', 'checklist'].forEach(k => { if (!Array.isArray(out[k])) out[k] = d[k]; });
-  return out;
-}
-function loadSettings() {
-  try { return normalizeSettings(JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null')); }
-  catch (e) { return cloneDefaults(); }
-}
-let settings = loadSettings();
-
-// Tek giriş noktası: ayarları uygula (+ yerel kaydet, + isteğe bağlı buluta gönder)
-function applySettings(raw, push) {
-  settings = normalizeSettings(raw);
-  if (push) settings._u = Date.now();
-  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {}
-  rebuildDynamicLists();
-  if (push) cloudPushSettings();
-}
-
-// Maks. risk ($) — ayardan; % modunda sermaye yoksa null
-function riskLimitUsd() {
-  if (settings.riskMode === 'pct') {
-    return settings.capital > 0 && settings.riskPct > 0 ? settings.capital * settings.riskPct / 100 : null;
-  }
-  return settings.riskUsd > 0 ? settings.riskUsd : null;
-}
-
-// ── Dinamik listeleri çiz ──
-function escAttr(v) { return String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
-function escHtml(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-
-function renderStrategyCheckboxes(extra = []) {
-  const box = document.getElementById('strategy-checkboxes');
-  if (!box) return;
-  const checked = new Set(Array.from(box.querySelectorAll('input:checked')).map(cb => cb.value));
-  const names = [...settings.strategies.filter(n => n && n !== 'Diğer')];
-  extra.forEach(n => { if (n && n !== 'Diğer' && !names.includes(n)) names.push(n); });
-  names.push('Diğer');
-  box.innerHTML = names.map(n => {
-    const id = n === 'Fibonacci' ? ' id="strategy-fib-cb"' : n === 'Diğer' ? ' id="strategy-other-cb"' : '';
-    return `<label class="strat-label"><input type="checkbox"${id} value="${escAttr(n)}" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"${checked.has(n) ? ' checked' : ''}> ${escHtml(n)}</label>`;
-  }).join('');
-  box.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.addEventListener('change', () => { if (typeof saveDraft === 'function') saveDraft(); }));
-  if (typeof checkOtherStrategy === 'function') checkOtherStrategy();
-}
-
-function renderEmotionOptions(extra) {
-  const sel = document.getElementById('f-emotion');
-  if (!sel) return;
-  const cur = sel.value;
-  const items = settings.emotions.slice();
-  const want = extra || cur;
-  if (want && !items.some(e => e.value === want)) items.push({ value: want, emoji: '' });
-  sel.innerHTML = '<option value="">Duygu seç...</option>' +
-    items.map(e => `<option value="${escAttr(e.value)}">${e.emoji ? e.emoji + ' ' : ''}${escHtml(e.value)}</option>`).join('');
-  sel.value = want || '';
-}
-
-function mistakeItemsHtml(handler, extra = []) {
-  const items = settings.mistakes.slice();
-  extra.forEach(m => { if (m && m !== 'Hatasız' && !items.some(x => x.name === m)) items.push({ name: m, desc: '' }); });
-  return `<div class="mistake-item" onclick="${handler}(this)" data-val="Hatasız">
-      <span class="mistake-name" style="color:var(--green)">✓ Hatasız</span>
-      <span class="mistake-desc" style="color:var(--muted)">Mükemmel uygulama</span>
-      <span class="mistake-plus">+</span></div>` +
-    items.map(m => `<div class="mistake-item" onclick="${handler}(this)" data-val="${escAttr(m.name)}">
-      <span class="mistake-name">${escHtml(m.name)}</span>
-      <span class="mistake-desc">${escHtml(m.desc || '')}</span>
-      <span class="mistake-plus">+</span></div>`).join('');
-}
-function renderMistakeLists(extra = []) {
-  const a = document.getElementById('inline-mistake-list');
-  const b = document.getElementById('mistake-list');
-  if (a) a.innerHTML = mistakeItemsHtml('toggleInlineMistake', extra);
-  if (b) b.innerHTML = mistakeItemsHtml('toggleMistake', extra);
-}
-
-function renderChecklistItems() {
-  const box = document.getElementById('checklist-items');
-  if (!box) return;
-  box.innerHTML = settings.checklist.map((c, i) => `<div class="mistake-item" data-check="c${i}" onclick="toggleCheck(this)">
-      <span class="mistake-name">${escHtml(c.name)}</span>
-      <span class="mistake-desc">${escHtml(c.desc || '')}</span>
-      <span class="mistake-plus">+</span></div>`).join('');
-}
-
-function rebuildDynamicLists() {
-  renderStrategyCheckboxes();
-  renderEmotionOptions();
-  renderMistakeLists();
-  renderChecklistItems();
-  // Sembol listesini yenile (seçili değeri koruyarak)
-  const sel = document.getElementById('f-symbol-select');
-  if (sel && typeof onMarketChange === 'function') {
-    const keep = document.getElementById('f-symbol').value;
-    onMarketChange();
-    const presets = settings.symbols[document.getElementById('f-market').value] || [];
-    if (keep && presets.includes(keep)) { sel.value = keep; document.getElementById('f-symbol').value = keep; }
-    else if (keep) { if (presets.length) sel.value = '__other__'; document.getElementById('symbol-custom-wrap').style.display = ''; document.getElementById('f-symbol').value = keep; }
-  }
-  if (typeof recalc === 'function') recalc();
-  if (typeof updateDisciplineWarnings === 'function') updateDisciplineWarnings();
-}
-
-// ── Ayarlar ekranı ──
-const SPLIT_RE = /\s+[—–|]\s+|\s+-\s+/;
-function parsePairs(text) {
-  return text.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
-    const m = l.split(SPLIT_RE);
-    return { name: m[0].trim(), desc: m.slice(1).join(' — ').trim() };
-  }).filter(x => x.name);
-}
-function parseEmotions(text) {
-  return text.split('\n').map(l => l.trim()).filter(Boolean).map(l => {
-    const sp = l.indexOf(' ');
-    if (sp > 0) {
-      const first = l.slice(0, sp);
-      if (!/[\p{L}\p{N}]/u.test(first)) return { emoji: first, value: l.slice(sp + 1).trim() };
-    }
-    return { emoji: '', value: l };
-  }).filter(e => e.value);
-}
-function uniq(arr) { return [...new Set(arr)]; }
-
-let settingsRiskModeUI = 'usd';
-function setRiskModeUI(mode) {
-  settingsRiskModeUI = mode;
-  document.getElementById('set-riskmode-usd').classList.toggle('active', mode === 'usd');
-  document.getElementById('set-riskmode-pct').classList.toggle('active', mode === 'pct');
-  document.getElementById('set-riskmode-usd').style.background = mode === 'usd' ? 'var(--accent)' : '';
-  document.getElementById('set-riskmode-usd').style.color = mode === 'usd' ? 'var(--bg)' : '';
-  document.getElementById('set-riskmode-pct').style.background = mode === 'pct' ? 'var(--accent)' : '';
-  document.getElementById('set-riskmode-pct').style.color = mode === 'pct' ? 'var(--bg)' : '';
-  document.getElementById('set-risk-usd').style.display = mode === 'usd' ? '' : 'none';
-  document.getElementById('set-risk-pct').style.display = mode === 'pct' ? '' : 'none';
-  updateSettingsPreview();
-}
-function updateSettingsPreview() {
-  const cap = parseFloat(document.getElementById('set-capital').value);
-  const usd = parseFloat(document.getElementById('set-risk-usd').value);
-  const pct = parseFloat(document.getElementById('set-risk-pct').value);
-  const el = document.getElementById('set-risk-preview');
-  let txt = '';
-  if (settingsRiskModeUI === 'pct') {
-    if (!(cap > 0)) txt = '⚠️ % modunda uyarı için sermaye girmelisin.';
-    else if (pct > 0) txt = `= işlem başı maks. $${(cap * pct / 100).toFixed(2)} risk`;
-  } else if (usd > 0 && cap > 0) {
-    txt = `= sermayenin %${(usd / cap * 100).toFixed(2)}'i`;
-  }
-  el.textContent = txt;
-  el.style.color = txt.startsWith('⚠️') ? 'var(--orange)' : 'var(--muted)';
-}
-
-function openSettings() {
-  const s = settings;
-  document.getElementById('set-capital').value = s.capital ?? '';
-  document.getElementById('set-risk-usd').value = s.riskUsd ?? '';
-  document.getElementById('set-risk-pct').value = s.riskPct ?? '';
-  document.getElementById('set-minrr').value = s.minRR ?? '';
-  document.getElementById('set-default-market').value = s.defaultMarket || 'Kripto';
-  document.getElementById('set-maxtrades').value = s.maxTradesPerDay ?? '';
-  document.getElementById('set-maxlosses').value = s.maxLossesPerDay ?? '';
-  document.getElementById('set-revenge').value = s.revengeHours ?? '';
-  document.getElementById('set-strategies').value = s.strategies.join('\n');
-  document.getElementById('set-mistakes').value = s.mistakes.map(m => m.desc ? `${m.name} — ${m.desc}` : m.name).join('\n');
-  document.getElementById('set-emotions').value = s.emotions.map(e => (e.emoji ? e.emoji + ' ' : '') + e.value).join('\n');
-  document.getElementById('set-checklist').value = s.checklist.map(c => c.desc ? `${c.name} — ${c.desc}` : c.name).join('\n');
-  document.getElementById('set-symbols').innerHTML = MARKETS.map(m =>
-    `<div class="set-sym-row"><span>${m}</span><input type="text" data-market="${m}" value="${escAttr((s.symbols[m] || []).join(', '))}" placeholder="Örn: ${m === 'Forex' ? 'EURUSD, GBPUSD' : m === 'Hisse' ? 'THYAO, ASELS' : m === 'Endeks' ? 'XU100, NAS100' : '...'}"></div>`).join('');
-  setRiskModeUI(s.riskMode || 'usd');
-  document.getElementById('settings-modal').classList.add('open');
-  if (typeof attachHandleListeners === 'function') attachHandleListeners();
-}
-function closeSettings() { document.getElementById('settings-modal').classList.remove('open'); }
-
-function saveSettingsFromUI() {
-  const num = (id, fallback) => { const v = parseFloat(document.getElementById(id).value); return isNaN(v) ? fallback : Math.max(0, v); };
-  const symbols = {};
-  document.querySelectorAll('#set-symbols input[data-market]').forEach(inp => {
-    symbols[inp.dataset.market] = uniq(inp.value.split(',').map(x => x.trim()).filter(Boolean));
-  });
-  const strategies = uniq(document.getElementById('set-strategies').value.split('\n').map(x => x.trim()).filter(x => x && x !== 'Diğer'));
-  const mistakes = parsePairs(document.getElementById('set-mistakes').value).filter(m => m.name !== 'Hatasız' && m.name !== '✓ Hatasız');
-  const emotions = parseEmotions(document.getElementById('set-emotions').value);
-  const checklist = parsePairs(document.getElementById('set-checklist').value);
-
-  if (settingsRiskModeUI === 'pct' && !(num('set-capital', 0) > 0)) {
-    showToast('⚠️ % modunda sermaye girmelisin', 'err'); return;
-  }
-  const cap = num('set-capital', null);
-  applySettings({
-    ...settings,
-    capital: cap > 0 ? cap : null,
-    riskMode: settingsRiskModeUI,
-    riskUsd: num('set-risk-usd', 0),
-    riskPct: num('set-risk-pct', 0),
-    minRR: num('set-minrr', 0),
-    defaultMarket: document.getElementById('set-default-market').value,
-    maxTradesPerDay: Math.round(num('set-maxtrades', 0)),
-    maxLossesPerDay: Math.round(num('set-maxlosses', 0)),
-    revengeHours: num('set-revenge', 0),
-    strategies, mistakes, emotions, checklist, symbols,
-  }, true);
-  closeSettings();
-  showToast('✓ Ayarlar kaydedildi');
-}
-
-function resetSettingsToDefault() {
-  if (!confirm('Tüm ayarlar (listeler, risk, uyarılar) varsayılana dönsün mü?\nİşlemlerin etkilenmez.')) return;
-  applySettings(cloneDefaults(), true);
-  openSettings();
-  showToast('✓ Varsayılan ayarlar yüklendi');
-}
-
-// ── Ayarların bulut senkronu ──
-let settingsUnsub = null, settingsCloudWarned = false;
-function settingsDoc() { return cloud.db.collection('users').doc(cloud.user.uid).collection('meta').doc('settings'); }
-function cloudSettingsSubscribe() {
-  if (settingsUnsub) { settingsUnsub(); settingsUnsub = null; }
-  if (!cloud.user) return;
-  settingsUnsub = settingsDoc().onSnapshot(doc => {
-    if (doc.metadata.hasPendingWrites) return;
-    const d = doc.exists ? doc.data() : null;
-    if (!d || typeof d.data !== 'string') { if (settings._u) cloudPushSettings(); return; } // bulutta yok → yereli gönder
-    if ((d.u || 0) > (settings._u || 0)) {
-      try { applySettings(JSON.parse(d.data), false); } catch (e) { console.warn('[settings] parse', e); }
-    } else if ((d.u || 0) < (settings._u || 0)) {
-      cloudPushSettings();
-    }
-  }, err => settingsCloudError(err));
-}
-function cloudPushSettings() {
-  if (!cloud.user || !cloud.db) return;
-  if (!settings._u) settings._u = Date.now();
-  settingsDoc().set({ data: JSON.stringify(settings), u: settings._u }).catch(settingsCloudError);
-}
-function settingsCloudError(err) {
-  console.warn('[settings] cloud', err);
-  if (settingsCloudWarned) return;
-  settingsCloudWarned = true;
-  if (err && err.code === 'permission-denied') {
-    showToast('⚠️ Ayarlar buluta yazılamadı (Firestore kuralı) — bu cihazda kayıtlı', 'err');
-  }
-}
-
-// ── Veri göçü (idempotent) ──
-// Eski sürümde "CVD Uyumsuzluğu" kutusu "News Trade" değeriyle kaydediliyordu.
-function migrateTrade(t) {
-  let changed = false;
-  if (Array.isArray(t.strategies) && t.strategies.includes('News Trade')) {
-    t.strategies = t.strategies.map(s => s === 'News Trade' ? 'CVD Uyumsuzluğu' : s);
-    changed = true;
-  }
-  if (t.strategy === 'News Trade') { t.strategy = 'CVD Uyumsuzluğu'; changed = true; }
-  return changed;
-}
-
-// ══════════════════════════════════════════════════════════════
-// ── HESAP YARDIMCILARI (P&L, risk, R) ──
-// ══════════════════════════════════════════════════════════════
-const fmtUsd = (v, sign = true) => `${sign && v >= 0 ? '+' : v < 0 ? '-' : ''}$${Math.abs(v).toFixed(2)}`;
-function readFee(id) { const v = parseFloat(document.getElementById(id)?.value); return v > 0 ? v : 0; }
-function partialRealized(t) { return (t.partialExits || []).reduce((s, p) => s + (p.pnl || 0), 0); }
-function grossPnlAt(dir, entry, exit, size) {
-  if (!entry || !exit || !size) return 0;
-  const diff = dir === 'long' ? exit - entry : entry - exit;
-  return size * diff / entry;
-}
-// Başlangıç riski ($): kayıtlı riskUsd varsa onu, yoksa giriş/SL/toplam pozisyondan hesapla
-function initialRiskUsd(t) {
-  if (t.riskUsd > 0) return t.riskUsd;
-  if (!t.entry || !t.sl) return null;
-  const size = t.originalPosSize || (Array.isArray(t.entries) && t.entries.length ? t.entries.reduce((s, e) => s + (e.size || 0), 0) : t.posSize);
-  if (!size) return null;
-  const r = size * Math.abs(t.sl - t.entry) / t.entry;
-  return r > 0 ? r : null;
-}
-function tradeR(t) {
-  if (t.isOpen || t.pnl == null) return null;
-  const risk = initialRiskUsd(t);
-  return risk ? t.pnl / risk : null;
-}
-function fmtR(r) { return r == null ? '—' : `${r >= 0 ? '+' : ''}${r.toFixed(2)}R`; }
-function closeTs(t) {
-  if (t.closedAt) return new Date(t.closedAt).getTime();
-  const d = t.exitDate || t.date;
-  return d ? new Date(d + 'T23:59:59').getTime() : 0;
 }
 </script>
 
@@ -1781,8 +1526,10 @@ let screenshotData = null;
 let currentFilter = 'all';
 
 // ── SYMBOL PRESETS ──
-// Semboller artık ayarlardan geliyor (⚙ → Hızlı Semboller). Boş liste = serbest yazım.
-const SYMBOL_PRESETS = new Proxy({}, { get: (_, m) => { const l = settings.symbols[m]; return Array.isArray(l) && l.length ? l : undefined; } });
+const SYMBOL_PRESETS = {
+  'Kripto': ['BTC', 'ETH', 'SOL', 'LTC', 'XRP', 'AVAX'],
+  'Emtia':  ['Altın', 'Gümüş', 'UKOIL'],
+};
 
 function onMarketChange() {
   const market = document.getElementById('f-market').value;
@@ -2028,11 +1775,6 @@ async function init() {
   document.getElementById('f-date').value = now.toISOString().slice(0,10);
   // Load trades from IndexedDB (async). Falls back to localStorage if IndexedDB unavailable.
   await initStorage();
-  // Tek seferlik/idempotent veri düzeltmeleri
-  if (trades.map(migrateTrade).some(Boolean)) dbSaveTrades(trades).catch(() => {});
-  // Ayarlardan gelen listeleri çiz
-  document.getElementById('f-market').value = settings.defaultMarket || 'Kripto';
-  rebuildDynamicLists();
   renderTradeList();
   updateStats();
   attachDraftListeners();
@@ -2121,10 +1863,6 @@ function getSelectedStrategies() {
 }
 
 function setSelectedStrategies(strategies) {
-  // Ayarlardan silinmiş ama bu işlemde kayıtlı stratejileri geçici olarak göster (düzenlerken kaybolmasın)
-  const arr = Array.isArray(strategies) ? strategies : strategies ? [strategies] : [];
-  const extras = arr.filter(s => !s.startsWith('Diğer')).map(s => s.startsWith('Fibonacci') ? 'Fibonacci' : s);
-  renderStrategyCheckboxes(extras);
   const checkboxes = document.querySelectorAll('#strategy-checkboxes input[type="checkbox"]');
   checkboxes.forEach(cb => {
     const isSelected = Array.isArray(strategies)
@@ -2162,15 +1900,10 @@ function setTradeStatus(status) {
 function recalcEntry() {
   const entry = parseFloat(document.getElementById('f-entry').value);
   const exit = parseFloat(document.getElementById('f-exit').value);
-  const pos = parseFloat(document.getElementById('f-possize').value) || 0;
-  const fee = readFee('f-fee');
+  const pos = parseFloat(document.getElementById('f-possize').value);
   const box = document.getElementById('entry-calc-box');
-  // Düzenlenen işlemde kısmi çıkışlar varsa, realize edilmiş kâr toplam P&L'e eklenir
-  const editing = editingTradeId ? trades.find(t => t.id === editingTradeId) : null;
-  const realized = editing ? partialRealized(editing) : 0;
-  const hasPartials = !!(editing && editing.partialExits && editing.partialExits.length);
 
-  if (!exit || !entry || (!pos && !hasPartials)) {
+  if (!exit || !entry || !pos) {
     box.className = 'calc-box';
     box.innerHTML = '<div class="calc-empty">Çıkış fiyatı gir → Sonuç ve P&L otomatik hesaplanır</div>';
     entryOutcome = null;
@@ -2178,18 +1911,16 @@ function recalcEntry() {
     return;
   }
 
-  const gross = grossPnlAt(selectedDir, entry, exit, pos);
-  const usd = gross + realized - fee;
-  const isProfit = usd >= 0;
+  const priceDiff = selectedDir === 'long' ? exit - entry : entry - exit;
+  const usd = pos * Math.abs(exit - entry) / entry * (priceDiff >= 0 ? 1 : -1);
+  const isProfit = priceDiff >= 0;
 
   let outcome = 'be';
   if (Math.abs(usd) > 0.01) outcome = usd > 0 ? 'win' : 'loss';
 
+  // Direction-aware move: positive = profit direction
+  const dirMovePct = priceDiff / entry * 100;
   const rawMovePct = (exit - entry) / entry * 100;
-  const sl = parseFloat(document.getElementById('f-sl').value);
-  const riskForR = editing && editing.riskUsd > 0 ? editing.riskUsd
-    : (sl && (pos + (editing?.partialExits || []).reduce((s, p) => s + (p.size || 0), 0))) ? (pos + (editing?.partialExits || []).reduce((s, p) => s + (p.size || 0), 0)) * Math.abs(sl - entry) / entry : null;
-  const r = riskForR ? usd / riskForR : null;
 
   box.className = 'calc-box has-data';
   box.innerHTML = `
@@ -2203,13 +1934,10 @@ function recalcEntry() {
         ${outcome==='win'?'✓ WIN':outcome==='loss'?'✗ LOSS':'= BE'}
       </span>
     </div>
-    ${hasPartials ? `<div class="calc-row"><span class="calc-key">Kısmi Çıkışlar (realize)</span><span class="calc-val ${realized>=0?'pos':'neg'}">${fmtUsd(realized)}</span></div>` : ''}
-    ${fee ? `<div class="calc-row"><span class="calc-key">Komisyon</span><span class="calc-val neg">-$${fee.toFixed(2)}</span></div>` : ''}
     <div class="calc-row">
-      <span class="calc-key">${fee || hasPartials ? 'Net ' : ''}P&L (${selectedDir==='long'?'Long':'Short'} · spot)</span>
-      <span class="calc-val ${isProfit?'pos':'neg'}">${fmtUsd(usd)}</span>
+      <span class="calc-key">P&L (${selectedDir==='long'?'Long':'Short'} · spot)</span>
+      <span class="calc-val ${isProfit?'pos':'neg'}">${isProfit?'+':''}$${usd.toFixed(2)}</span>
     </div>
-    ${r != null ? `<div class="calc-row"><span class="calc-key">R Sonucu</span><span class="calc-val ${r>=0?'pos':'neg'}">${fmtR(r)}</span></div>` : ''}
   `;
 
   entryOutcome = outcome;
@@ -2488,29 +2216,19 @@ function recalc() {
   const pos = parseFloat(document.getElementById('f-possize').value);
   const box = document.getElementById('calc-box');
   const rows = [];
-  const limit = riskLimitUsd();
-  const cap = settings.capital > 0 ? settings.capital : null;
 
   if (!entry || isNaN(entry)) {
     box.className = 'calc-box';
     box.innerHTML = '<div class="calc-empty">Giriş · SL · Pozisyon gir → otomatik hesap</div>';
-    checkLiveRiskWarnings();
     return;
   }
 
   if (sl && !isNaN(sl)) {
-    const slPct = Math.abs((sl - entry) / entry * 100);
-    rows.push({ k:'SL Uzaklığı', v:`%${slPct.toFixed(2)}`, c:'neg' });
+    const riskPct = Math.abs((sl - entry) / entry * 100);
+    rows.push({ k:'SL Uzaklığı', v:`%${riskPct.toFixed(2)}`, c:'neg' });
     if (pos && !isNaN(pos)) {
-      const riskUsd = pos * slPct / 100;
-      const capTxt = cap ? ` <span style="color:var(--muted);font-size:11px">(%${(riskUsd / cap * 100).toFixed(2)})</span>` : '';
-      rows.push({ k:'Risk ($)', v:`-$${riskUsd.toFixed(2)}${capTxt}`, c: limit && riskUsd > limit ? 'neg' : '' });
-    }
-    // Önerilen pozisyon: maks. risk ÷ SL uzaklığı
-    if (limit && slPct > 0) {
-      const suggested = limit / (slPct / 100);
-      rows.push({ k:`Önerilen Poz. <span style="text-transform:none">(maks. $${limit.toFixed(0)} risk)</span>`,
-        v:`$${suggested.toFixed(0)}<button type="button" class="calc-btn" onclick="applySuggestedSize(${suggested.toFixed(2)})">KULLAN</button>`, c:'' });
+      const riskUsd = pos * riskPct / 100;
+      rows.push({ k:'Risk ($)', v:`-$${riskUsd.toFixed(2)}`, c:'neg' });
     }
   }
 
@@ -2535,19 +2253,12 @@ function recalc() {
   if (rows.length === 0) {
     box.className = 'calc-box';
     box.innerHTML = '<div class="calc-empty">Giriş · SL · Pozisyon gir → otomatik hesap</div>';
-    checkLiveRiskWarnings();
     return;
   }
 
   box.className = 'calc-box has-data';
   box.innerHTML = rows.map(r => `<div class="calc-row"><span class="calc-key">${r.k}</span><span class="calc-val ${r.c||''}">${r.v}</span></div>`).join('');
-  checkLiveRiskWarnings();
-}
-
-function applySuggestedSize(v) {
-  document.getElementById('f-possize').value = Math.floor(v);
-  recalc(); recalcEntry();
-  if (typeof saveDraft === 'function') saveDraft();
+  if (typeof checkLiveRiskWarnings === 'function') checkLiveRiskWarnings();
 }
 
 // ── SAVE ──
@@ -2558,7 +2269,7 @@ function saveTrade() {
 
   // Show pre-trade checklist (only for open trades or when status=open)
   const isOpen = selectedTradeStatus === 'open';
-  if (isOpen && settings.checklist.length > 0) {
+  if (isOpen) {
     showChecklist();
     return;
   }
@@ -2594,8 +2305,7 @@ function doSaveTrade() {
       showToast('⚠️ Çıkış fiyatı girin!', 'err');
       return;
     }
-    // Use auto-calculated values from recalcEntry (kısmi çıkışlar + komisyon dahil)
-    recalcEntry();
+    // Use auto-calculated values from recalcEntry
     outcome = entryOutcome || 'be';
     pnl = entryPnl !== null ? parseFloat(entryPnl.toFixed(2)) : 0;
   }
@@ -2625,18 +2335,6 @@ function doSaveTrade() {
     screenshot: screenshotData || (existing ? existing.screenshot : null),
   };
 
-  // Başlangıç riski ($) — R hesabı için saklanır. Kısmi çıkış/kademe varsa mevcut değer korunur.
-  const hasHistory = existing && ((existing.partialExits && existing.partialExits.length) || (existing.entries && existing.entries.length > 1));
-  let riskUsd = null;
-  if (hasHistory) riskUsd = existing.riskUsd || (initialRiskUsd(existing) ? parseFloat(initialRiskUsd(existing).toFixed(2)) : null);
-  else if (entry && sl && pos) riskUsd = parseFloat((pos * Math.abs(sl - entry) / entry).toFixed(2));
-  formFields.riskUsd = riskUsd;
-
-  // Açık kalan ama kısmi çıkışı olan işlemde realize P&L korunur
-  if (isOpen && existing && existing.partialExits && existing.partialExits.length) {
-    pnl = parseFloat(partialRealized(existing).toFixed(2));
-  }
-
   // Status + outcome handling: form controls these
   const statusFields = {
     isOpen,
@@ -2644,8 +2342,6 @@ function doSaveTrade() {
     pnl,
     exitPrice,
     exitDate,
-    fee: !isOpen ? (readFee('f-fee') || null) : (existing ? existing.fee || null : null),
-    closedAt: !isOpen ? ((existing && !existing.isOpen && existing.closedAt) || new Date().toISOString()) : null,
   };
 
   // Collect inline close review data if trade is being saved as closed
@@ -2718,10 +2414,6 @@ function resetForm() {
   });
   document.getElementById('f-emotion').value = '';
   document.querySelectorAll('#strategy-checkboxes input[type="checkbox"]').forEach(cb => cb.checked = false);
-  renderStrategyCheckboxes();
-  renderEmotionOptions('');
-  renderMistakeLists();
-  const feeEl = document.getElementById('f-fee'); if (feeEl) feeEl.value = '';
   document.getElementById('f-exit-date').value = '';
   document.getElementById('strategy-other-field').style.display = 'none';
   const fibFieldReset = document.getElementById('strategy-fib-field'); if(fibFieldReset) fibFieldReset.style.display = 'none';
@@ -2750,7 +2442,7 @@ function resetForm() {
   resetInlineReview();
   // Reset market/symbol/quality selects
   const marketSel = document.getElementById('f-market');
-  if (marketSel) marketSel.value = settings.defaultMarket || 'Kripto';
+  if (marketSel) marketSel.value = 'Kripto';
   const qualitySel = document.getElementById('f-quality');
   if (qualitySel) qualitySel.value = '';
   onMarketChange();
@@ -2794,7 +2486,7 @@ function recalcAddPosition() {
     return;
   }
 
-  const entries = t.entries || [{ price: t.entry, size: t.originalPosSize || t.posSize, date: t.date }];
+  const entries = t.entries || [{ price: t.entry, size: t.posSize, date: t.date }];
   const totalSize = entries.reduce((s, e) => s + (e.size || 0), 0);
   const weightedSum = entries.reduce((s, e) => s + (e.price * e.size), 0);
   const newAvg = (weightedSum + newPrice * newSize) / (totalSize + newSize);
@@ -2816,18 +2508,14 @@ function confirmAddPosition() {
   const newDate = document.getElementById('ap-date').value;
   if (!newPrice || !newSize) { showToast('⚠️ Fiyat ve miktar girin!', 'err'); return; }
 
-  if (!t.entries) t.entries = [{ price: t.entry, size: t.originalPosSize || t.posSize, date: t.date }];
+  if (!t.entries) t.entries = [{ price: t.entry, size: t.posSize, date: t.date }];
   t.entries.push({ price: newPrice, size: newSize, date: newDate });
 
-  // Recalc average entry and total size (kısmi çıkışla kapanan miktar düşülür)
+  // Recalc average entry and total size
   const totalSize = t.entries.reduce((s, e) => s + (e.size || 0), 0);
   const newAvg = t.entries.reduce((s, e) => s + e.price * e.size, 0) / totalSize;
-  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
   t.entry = parseFloat(newAvg.toFixed(6));
-  if (closedSize > 0) t.originalPosSize = totalSize;
-  t.posSize = parseFloat((totalSize - closedSize).toFixed(2));
-  // Başlangıç riski artık toplam pozisyona göre
-  if (t.sl) t.riskUsd = parseFloat((totalSize * Math.abs(t.sl - t.entry) / t.entry).toFixed(2));
+  t.posSize = totalSize;
 
   saveData();
   document.getElementById('add-position-modal').classList.remove('open');
@@ -2866,7 +2554,6 @@ function openPartialCloseModal(id) {
   document.getElementById('pc-size').value = remainingSize > 0 ? '' : '';
   document.getElementById('pc-date').value = new Date().toISOString().slice(0, 10);
   document.getElementById('pc-note').value = '';
-  document.getElementById('pc-fee').value = '';
   document.getElementById('pc-calc').className = 'calc-box';
   document.getElementById('pc-calc').innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → kısmi P&L hesaplanır</div>';
   document.getElementById('partial-close-modal').classList.add('open');
@@ -2885,16 +2572,17 @@ function recalcPartialClose() {
     return;
   }
 
-  const fee = readFee('pc-fee');
-  const pnl = grossPnlAt(t.direction, t.entry, exitPrice, closeSize) - fee;
+  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
+  const pnl = closeSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1);
   const isProfit = pnl >= 0;
 
-  // t.posSize zaten kalan pozisyonu tutuyor
-  const remainingAfter = (t.posSize || 0) - closeSize;
+  const partials = t.partialExits || [];
+  const closedSize = partials.reduce((s, p) => s + (p.size || 0), 0);
+  const remainingAfter = t.posSize - closedSize - closeSize;
 
   box.className = 'calc-box has-data';
   box.innerHTML = `
-    <div class="calc-row"><span class="calc-key">Kısmi P&L${fee ? ' (net)' : ''}</span><span class="calc-val ${isProfit ? 'pos' : 'neg'}">${fmtUsd(pnl)}</span></div>
+    <div class="calc-row"><span class="calc-key">Kısmi P&L</span><span class="calc-val ${isProfit ? 'pos' : 'neg'}">${isProfit ? '+' : ''}$${pnl.toFixed(2)}</span></div>
     <div class="calc-row"><span class="calc-key">Kalan Pozisyon</span><span class="calc-val ${remainingAfter <= 0 ? 'neg' : 'open-col'}">$${Math.max(0, remainingAfter).toLocaleString()}</span></div>
     ${remainingAfter <= 0 ? '<div class="calc-row"><span class="calc-key" style="color:var(--orange)">⚠️ Pozisyon tamamen kapanır</span><span class="calc-val"></span></div>' : ''}
   `;
@@ -2910,12 +2598,11 @@ function confirmPartialClose() {
 
   if (!exitPrice || !closeSize) { showToast('⚠️ Fiyat ve miktar girin!', 'err'); return; }
 
-  const fee = readFee('pc-fee');
-  const pnl = grossPnlAt(t.direction, t.entry, exitPrice, closeSize) - fee;
-  if (!t.riskUsd) { const r0 = initialRiskUsd(t); if (r0) t.riskUsd = parseFloat(r0.toFixed(2)); }
+  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
+  const pnl = closeSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1);
 
   if (!t.partialExits) t.partialExits = [];
-  t.partialExits.push({ price: exitPrice, size: closeSize, date, pnl: parseFloat(pnl.toFixed(2)), fee: fee || null, note });
+  t.partialExits.push({ price: exitPrice, size: closeSize, date, pnl: parseFloat(pnl.toFixed(2)), note });
 
   // Check if fully closed
   const closedSize = t.partialExits.reduce((s, p) => s + (p.size || 0), 0);
@@ -2932,7 +2619,6 @@ function confirmPartialClose() {
     t.outcome = totalPnl > 0.01 ? 'win' : totalPnl < -0.01 ? 'loss' : 'be';
     t.exitPrice = exitPrice;
     t.exitDate = date;
-    t.closedAt = new Date().toISOString();
     showToast('✓ Pozisyon tamamen kapandı!');
   } else {
     t.posSize = parseFloat(remainingSize.toFixed(2));
@@ -2968,9 +2654,7 @@ function openCloseModal(id) {
   });
 
   document.getElementById('cf-exit').value = '';
-  document.getElementById('cf-fee').value = '';
   document.getElementById('cf-note').value = '';
-  renderMistakeLists();
   document.getElementById('cf-date').value = new Date().toISOString().slice(0,10);
   document.getElementById('close-calc-box').className = 'calc-box';
   document.getElementById('close-calc-box').innerHTML = '<div class="calc-empty">Kapanış fiyatı gir → P&L ve sonuç otomatik hesaplanır</div>';
@@ -3002,31 +2686,25 @@ function recalcClose() {
   const t = trades.find(x => x.id === id || String(x.id) === String(id));
   if (!t) return;
   const exitPrice = parseFloat(document.getElementById('cf-exit').value);
-  const fee = readFee('cf-fee');
   const box = document.getElementById('close-calc-box');
 
   if (!exitPrice || !t.entry) {
     box.className = 'calc-box';
     box.innerHTML = '<div class="calc-empty">Kapanış fiyatı gir → P&L ve sonuç otomatik hesaplanır</div>';
-    cfOutcome = null; cfPnl = null;
     return;
   }
 
-  // Kalan pozisyonun P&L'i + daha önce kısmi çıkışlarla realize edilen kâr − komisyon
-  const remainingPnl = grossPnlAt(t.direction, t.entry, exitPrice, t.posSize || 0);
-  const realized = partialRealized(t);
-  const hasPartials = !!(t.partialExits && t.partialExits.length);
-  const usd = remainingPnl + realized - fee;
-  const isProfit = usd >= 0;
+  // For LONG: profit if exit > entry. For SHORT: profit if exit < entry.
+  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
+  const usd = t.posSize ? t.posSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1) : 0;
+  const isProfit = priceDiff >= 0;
 
   let outcome = 'be';
   if (Math.abs(usd) > 0.01) outcome = usd > 0 ? 'win' : 'loss';
 
-  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
   const rawMovePct = (exitPrice - t.entry) / t.entry * 100;
+  // Direction-aware: positive = profit for this direction
   const dirMovePct = priceDiff / t.entry * 100;
-  const risk = initialRiskUsd(t);
-  const r = risk ? usd / risk : null;
 
   box.className = 'calc-box has-data';
   box.innerHTML = `
@@ -3044,14 +2722,10 @@ function recalcClose() {
         ${outcome==='win'?'✓ WIN':outcome==='loss'?'✗ LOSS':'= BE'}
       </span>
     </div>
-    ${hasPartials ? `<div class="calc-row"><span class="calc-key">Kalan Poz. P&L</span><span class="calc-val ${remainingPnl>=0?'pos':'neg'}">${fmtUsd(remainingPnl)}</span></div>
-    <div class="calc-row"><span class="calc-key">Kısmi Çıkışlar (realize)</span><span class="calc-val ${realized>=0?'pos':'neg'}">${fmtUsd(realized)}</span></div>` : ''}
-    ${fee ? `<div class="calc-row"><span class="calc-key">Komisyon</span><span class="calc-val neg">-$${fee.toFixed(2)}</span></div>` : ''}
     <div class="calc-row">
-      <span class="calc-key">${hasPartials || fee ? 'Toplam Net P&L' : 'Gerçekleşen P&L'}</span>
-      <span class="calc-val ${isProfit?'pos':'neg'}">${fmtUsd(usd)}</span>
+      <span class="calc-key">Gerçekleşen P&L</span>
+      <span class="calc-val ${isProfit?'pos':'neg'}">${isProfit?'+':''}$${usd.toFixed(2)}</span>
     </div>
-    ${r != null ? `<div class="calc-row"><span class="calc-key">R Sonucu</span><span class="calc-val ${r>=0?'pos':'neg'}">${fmtR(r)}</span></div>` : ''}
     ${t.sl ? `<div class="calc-row"><span class="calc-key">SL'e Mesafe</span><span class="calc-val">${(Math.abs(exitPrice-t.sl)/Math.abs(t.entry-t.sl)*100).toFixed(0)}% kaldı</span></div>` : ''}
   `;
 
@@ -3075,20 +2749,17 @@ function closeTrade() {
     showToast('⚠️ Kapanış fiyatı girin!', 'err');
     return;
   }
-  recalcClose(); // komisyon/kısmi çıkış dahil son değerleri garantile
 
+  // Use auto-calculated values from recalcClose, or fallback if no entry
   const finalOutcome = cfOutcome || 'be';
   const finalPnl = cfPnl !== null ? cfPnl : 0;
-  if (!t.riskUsd) { const r0 = initialRiskUsd(t); if (r0) t.riskUsd = parseFloat(r0.toFixed(2)); }
 
   Object.assign(t, {
     isOpen: false,
     outcome: finalOutcome,
     pnl: parseFloat(finalPnl.toFixed(2)),
-    fee: readFee('cf-fee') || null,
     exitPrice,
     exitDate: document.getElementById('cf-date').value,
-    closedAt: new Date().toISOString(),
     closeNote: document.getElementById('cf-note').value.trim(),
     mistakes: [...selectedMistakes],
     closeScreenshot: closeScreenshotData,
@@ -3102,7 +2773,6 @@ function closeTrade() {
   cfPnl = null;
   renderTradeList();
   updateStats();
-  updateDisciplineWarnings();
   showToast('✓ Pozisyon kapatıldı!');
 }
 
@@ -3142,8 +2812,10 @@ function renderTradeList() {
     if (t.posSize) {
       const parts = [`Poz: $${t.posSize.toLocaleString()}`];
       if (t.entries && t.entries.length > 1) parts.push(`Ort. Giriş: ${t.entry}  ·  ${t.entries.length}× kademe`);
-      const risk = initialRiskUsd(t);
-      if (risk) parts.push(`Risk: $${risk.toFixed(0)}${settings.capital > 0 ? ` (%${(risk / settings.capital * 100).toFixed(1)})` : ''}`);
+      if (t.entry && t.sl) {
+        const risk = t.posSize * Math.abs((t.sl-t.entry)/t.entry);
+        parts.push(`Risk: $${risk.toFixed(0)}`);
+      }
       if (t.rr) parts.push(`R:R 1:${t.rr}`);
       calcLine = parts.join('  ·  ');
     } else if (t.rr) {
@@ -3171,8 +2843,7 @@ function renderTradeList() {
         </div>
         <div style="text-align:right">
           <div class="card-pnl ${pnlCls}">${pnlStr}</div>
-          ${(() => { const r = tradeR(t); return r != null ? `<div class="card-r ${r >= 0 ? 'pos' : 'neg'}">${fmtR(r)}</div>` : ''; })()}
-          <div class="card-date">${t.date} ${t.time || ''}</div>
+          <div class="card-date">${t.date} ${t.time}</div>
           <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:6px">
             <button class="delete-btn" onclick="editTrade(event,${t.id})" style="position:static;padding:3px 6px">✏️</button>
             <button class="delete-btn" onclick="deleteTrade(event,${t.id})" style="position:static;padding:3px 6px">🗑</button>
@@ -3208,8 +2879,7 @@ function showDetail(id, openClose = false) {
   const dirCls = t.direction === 'long' ? 'pos' : 'neg';
   const outcomeCls = t.isOpen ? 'open-col' : t.outcome === 'win' ? 'pos' : t.outcome === 'loss' ? 'neg' : '';
   const outcomeLbl = t.isOpen ? '⏳ AÇIK' : t.outcome.toUpperCase();
-  const risk0 = initialRiskUsd(t);
-  const riskVal = risk0 ? `-$${risk0.toFixed(2)}${settings.capital > 0 ? ` <span style="color:var(--muted);font-size:10px">(%${(risk0 / settings.capital * 100).toFixed(1)})</span>` : ''}` : null;
+  const riskVal = (t.entry && t.sl && t.posSize) ? `-$${(t.posSize*Math.abs((t.sl-t.entry)/t.entry)).toFixed(2)}` : null;
   const targetVal = (t.entry && t.tp && t.posSize) ? `+$${(t.posSize*Math.abs((t.tp-t.entry)/t.entry)).toFixed(2)}` : null;
   const stratsArr = Array.isArray(t.strategies) ? t.strategies : t.strategy ? [t.strategy] : [];
 
@@ -3239,12 +2909,7 @@ function showDetail(id, openClose = false) {
 
   // P&L standalone (closed)
   if (!t.isOpen && hasPnl) {
-    const rVal = tradeR(t);
-    const pnlFields = [{ k: t.fee ? 'Net P&L' : 'P&L', v: pnlStr, cls: t.pnl >= 0 ? 'pos' : 'neg', big: true }];
-    if (rVal != null) pnlFields.push({ k: 'R', v: fmtR(rVal), cls: rVal >= 0 ? 'pos' : 'neg', big: true });
-    groups.push({ type: 'row', fields: pnlFields });
-    const feeTotal = (t.fee || 0) + (t.partialExits || []).reduce((s, p) => s + (p.fee || 0), 0);
-    if (feeTotal) groups.push({ type: 'row', fields: [{ k: 'Komisyon', v: `-$${feeTotal.toFixed(2)}`, cls: 'neg' }] });
+    groups.push({ type: 'row', fields: [{ k: 'P&L', v: pnlStr, cls: t.pnl >= 0 ? 'pos' : 'neg', big: true }] });
   }
 
   // Giriş + SL + TP triple
@@ -3414,11 +3079,10 @@ function editTrade(e, id) {
   
   setSelectedStrategies(t.strategies || t.strategy || []);
   setDir(t.direction || 'long');
-  renderEmotionOptions(t.emotion || '');
+  if (t.emotion) document.getElementById('f-emotion').value = t.emotion;
   if (t.planFollowed) setPlan(t.planFollowed);
   if (t.setupQuality) setSetupQuality(t.setupQuality);
-  // Restore mistakes (ayarlardan silinmiş olanlar da geçici olarak listelenir)
-  renderMistakeLists(t.mistakes || []);
+  // Restore mistakes
   selectedMistakes = t.mistakes ? [...t.mistakes] : [];
   document.querySelectorAll('.mistake-item').forEach(m => {
     m.classList.toggle('selected', selectedMistakes.includes(m.dataset.val));
@@ -3439,7 +3103,6 @@ function editTrade(e, id) {
     setTradeStatus('closed');
     document.getElementById('f-exit').value = t.exitPrice || '';
     document.getElementById('f-exit-date').value = t.exitDate || t.exitTime || '';
-    document.getElementById('f-fee').value = t.fee || '';
     recalcEntry();
     // Restore inline close review data for closed trades
     if (t.review) {
@@ -3501,7 +3164,6 @@ function updateStats() {
 function updateAnalytics() {
   // Render new sections regardless
   renderEquityCurve();
-  renderRBreakdown();
   renderQualityBreakdown();
   renderEmotionBreakdown();
 
@@ -3539,24 +3201,19 @@ function updateAnalytics() {
   document.getElementById('a-worst').textContent = pnlList.length ? `-$${Math.abs(worst).toFixed(2)}` : '—';
   document.getElementById('a-worst-sym').textContent = closed.find(t=>t.pnl===worst)?.symbol || '';
 
-  // Strategy (yeni kayıtlar strategies[] dizisi kullanır; "Fibonacci (0.618)" → "Fibonacci" altında toplanır)
+  // Strategy
   const strats = {};
   closed.forEach(t => {
-    const list = Array.isArray(t.strategies) ? t.strategies : (t.strategy ? [t.strategy] : []);
-    uniq(list.map(x => x.replace(/\s*\(.*\)\s*$/, '').trim()).filter(Boolean)).forEach(name => {
-      if (!strats[name]) strats[name] = {total:0,wins:0,pnl:0,r:0,rn:0};
-      strats[name].total++;
-      strats[name].pnl += (t.pnl||0);
-      const r = tradeR(t); if (r != null) { strats[name].r += r; strats[name].rn++; }
-      if (t.outcome === 'win') strats[name].wins++;
-    });
+    if (!t.strategy) return;
+    if (!strats[t.strategy]) strats[t.strategy] = {total:0,wins:0};
+    strats[t.strategy].total++;
+    if (t.outcome === 'win') strats[t.strategy].wins++;
   });
   document.getElementById('strategy-breakdown').innerHTML = Object.keys(strats).length === 0
     ? '<span style="color:var(--muted);font-size:13px">Strateji verisi yok</span>'
     : Object.entries(strats).sort((a,b)=>b[1].total-a[1].total).map(([name,s]) => {
         const wr = Math.round(s.wins/s.total*100);
-        const avgR = s.rn ? s.r / s.rn : null;
-        return `<div class="symbol-row"><span class="symbol-name">${escHtml(name)}</span><div class="symbol-meta"><div class="${wr>=50?'pos':'neg'}" style="font-weight:700;font-family:'Space Mono',monospace">${wr}% · <span class="${s.pnl>=0?'pos':'neg'}">${s.pnl>=0?'+':'-'}$${Math.abs(s.pnl).toFixed(0)}</span></div><div class="symbol-trades">${s.total} işlem${avgR != null ? ` · ort. ${fmtR(avgR)}` : ''}</div></div></div>`;
+        return `<div class="symbol-row"><span class="symbol-name">${name}</span><div class="symbol-meta"><div class="${wr>=50?'pos':'neg'}" style="font-weight:700;font-family:'Space Mono',monospace">${wr}%</div><div class="symbol-trades">${s.total} işlem</div></div></div>`;
       }).join('');
 
   // Symbols
@@ -3580,10 +3237,7 @@ function exportToExcel() {
   const rPlan = {yes:'Tam uydum',partial:'Kısmen',no:'Plansız girişti'};
 
   const data = trades.map(t => {
-    const r0 = initialRiskUsd(t);
-    const risk = r0 ? r0.toFixed(2) : '';
-    const rRes = tradeR(t);
-    const feeTotal = (t.fee || 0) + (t.partialExits || []).reduce((s, p) => s + (p.fee || 0), 0);
+    const risk = (t.entry&&t.sl&&t.posSize) ? (t.posSize*Math.abs((t.sl-t.entry)/t.entry)).toFixed(2) : '';
     const tpUsd = (t.entry&&t.tp&&t.posSize) ? (t.posSize*Math.abs((t.tp-t.entry)/t.entry)).toFixed(2) : '';
     const strats = Array.isArray(t.strategies) ? t.strategies.join(' + ') : t.strategy || '';
     return {
@@ -3597,9 +3251,7 @@ function exportToExcel() {
       'Çıkış Fiyatı':t.exitPrice||'', 'Çıkış Tarihi':t.exitDate||t.exitTime||'',
       'Pozisyon ($)':t.posSize||'', 'Risk ($)':risk, 'Hedef Kâr ($)':tpUsd, 'R:R':t.rr?`1:${t.rr}`:'',
       'Sonuç':t.isOpen?'Açık':t.outcome==='win'?'Kazanç':t.outcome==='loss'?'Kayıp':'Başabaş',
-      'P&L ($)':t.pnl!=null?t.pnl:'',
-      'Komisyon ($)':feeTotal?feeTotal.toFixed(2):'',
-      'R Sonucu':rRes!=null?parseFloat(rRes.toFixed(2)):'',
+      'P&L ($)':t.pnl!==null?t.pnl:'',
       'Duygu':t.emotion||'',
       'Yapılan Hatalar':t.mistakes&&t.mistakes.length?t.mistakes.join(', '):'',
       'Plan Uyumu (Giriş)':t.planFollowed==='yes'?'Evet':t.planFollowed==='no'?'Hayır':'',
@@ -3629,7 +3281,7 @@ function exportToExcel() {
   const wb = XLSX.utils.book_new();
   const ws1 = XLSX.utils.json_to_sheet(data);
   const ws2 = XLSX.utils.json_to_sheet(summary);
-  ws1['!cols'] = Array(Object.keys(data[0] || {}).length).fill({wch:16});
+  ws1['!cols'] = Array(24).fill({wch:16});
   XLSX.utils.book_append_sheet(wb, ws1, 'İşlemler');
   XLSX.utils.book_append_sheet(wb, ws2, 'Özet');
   XLSX.writeFile(wb, `TradeJournal_${new Date().toISOString().slice(0,10)}.xlsx`);
@@ -3682,7 +3334,7 @@ function showToast(msg, type) {
 
 // ── MODAL HANDLE & SWIPE TO CLOSE ──
 function closeAnyModal() {
-  const overlays = ['modal-overlay', 'add-position-modal', 'partial-close-modal', 'checklist-modal', 'settings-modal'];
+  const overlays = ['modal-overlay', 'add-position-modal', 'partial-close-modal', 'checklist-modal'];
   overlays.forEach(id => {
     const el = document.getElementById(id);
     if (el && el.classList.contains('open')) {
@@ -3768,49 +3420,34 @@ function updateDisciplineWarnings() {
   const container = document.getElementById('discipline-warnings');
   if (!container) return;
   const warnings = [];
-  const S = settings;
 
   const today = new Date().toISOString().slice(0,10);
   const todaysTrades = trades.filter(t => t.date === today);
-  if (S.maxTradesPerDay > 0 && todaysTrades.length >= S.maxTradesPerDay) {
-    warnings.push({ icon: '🚨', text: `Bugün ${todaysTrades.length} trade açtın (limitin ${S.maxTradesPerDay}). Overtrading riski.`, color: 'red' });
+  if (todaysTrades.length >= 3) {
+    warnings.push({ icon: '🚨', text: `Bugün ${todaysTrades.length} trade açtın. Overtrading riski.`, color: 'red' });
   }
 
-  // Kapalı işlemleri kapanış zamanına göre yeniden eskiye sırala (trades dizisi giriş sırasına göre tutuluyor)
-  const closedRecent = trades.filter(t => !t.isOpen).sort((a, b) => closeTs(b) - closeTs(a) || Number(b.id) - Number(a.id));
-
-  // Son 3 kapanış kazanç → aşırı özgüven
-  const last3 = closedRecent.slice(0, 3);
-  if (last3.length === 3 && last3.every(t => t.outcome === 'win')) {
+  // Last 3 trades win streak
+  const closed = trades.filter(t => !t.isOpen).slice(-3);
+  if (closed.length === 3 && closed.every(t => t.outcome === 'win')) {
     warnings.push({ icon: '⚡', text: 'Son 3 trade kazanç. Overconfidence — kurallarına sıkı sıkı bağlı kal.', color: 'orange' });
   }
 
-  // Son kapanış kayıp → intikam riski
-  const lastClosed = closedRecent[0];
-  if (S.revengeHours > 0 && lastClosed && lastClosed.outcome === 'loss') {
-    let recent = false, label = '';
-    if (lastClosed.closedAt) {
-      const hoursSince = (Date.now() - new Date(lastClosed.closedAt).getTime()) / 3600000;
-      recent = hoursSince < S.revengeHours;
-      label = `${hoursSince < 1 ? Math.max(1, Math.round(hoursSince * 60)) + ' dk' : hoursSince.toFixed(1) + ' saat'} önce`;
-    } else {
-      recent = (lastClosed.exitDate || lastClosed.date) === today; // eski kayıtlarda saat yok → gün bazlı
-      label = 'bugün';
+  // Last trade was loss → revenge risk
+  const lastClosed = trades.filter(t => !t.isOpen).slice(-1)[0];
+  if (lastClosed && lastClosed.outcome === 'loss') {
+    const lastDate = lastClosed.date + ' ' + (lastClosed.time || '00:00');
+    const lastTime = new Date(lastDate).getTime();
+    const hoursSince = (Date.now() - lastTime) / 3600000;
+    if (hoursSince < 2) {
+      warnings.push({ icon: '🛑', text: 'Son trade kayıptı (< 2 saat önce). İntikam tradesinden kaçın.', color: 'red' });
     }
-    if (recent) warnings.push({ icon: '🛑', text: `Son trade kayıptı (${label}). ${S.revengeHours} saat dolmadan intikam tradesinden kaçın.`, color: 'red' });
   }
 
-  // Bugünkü kayıp sayısı (bugün kapananlar)
-  const todaysLosses = trades.filter(t => !t.isOpen && t.outcome === 'loss' && (t.exitDate || t.date) === today).length;
-  if (S.maxLossesPerDay > 0 && todaysLosses >= S.maxLossesPerDay) {
-    warnings.push({ icon: '⛔', text: `Bugün ${todaysLosses} kayıp aldın (limitin ${S.maxLossesPerDay}). Bugün durmayı düşün.`, color: 'red' });
-  }
-
-  // Açık pozisyonların toplam riski
-  const limit = riskLimitUsd();
-  const openRisk = trades.filter(t => t.isOpen).reduce((s, t) => s + (t.entry && t.sl && t.posSize ? t.posSize * Math.abs(t.sl - t.entry) / t.entry : 0), 0);
-  if (limit && openRisk > limit * 3) {
-    warnings.push({ icon: '🧯', text: `Açık pozisyonlarının toplam riski $${openRisk.toFixed(0)} — işlem başı limitinin 3 katından fazla.`, color: 'orange' });
+  // Today's loss streak
+  const todaysLosses = todaysTrades.filter(t => t.outcome === 'loss').length;
+  if (todaysLosses >= 2) {
+    warnings.push({ icon: '⛔', text: `Bugün ${todaysLosses} kayıp aldın. Bugün durmayı düşün.`, color: 'red' });
   }
 
   if (warnings.length === 0) {
@@ -3833,31 +3470,20 @@ function checkLiveRiskWarnings() {
   const sl = parseFloat(document.getElementById('f-sl').value);
   const tp = parseFloat(document.getElementById('f-tp').value);
   const pos = parseFloat(document.getElementById('f-possize').value);
-  const warnBox = (color, html) => {
-    const c = color === 'red' ? ['rgba(255,61,110,0.1)', 'var(--red)'] : ['rgba(255,149,0,0.1)', 'var(--orange)'];
-    return `<div style="background:${c[0]};border:1px solid ${c[1]};color:${c[1]};padding:8px 12px;border-radius:8px;font-size:11px;margin-top:8px">${html}</div>`;
-  };
 
   let liveWarn = '';
-  const minRR = settings.minRR;
-  if (minRR > 0 && entry && sl && tp) {
+  if (entry && sl && tp) {
     const risk = Math.abs((sl - entry) / entry);
     const reward = Math.abs((tp - entry) / entry);
     if (risk > 0) {
       const rr = reward / risk;
-      if (rr < minRR) liveWarn += warnBox('orange', `⚠️ R:R ${rr.toFixed(2)} — hedefin olan 1:${minRR} altında. Beklenen değer düşük.`);
+      if (rr < 1.5) liveWarn += `<div style="background:rgba(255,149,0,0.1);border:1px solid var(--orange);color:var(--orange);padding:8px 12px;border-radius:8px;font-size:11px;margin-top:8px">⚠️ R:R ${rr.toFixed(2)} — 1:1.5 altında. Beklenen değer düşük.</div>`;
     }
   }
-  const limit = riskLimitUsd();
-  if (limit && entry && sl && pos) {
+  if (entry && sl && pos) {
     const riskUsd = pos * Math.abs((sl - entry) / entry);
-    if (riskUsd > limit) {
-      const src = settings.riskMode === 'pct' ? `sermayenin %${settings.riskPct}'i = $${limit.toFixed(0)}` : `$${limit.toFixed(0)}`;
-      liveWarn += warnBox('red', `🚨 Risk: $${riskUsd.toFixed(0)} — limitin (${src}) üzerinde. Pozisyonu küçült.`);
-    }
-  }
-  if (settings.riskMode === 'pct' && !settings.capital && entry && sl && pos) {
-    liveWarn += warnBox('orange', '⚙ % risk modu seçili ama sermaye girilmemiş — Ayarlar\'dan sermayeni gir.');
+    // Assume $5000 baseline, warn if risk > $200 (4%)
+    if (riskUsd > 200) liveWarn += `<div style="background:rgba(255,61,110,0.1);border:1px solid var(--red);color:var(--red);padding:8px 12px;border-radius:8px;font-size:11px;margin-top:8px">🚨 Risk: $${riskUsd.toFixed(0)}. Yüksek risk — pozisyonu küçült.</div>`;
   }
 
   // Append to discipline warnings live
@@ -3871,45 +3497,12 @@ function checkLiveRiskWarnings() {
   liveBox.innerHTML = liveWarn;
 }
 
-// ── R ANALİZİ ──
-function renderRBreakdown() {
-  const el = document.getElementById('r-breakdown');
-  if (!el) return;
-  const closed = trades.filter(t => !t.isOpen && t.pnl != null);
-  const withR = closed.map(t => ({ t, r: tradeR(t) })).filter(x => x.r != null);
-  if (withR.length === 0) {
-    el.innerHTML = '<div style="color:var(--muted);font-size:12px">R için SL girilmiş kapalı işlem yok</div>';
-    return;
-  }
-  const rs = withR.map(x => x.r);
-  const total = rs.reduce((a, b) => a + b, 0);
-  const avg = total / rs.length;
-  const winsR = rs.filter(r => r > 0), lossR = rs.filter(r => r < 0);
-  const avgWin = winsR.length ? winsR.reduce((a, b) => a + b, 0) / winsR.length : null;
-  const avgLoss = lossR.length ? lossR.reduce((a, b) => a + b, 0) / lossR.length : null;
-  const bigLoss = rs.filter(r => r < -1.1).length; // planlanan riskten fazla kayıp (stop kaydı/slipaj)
-  const fees = closed.reduce((s, t) => s + (t.fee || 0) + (t.partialExits || []).reduce((a, p) => a + (p.fee || 0), 0), 0);
-  const cell = (k, v, cls = '') => `<div style="min-width:0"><div style="font-size:10px;color:#b0b0c8;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px">${k}</div><div class="${cls}" style="font-family:'Space Mono',monospace;font-size:14px;font-weight:700">${v}</div></div>`;
-  el.innerHTML = `
-    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 12px">
-      ${cell('Toplam R', fmtR(total), total >= 0 ? 'pos' : 'neg')}
-      ${cell('Beklenti', fmtR(avg) + '<span style="font-size:10px;color:var(--muted)">/işlem</span>', avg >= 0 ? 'pos' : 'neg')}
-      ${cell('İşlem', withR.length + '<span style="font-size:10px;color:var(--muted)">/' + closed.length + '</span>')}
-      ${cell('Ort. Kazanç', avgWin != null ? fmtR(avgWin) : '—', 'pos')}
-      ${cell('Ort. Kayıp', avgLoss != null ? fmtR(avgLoss) : '—', 'neg')}
-      ${cell('-1R Aşımı', bigLoss + '×', bigLoss ? 'neg' : '')}
-    </div>
-    ${fees ? `<div style="margin-top:10px;font-size:11px;color:var(--muted);font-family:'Space Mono',monospace">Toplam komisyon: <span class="neg">-$${fees.toFixed(2)}</span></div>` : ''}
-    ${bigLoss ? `<div style="margin-top:8px;font-size:11px;color:var(--orange);line-height:1.5">⚠️ ${bigLoss} işlemde kayıp planlanan riskin (-1R) belirgin üzerinde — stop kaydırma veya slipaj olabilir.</div>` : ''}
-  `;
-}
-
 // ── EQUITY CURVE ──
 function renderEquityCurve() {
   const el = document.getElementById('equity-curve');
   if (!el) return;
   const closed = trades.filter(t => !t.isOpen && t.pnl != null)
-    .sort((a,b) => closeTs(a) - closeTs(b) || Number(a.id) - Number(b.id));
+    .sort((a,b) => new Date(a.date + ' ' + (a.time||'00:00')) - new Date(b.date + ' ' + (b.time||'00:00')));
   if (closed.length === 0) { el.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:10px 0">Kapanmış trade yok</div>'; return; }
 
   let cum = 0;
@@ -4085,16 +3678,8 @@ function renderReview() {
   const worstEmo = Object.entries(emoPnl).sort((a,b) => a[1]-b[1])[0];
 
   // Plan compliance
-  // Plan uyumu: kapanış değerlendirmesi (tam=1, kısmen=0.5) yoksa girişteki "plan dahili" seçimi
-  const planScores = closed.map(t => {
-    const rp = t.review && t.review.plan;
-    if (rp) return rp === 'yes' ? 1 : rp === 'partial' ? 0.5 : 0;
-    if (t.planFollowed) return t.planFollowed === 'yes' ? 1 : 0;
-    return null;
-  }).filter(v => v !== null);
-  const planRate = planScores.length > 0 ? Math.round(planScores.reduce((a, b) => a + b, 0) / planScores.length * 100) : null;
-  const rList = closed.map(tradeR).filter(r => r != null);
-  const totalR = rList.reduce((a, b) => a + b, 0);
+  const planFollowed = closed.filter(t => t.planCompliance === true).length;
+  const planRate = closed.length > 0 ? (planFollowed / closed.length * 100).toFixed(0) : 0;
 
   // Daily distribution
   const byDay = {};
@@ -4125,7 +3710,7 @@ function renderReview() {
       <div class="analytics-card full">
         <div class="a-label">Net P&L</div>
         <div class="a-val ${pnl >= 0 ? 'pos' : 'neg'}">${pnl>=0?'+':''}$${pnl.toFixed(2)}</div>
-        <div class="a-sub">Plan uyumu: ${planRate == null ? '—' : planRate + '%'}${rList.length ? ` · Toplam <span class="${totalR>=0?'pos':'neg'}">${fmtR(totalR)}</span>` : ''}</div>
+        <div class="a-sub">Plan uyumu: ${planRate}%</div>
       </div>
     </div>
 
@@ -4169,8 +3754,8 @@ function renderReview() {
       <div style="margin-top:10px;font-size:13px;line-height:1.7;color:var(--text)">
         ${pnl >= 0 ? '✓ Dönem pozitif kapandı.' : '✗ Dönem negatif kapandı — hatalarına bak.'}<br>
         ${wr >= 50 ? '✓ Win rate ≥ %50.' : '✗ Win rate düşük — setup kalitesini sorgula.'}<br>
-        ${planRate == null ? '' : planRate >= 80 ? '✓ Plan uyumu yüksek.<br>' : '✗ Plan uyumu düşük — disiplin sorunu.<br>'}
-        ${settings.maxTradesPerDay > 0 && avgPerDay > settings.maxTradesPerDay ? `✗ Günlük ${avgPerDay.toFixed(1)} trade ortalaması — overtrading.` : `✓ Trade sayısı makul (günlük ort. ${avgPerDay.toFixed(1)}).`}
+        ${planRate >= 80 ? '✓ Plan uyumu yüksek.' : '✗ Plan uyumu düşük — disiplin sorunu.'}<br>
+        ${avgPerDay > 3 ? `✗ Günlük ${avgPerDay.toFixed(1)} trade ortalaması — overtrading.` : `✓ Trade sayısı makul (günlük ort. ${avgPerDay.toFixed(1)}).`}
       </div>
     </div>
   `;
@@ -4197,7 +3782,7 @@ function renderReview() {
   }
 
   // Watch for modal class changes
-  const overlays = ['modal-overlay', 'add-position-modal', 'partial-close-modal', 'checklist-modal', 'settings-modal'];
+  const overlays = ['modal-overlay', 'add-position-modal', 'partial-close-modal', 'checklist-modal'];
   const observers = overlays.map(id => {
     const el = document.getElementById(id);
     if (!el) return null;
