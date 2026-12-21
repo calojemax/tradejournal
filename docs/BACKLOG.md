@@ -1,0 +1,126 @@
+# TradeLog — İş Listesi (BACKLOG)
+
+Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lider)
+
+**Roller:** MW = Mimari ve Web · MOB = Mobil · KV = Kimlik ve Veri · MU = Mağaza ve Uyum · TK = Test ve Kalite · CEO = CEO'nun kendi kimliğiyle yapacağı işler
+
+**Durum:** ⬜ Bekliyor · 🟦 Sürüyor · ✅ Bitti · ⛔ Engelli (CEO girdisi bekliyor)
+
+**Süreler:** mühendis-günü, hepsi [Tahmin]. Mağaza inceleme ve kapalı test bekleme süreleri takvim günüdür ve iş gücüne dahil değildir.
+
+> **CEO kararı (2026-12-21):** Play hesabı Aşama 4'ten, Apple hesabı Aşama 5'ten önce açılacak; Aşama 1-3 hesap gerektirmeyen işlerle yürür. Kalıcı paket adı Aşama 3 kapısında onaylanacak.
+>
+> Mevcut durum özeti (Aşama 1 denetiminden): tek `index.html` (~188 KB, ~112 fonksiyon, 126 inline `onclick`), Firebase 10.12.2 compat (Auth + Firestore `users/{uid}/trades/{id}`), yerel veri `localStorage` (`tradelog_v3`, `tradelog_v3_backup`, `tradelog_compact`, taslak) + IndexedDB, görseller JPEG dataURL (kalite 0.75). Android tarafı yalnızca TWA debug APK (`com.tradelog.app`, targetSdk 34, imzasız). Firestore kuralları repoda yok.
+
+---
+
+## Aşama 1 — Hazırlık ve denetim
+
+| ID | Görev | Rol | Süre | Bağımlılık | Durum |
+|---|---|---|---|---|---|
+| A1-01 | `app-store` dalını aç | Patron | 0,1 | — | ✅ |
+| A1-02 | Kod incelemesi ve bu BACKLOG | Patron | 0,5 | A1-01 | ✅ |
+| A1-03 | Play/Apple kurallarını resmi kaynaktan doğrula → `docs/raporlar/asama1-magaza-kurallari.md` | MU | 0,5 | — | ✅ |
+| A1-04 | Regresyon test listesi → `docs/TEST-LISTESI.md` | TK | 1 | — | ✅ |
+| A1-05 | Firebase denetimi → `docs/raporlar/asama1-firebase-denetimi.md` | KV | 1 | — | ✅ |
+| A1-06 | Vite geçiş planı → `docs/raporlar/asama1-vite-gecis-plani.md` | MW | 1 | — | ✅ |
+| A1-07 | Aşama 1 raporu → `docs/raporlar/asama1-rapor.md` | Patron | 0,25 | A1-03..06 | ✅ |
+| A1-08 | Paket adı kararı → Aşama 3 kapısına ertelendi (CEO kararı, 2026-12-21); hesaplar Aşama 4/5 öncesi | CEO | — | A1-07 | ⬜ |
+
+## Aşama 2 — Yeniden yapılandırma (Vite)
+
+| ID | Görev | Rol | Süre | Bağımlılık | Durum |
+|---|---|---|---|---|---|
+| A2-01 | Vite iskeleti (package.json, vite.config, `base` ikili yapı), mevcut index.html'i değişmeden derleyip aynı çıktıyı almak | MW | 0,5 | A1-06 | ⬜ |
+| A2-02 | Playwright altyapısı + Firebase taklidi + P0 duman testleri (eski ve yeni derlemeye karşı) | TK | 1,5 | A1-04 | ⬜ |
+| A2-03 | CSS'i `src/styles/` altına ayırma | MW | 0,5 | A2-01 | ⬜ |
+| A2-04 | JS'i modüllere bölme (state, storage, trades, images, review, analytics, export, ui) — inline `onclick` için geçici `window` köprüsü | MW | 3 | A2-01, A2-02 | ⬜ |
+| A2-05 | CDN kütüphanelerini npm'e alma: Cropper 1.6.1, SheetJS (resmi tarball), fontlar (@fontsource); xlsx/cropper lazy-load | MW | 1 | A2-04 | ⬜ |
+| A2-06 | Firebase'i npm paketine alma (önce compat, sonra modüler — ayrı commit) | MW + KV | 1,5 | A2-04 | ⬜ |
+| A2-07 | Service worker'ı derlemeye uyarlama (önbellek adı sürümü, eski `tradelog-v2` temizliği) | MW | 0,5 | A2-05 | ⬜ |
+| A2-08 | localStorage/IndexedDB anahtar uyumluluk testi (eski veriyle açılış) | TK | 0,5 | A2-04 | ⬜ |
+| A2-09 | GitHub Actions: build + test + Pages önizleme (main'e dokunmadan) | MW | 0,5 | A2-01 | ⬜ |
+| A2-10 | Firestore/Storage kurallarını repoya ekleme (`firestore.rules`, `firebase.json`) — konsoldaki mevcut kuralla karşılaştırma | KV | 0,5 | A1-05, CEO girdisi | ⬜ |
+| A2-11 | Görsel boyut sınırı/sıkıştırma sertleştirmesi (1 MiB riskine ara önlem) | KV | 0,5 | A2-04 | ⬜ |
+| A2-12 | Tam regresyon koşusu ve Aşama 2 test raporu | TK | 1 | A2-03..A2-11, A2-14..A2-19 | ⬜ |
+| A2-14 | Hesap değiştirmede veri sızıntısı (G-19 / Firebase P0): çıkış/yeni girişte yerel veriyi hesaba göre ayır | KV | 1 | A2-02 | ⬜ |
+| A2-15 | P&L hataları: G-01 kısmi çıkış sonrası tam kapatma, G-03 kademe hesabı, G-04 düzenlemede P&L sıfırlanması, G-05 yön değişimi | MW + TK | 1,5 | A2-02 | ⬜ |
+| A2-16 | Yerel görsel orijinalinin bulut küçültmesiyle ezilmesi (G-17) | KV | 0,5 | A2-04 | ⬜ |
+| A2-17 | XSS: kaçışsız `innerHTML` (G-13), bozuk `tradelog_v3` ile açılmama (G-15), IndexedDB boşken eski veri dönmesi (G-14) | MW | 1 | A2-04 | ⬜ |
+| A2-18 | Firestore kalıcı önbellek + artımlı senkron (her açılışta tüm koleksiyon iniyor, kota riski) | KV | 1 | A2-06 | ⬜ |
+| A2-19 | manifest `start_url`/`scope` düzeltmesi, eksik `screenshots/` | MW | 0,25 | A2-01 | ⬜ |
+| A2-20 | Pages kaynağını "branch"ten Actions'a çevirme hazırlığı (CEO onayı + repo ayarı gerekir, main'e dokunur) | MW + CEO | 0,5 | A2-09 | ⛔ |
+| A2-13 | Aşama 2 raporu, CEO onayı | Patron | 0,25 | A2-12, A2-14..A2-19 | ⬜ |
+
+## Aşama 3 — Capacitor ve Android
+
+| ID | Görev | Rol | Süre | Bağımlılık | Durum |
+|---|---|---|---|---|---|
+| A3-00 | Kalıcı paket adı onayı (Aşama 3 kapısında istenecek) | CEO | — | A2-13 | ⬜ |
+| A3-01 | Capacitor kurulumu (`capacitor.config`, `webDir: dist`, appId = CEO onaylı paket adı) | MOB | 0,5 | A2-13, A3-00 | ⬜ |
+| A3-02 | Android projesi: compileSdk/targetSdk 36, minSdk 24 [Tahmin], ikonlar, splash, adaptive icon | MOB | 1 | A3-01 | ⬜ |
+| A3-03 | Yerel Google girişi (@capacitor-firebase/authentication), web'de popup/redirect korunur | KV | 1,5 | A3-01, A2-06 | ⬜ |
+| A3-04 | Eklentiler: Filesystem + Share (Excel/JSON dışa aktarma), Camera (görsel ekleme), Cropper uyumu | MOB | 1,5 | A3-01 | ⬜ |
+| A3-05 | Mobilde `getDisplayMedia` ("Ekrandan al") gizleme, platform algılama | MOB | 0,25 | A3-01 | ⬜ |
+| A3-06 | Uygulama içi hesap silme (Firestore `users/{uid}` + alt koleksiyonlar + Auth hesabı) + web silme sayfası | KV | 1,5 | A3-03 | ⬜ |
+| A3-07 | App Check (Play Integrity + web reCAPTCHA Enterprise), önce izleme modunda | KV | 1 | A3-03 | ⬜ |
+| A3-08 | Görselleri Firebase Storage'a taşıma + göç (base64 → Storage URL, geri dönüşlü) | KV | 2,5 | A2-10, A3-03 | ⬜ |
+| A3-09 | GitHub Actions: imzalı AAB (Secrets'tan keystore), sürüm numarası otomasyonu | MOB | 1 | A3-02, CEO Secrets | ⬜ |
+| A3-10 | Android cihaz/emülatör regresyonu (mobil-elle vakalar) + test raporu | TK | 1,5 | A3-02..A3-09 | ⬜ |
+| A3-11 | Mevcut TWA kullanıcılarının geçiş planı (aynı paket adı mı, yeni mi) | MOB + MU | 0,25 | A3-00 | ⬜ |
+| A3-12 | Aşama 3 raporu, CEO onayı | Patron | 0,25 | A3-10 | ⬜ |
+
+## Aşama 4 — Google Play yayını
+
+| ID | Görev | Rol | Süre | Bağımlılık | Durum |
+|---|---|---|---|---|---|
+| A4-01 | Play Console geliştirici hesabı açma ve kimlik doğrulama (Aşama 4 başlamadan önce) | CEO | — | A3-12 | ⬜ |
+| A4-02 | Gizlilik politikası (TR + EN), web'de yayın (GitHub Pages altında) | MU | 0,5 | A1-05 | ⬜ |
+| A4-03 | Veri güvenliği formu taslağı (toplanan veri: e-posta, ad, UID, işlem verisi, görseller) | MU + KV | 0,5 | A3-08 | ⬜ |
+| A4-04 | Mağaza metinleri (kısa/uzun açıklama TR+EN), "yatırım tavsiyesi değildir" uyarısı (uygulama içi + mağaza) | MU | 0,5 | — | ⬜ |
+| A4-05 | Ekran görüntüsü listesi ve üretimi (Playwright ile telefon/tablet boyutları), özellik grafiği | MU + TK | 1 | A3-10 | ⬜ |
+| A4-06 | İçerik derecelendirme anketi, hedef kitle, reklam beyanı, finans uygulaması beyanları | MU (taslak) / CEO (gönderim) | 0,25 | A4-01 | ⬜ |
+| A4-07 | Kapalı test kanalı: tester listesi (gereken sayı ve gün kuralı A1-03 raporunda) | CEO + MU | — (takvim: ≥14 gün [rapora bkz.]) | A3-12, A4-01 | ⬜ |
+| A4-08 | Kapalı testte gelen hataların düzeltilmesi | MW/MOB/KV | 2 | A4-07 | ⬜ |
+| A4-09 | Üretime erişim başvurusu ve üretim yayını | CEO + MU | — | A4-07 | ⬜ |
+| A4-10 | Aşama 4 raporu | Patron | 0,25 | A4-09 | ⬜ |
+
+## Aşama 5 — iOS
+
+| ID | Görev | Rol | Süre | Bağımlılık | Durum |
+|---|---|---|---|---|---|
+| A5-01 | Apple Developer Program üyeliği (bireysel/kurum; kurum için D-U-N-S) (Aşama 5 başlamadan önce) | CEO | — | A4-10 | ⬜ |
+| A5-02 | iOS Capacitor projesi, Bundle ID, ikonlar, launch screen, Info.plist izin metinleri (kamera, fotoğraf) | MOB | 1 | A3-12 | ⬜ |
+| A5-03 | Apple ile Giriş (Firebase Auth) + iOS yerel Google girişi | KV | 1,5 | A5-02, A5-01 | ⬜ |
+| A5-04 | Hesap silmede Apple token iptali (Cloud Function, Blaze plan gerekebilir) | KV | 1,5 | A5-03, A3-06 | ⬜ |
+| A5-05 | App Check App Attest | KV | 0,5 | A5-02 | ⬜ |
+| A5-06 | iOS'a özgü UI: safe area, klavye, dosya paylaşımı, kamera | MOB | 1,5 | A5-02 | ⬜ |
+| A5-07 | GitHub Actions macOS runner: derleme, imzalama (Secrets), TestFlight yükleme (App Store Connect API anahtarı) | MOB | 1,5 | A5-02, CEO Secrets | ⬜ |
+| A5-08 | iOS cihaz/TestFlight regresyonu + test raporu | TK | 1,5 | A5-03..A5-07 | ⬜ |
+| A5-09 | 4.2 riskini azaltan yerel özellik kontrol listesi (yerel paylaşım, kamera, çevrimdışı, bildirim/widget opsiyonel) | MU + MOB | 0,5 | A1-03 | ⬜ |
+| A5-10 | Aşama 5 raporu, CEO onayı | Patron | 0,25 | A5-08 | ⬜ |
+
+## Aşama 6 — App Store yayını
+
+| ID | Görev | Rol | Süre | Bağımlılık | Durum |
+|---|---|---|---|---|---|
+| A6-01 | App Store Connect kaydı, uygulama oluşturma, vergi/banka (ücretli katman öncesi) | CEO | — | A5-01 | ⛔ |
+| A6-02 | App Privacy etiketleri (Nutrition labels) taslağı | MU + KV | 0,5 | A5-08 | ⬜ |
+| A6-03 | App Store metinleri, anahtar kelimeler, ekran görüntüleri (6.9", 6.5" vb. güncel zorunlu boyutlar) | MU + TK | 1 | A5-08 | ⬜ |
+| A6-04 | İnceleme notları (demo hesap, hesap silme yolu, yatırım tavsiyesi değildir) | MU | 0,25 | A6-03 | ⬜ |
+| A6-05 | İncelemeye gönderim; ret olursa düzeltme döngüsü | CEO + Patron | — (takvim: 1-7 gün [Tahmin]) | A6-01..04 | ⬜ |
+| A6-06 | Aşama 6 raporu | Patron | 0,25 | A6-05 | ⬜ |
+
+## Aşama 7 — Ücretli katman (taslak, ayrıntı Aşama 6 sonrası)
+
+| ID | Görev | Rol | Süre | Bağımlılık | Durum |
+|---|---|---|---|---|---|
+| A7-01 | Ücretli özellik kapsamı ve fiyat kararı | CEO | — | A6-06 | ⬜ |
+| A7-02 | Play Billing + StoreKit (ör. RevenueCat değerlendirmesi), sunucu doğrulama | MOB + KV | 4 [Tahmin] | A7-01 | ⬜ |
+
+---
+
+## Kritik yol ve toplam [Tahmin]
+
+A1 → A2 (~18 gün iş, hata düzeltmeleri dahil) → A3 (~13 gün) → A4 (kapalı test takvimi baskın) → A5 (~10 gün) → A6.
+iOS işleri (A5-02 sonrası) Play kapalı testi sürerken paralel yürütülebilir. Toplam mühendis iş gücü ≈ 50-55 gün; takvim ≈ 8-12 hafta [Tahmin], büyük belirsizlik mağaza incelemeleri ve CEO hesap açılış süreleri.
