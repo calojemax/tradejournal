@@ -31,7 +31,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 
 | ID | Görev | Rol | Süre | Bağımlılık | Durum |
 |---|---|---|---|---|---|
-| A2-01 | Vite iskeleti (package.json, vite.config, `base` ikili yapı), mevcut index.html'i değişmeden derleyip aynı çıktıyı almak | MW | 0,5 | A1-06 | ⬜ |
+| A2-01 | Vite iskeleti (package.json, vite.config, `base` ikili yapı), mevcut index.html'i değişmeden derleyip aynı çıktıyı almak — dist/ kaynakla bayt bayt aynı, 52/52 (Kart 2) | MW | 0,5 | A1-06 | ✅ |
 | A2-02 | Playwright altyapısı + Firebase taklidi + P0 duman testleri — 52 test yeşil (Kart 1, c0e557b); kalan: taklit bulutlu Dalga 2 (TR-191..198) | TK | 1,5 | A1-04 | ✅ |
 | A2-03 | CSS'i `src/styles/` altına ayırma | MW | 0,5 | A2-01 | ⬜ |
 | A2-04 | JS'i modüllere bölme (state, storage, trades, images, review, analytics, export, ui) — inline `onclick` için geçici `window` köprüsü | MW | 3 | A2-01, A2-02 | ⬜ |
@@ -39,7 +39,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-06 | Firebase'i npm paketine alma (önce compat, sonra modüler — ayrı commit) | MW + KV | 1,5 | A2-04 | ⬜ |
 | A2-07 | Service worker'ı derlemeye uyarlama (önbellek adı sürümü, eski `tradelog-v2` temizliği) | MW | 0,5 | A2-05 | ⬜ |
 | A2-08 | localStorage/IndexedDB anahtar uyumluluk testi (eski veriyle açılış) | TK | 0,5 | A2-04 | ⬜ |
-| A2-09 | GitHub Actions: build + test + Pages önizleme (main'e dokunmadan) | MW | 0,5 | A2-01 | ⬜ |
+| A2-09 | GitHub Actions: build + test + Pages önizleme (main'e dokunmadan) | MW | 0,5 | A2-01 | 🟦 |
 | A2-10 | Firestore/Storage kurallarını repoya ekleme (`firestore.rules`, `firebase.json`) — konsoldaki mevcut kuralla karşılaştırma | KV | 0,5 | A1-05, CEO girdisi | ⬜ |
 | A2-11 | Görsel boyut sınırı/sıkıştırma sertleştirmesi (1 MiB riskine ara önlem) | KV | 0,5 | A2-04 | ⬜ |
 | A2-12 | Tam regresyon koşusu ve Aşama 2 test raporu | TK | 1 | A2-03..A2-11, A2-14..A2-19 | ⬜ |
