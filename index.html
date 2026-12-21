@@ -1960,8 +1960,12 @@ function recalcEntry() {
   const exit = parseFloat(document.getElementById('f-exit').value);
   const pos = parseFloat(document.getElementById('f-possize').value);
   const box = document.getElementById('entry-calc-box');
+  // Düzenlenen işlemde kısmi çıkış varsa realize P&L toplama eklenir (kalan poz 0 olabilir)
+  const editing = editingTradeId ? trades.find(t => t.id === editingTradeId) : null;
+  const partials = (editing && editing.partialExits) || [];
+  const realized = partials.reduce((s, p) => s + (p.pnl || 0), 0);
 
-  if (!exit || !entry || !pos) {
+  if (!exit || !entry || (!pos && !partials.length)) {
     box.className = 'calc-box';
     box.innerHTML = '<div class="calc-empty">Çıkış fiyatı gir → Sonuç ve P&L otomatik hesaplanır</div>';
     entryOutcome = null;
@@ -1970,8 +1974,8 @@ function recalcEntry() {
   }
 
   const priceDiff = selectedDir === 'long' ? exit - entry : entry - exit;
-  const usd = pos * Math.abs(exit - entry) / entry * (priceDiff >= 0 ? 1 : -1);
-  const isProfit = priceDiff >= 0;
+  const usd = (pos ? pos * Math.abs(exit - entry) / entry * (priceDiff >= 0 ? 1 : -1) : 0) + realized;
+  const isProfit = partials.length ? usd >= 0 : priceDiff >= 0;
 
   let outcome = 'be';
   if (Math.abs(usd) > 0.01) outcome = usd > 0 ? 'win' : 'loss';
@@ -1992,6 +1996,7 @@ function recalcEntry() {
         ${outcome==='win'?'✓ WIN':outcome==='loss'?'✗ LOSS':'= BE'}
       </span>
     </div>
+    ${partials.length ? `<div class="calc-row"><span class="calc-key">Kısmi Realize (${partials.length}×)</span><span class="calc-val">${realized>=0?'+':''}$${realized.toFixed(2)}</span></div>` : ''}
     <div class="calc-row">
       <span class="calc-key">P&L (${selectedDir==='long'?'Long':'Short'} · spot)</span>
       <span class="calc-val ${isProfit?'pos':'neg'}">${isProfit?'+':''}$${usd.toFixed(2)}</span>
