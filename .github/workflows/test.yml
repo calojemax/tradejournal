@@ -33,10 +33,27 @@ jobs:
       - name: Chromium kurulumu
         run: npx playwright install --with-deps chromium
 
-      - name: Testler
+      - name: Testler (kaynak)
         run: npx playwright test
         env:
           CI: '1'
+
+      - name: Derleme (vite build)
+        run: npm run build
+
+      - name: Derleme çıktısı kaynakla aynı mı
+        run: |
+          cmp index.html dist/index.html
+          cmp sw.js dist/sw.js
+          cmp manifest.json dist/manifest.json
+          diff -r icons dist/icons
+
+      - name: Testler (dist)
+        run: npx playwright test
+        env:
+          CI: '1'
+          STATIC_DIR: dist
+          PORT: '4174'
 
       - name: Rapor (başarısızsa)
         if: failure()
