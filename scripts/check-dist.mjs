@@ -43,6 +43,7 @@ const must = [
   '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>',
   '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>',
   '<style>',
+  '<script type="module">',
 ];
 for (const s of must) if (!html.includes(s)) fail(`dist/index.html şunu içermiyor: ${s}`);
 for (const [re, why] of [
@@ -50,6 +51,9 @@ for (const [re, why] of [
   [/(src|href)="[^"]*\bsrc\//, 'kaynak (src/) referansı kalmış'],
   [/(src|href)="[^"]*\bassets\//, 'assets/ referansı var (sw.js önbelleğinde olmaz)'],
 ]) if (re.test(html)) fail(`dist/index.html: ${why}`);
+const modules = html.match(/<script type="module">/g) || [];
+if (modules.length !== 1) fail(`dist/index.html: 1 gömülü modül betiği bekleniyordu, ${modules.length} var`);
+if (/<script>\s*\/\/ ═+/.test(html)) fail('dist/index.html: eski satır içi uygulama betiği kalmış');
 const left = fs.readdirSync(dist).filter((n) => !['index.html', 'sw.js', 'manifest.json', 'icons'].includes(n));
 if (left.length) fail(`dist/ kökünde beklenmeyen çıktı: ${left.join(', ')}`);
 
