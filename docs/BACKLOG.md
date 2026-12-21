@@ -32,7 +32,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | ID | Görev | Rol | Süre | Bağımlılık | Durum |
 |---|---|---|---|---|---|
 | A2-01 | Vite iskeleti (package.json, vite.config, `base` ikili yapı), mevcut index.html'i değişmeden derleyip aynı çıktıyı almak | MW | 0,5 | A1-06 | ⬜ |
-| A2-02 | Playwright altyapısı + Firebase taklidi + P0 duman testleri (eski ve yeni derlemeye karşı) | TK | 1,5 | A1-04 | 🟦 |
+| A2-02 | Playwright altyapısı + Firebase taklidi + P0 duman testleri — 52 test yeşil (Kart 1, c0e557b); kalan: taklit bulutlu Dalga 2 (TR-191..198) | TK | 1,5 | A1-04 | ✅ |
 | A2-03 | CSS'i `src/styles/` altına ayırma | MW | 0,5 | A2-01 | ⬜ |
 | A2-04 | JS'i modüllere bölme (state, storage, trades, images, review, analytics, export, ui) — inline `onclick` için geçici `window` köprüsü | MW | 3 | A2-01, A2-02 | ⬜ |
 | A2-05 | CDN kütüphanelerini npm'e alma: Cropper 1.6.1, SheetJS (resmi tarball), fontlar (@fontsource); xlsx/cropper lazy-load | MW | 1 | A2-04 | ⬜ |
