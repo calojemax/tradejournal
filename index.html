@@ -2754,8 +2754,12 @@ function recalcClose() {
 
   // For LONG: profit if exit > entry. For SHORT: profit if exit < entry.
   const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
-  const usd = t.posSize ? t.posSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1) : 0;
-  const isProfit = priceDiff >= 0;
+  const remUsd = t.posSize ? t.posSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1) : 0;
+  // Toplam P&L = kısmi çıkışların realize P&L toplamı + kalan pozisyonun kapanış P&L'i
+  const partials = t.partialExits || [];
+  const realized = partials.reduce((s, p) => s + (p.pnl || 0), 0);
+  const usd = remUsd + realized;
+  const isProfit = partials.length ? usd >= 0 : priceDiff >= 0;
 
   let outcome = 'be';
   if (Math.abs(usd) > 0.01) outcome = usd > 0 ? 'win' : 'loss';
@@ -2780,6 +2784,7 @@ function recalcClose() {
         ${outcome==='win'?'✓ WIN':outcome==='loss'?'✗ LOSS':'= BE'}
       </span>
     </div>
+    ${partials.length ? `<div class="calc-row"><span class="calc-key">Kısmi Realize (${partials.length}×) + Kalan</span><span class="calc-val">${realized>=0?'+':''}$${realized.toFixed(2)} ${remUsd>=0?'+':'−'} $${Math.abs(remUsd).toFixed(2)}</span></div>` : ''}
     <div class="calc-row">
       <span class="calc-key">Gerçekleşen P&L</span>
       <span class="calc-val ${isProfit?'pos':'neg'}">${isProfit?'+':''}$${usd.toFixed(2)}</span>
