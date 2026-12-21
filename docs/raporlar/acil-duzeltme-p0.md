@@ -60,3 +60,23 @@ Otomatik düzeltme yapılmadı. Öneri, Aşama 2'de isteğe bağlı bir **"P&L'i
   - Kısmi çıkışlı işlemin giriş fiyatı düzenlenirse eski kısmi P&L'ler kalıyor.
   - TR-066: kalandan büyük kısmi çıkış kabul ediliyor.
   - Bunlar Aşama 2'de (A2-15) ele alınacak.
+
+## CEO'nun kişisel kullanımını nasıl etkiler (kural 1 ve 3 gereği onay notu)
+
+Düzeltme, CEO yeniden açık onay verene kadar main'e **gitmeyecek**; `hotfix-p0` dalında bekliyor. Onaylanırsa CEO'nun cihazında şunlar olur:
+
+- **Hiç değişmeyenler:**
+  - Mevcut kayıtlar, Firestore veri yapısı ve localStorage/IndexedDB anahtarları aynı kalır.
+  - Eski kayıtlar otomatik değiştirilmez.
+  - Gerçek Firestore'da toplu işlem ya da veri taşıma yapılmaz.
+- **Tek hesapla, oturum açık kullanım:** Görünür bir fark yok. Kâr/zarar düzeltmeleri yalnızca bundan sonra kapatılan ya da düzenlenen işlemlerin hesabını etkiler.
+  - Dikkat: kısmi çıkışlı eski bir işlem düzenlenip kaydedilirse, kâr/zarar artık doğru formülle (kısmi çıkışlar dahil) yeniden yazılır.
+- **Çıkış yapılırsa (değişen tek davranış):**
+  - İşlemler cihazdaki görünümden temizlenir; aynı hesapla girince buluttan geri gelir.
+  - Çıkıştan önce bekleyen değişiklikler buluta gönderilir.
+  - Gönderilemeyen işlem varsa uyarı çıkar. İptal derse çıkış yapılmaz; Tamam derse önce JSON yedeği iner.
+  - Temizlenen yerel öğeler: `tradelog_v3` (eski kopya), o hesabın `tradelog_sync_{uid}` haritası ve IndexedDB'deki görünüm. Bu bir silme işlemidir, yapı değişikliği değildir. Veri bulutta durur.
+  - CEO çıkış yapmadan kullanıyorsa hiçbir şey değişmez.
+- **Başka bir Google hesabıyla giriş:** Cihazda önceki hesaba ait işlemler yeni hesaba yüklenmez ve görünümden kaldırılır (önceki hesabın bulutunda durur).
+- **Önbellek:** `sw.js` sürümü değiştiği için ilk açılışta yeni sürüm yüklenir. Çevrimdışı önbellek bir kez yenilenir.
+- **Mevcut TWA:** Canlı siteyi açtığı için güncellemeyi otomatik alır. APK'nın yeniden derlenmesi gerekmez.

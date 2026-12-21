@@ -8,6 +8,8 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 
 **Süreler:** mühendis-günü, hepsi [Tahmin]. Mağaza inceleme ve kapalı test bekleme süreleri takvim günüdür ve iş gücüne dahil değildir.
 
+> **Kalıcı kurallar:** `docs/OFIS-KURALLARI.md` (CEO'nun kişisel kullanımı etkilenmez; gerçek Firestore verisine dokunulmaz; mağaza uygulaması ayrı paket).
+>
 > **CEO kararı (2026-12-21):** Play hesabı Aşama 4'ten, Apple hesabı Aşama 5'ten önce açılacak; Aşama 1-3 hesap gerektirmeyen işlerle yürür. Kalıcı paket adı Aşama 3 kapısında onaylanacak.
 >
 > Mevcut durum özeti (Aşama 1 denetiminden): tek `index.html` (~188 KB, ~112 fonksiyon, 126 inline `onclick`), Firebase 10.12.2 compat (Auth + Firestore `users/{uid}/trades/{id}`), yerel veri `localStorage` (`tradelog_v3`, `tradelog_v3_backup`, `tradelog_compact`, taslak) + IndexedDB, görseller JPEG dataURL (kalite 0.75). Android tarafı yalnızca TWA debug APK (`com.tradelog.app`, targetSdk 34, imzasız). Firestore kuralları repoda yok.
@@ -43,7 +45,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-10 | Firestore/Storage kurallarını repoya ekleme (`firestore.rules`, `firebase.json`) — konsoldaki mevcut kuralla karşılaştırma | KV | 0,5 | A1-05, CEO girdisi | ⬜ |
 | A2-11 | Görsel boyut sınırı/sıkıştırma sertleştirmesi (1 MiB riskine ara önlem) | KV | 0,5 | A2-04 | ⬜ |
 | A2-12 | Tam regresyon koşusu ve Aşama 2 test raporu | TK | 1 | A2-03..A2-11, A2-14..A2-19 | ⬜ |
-| A2-14 | Hesap değiştirmede veri sızıntısı (G-19 / Firebase P0) — acil düzeltme `hotfix-p0` (83a7cd3); main'e push CEO izni bekliyor | KV | 1 | — | 🟦 |
+| A2-14 | Hesap değiştirmede veri sızıntısı (G-19 / Firebase P0) — acil düzeltme `hotfix-p0` (83a7cd3); main'e push CEO'nun yeni açık onayını bekliyor (kural 1) | KV | 1 | — | 🟦 |
 | A2-15 | P&L hataları G-01/G-03/G-04/G-05 — acil düzeltme `hotfix-p0` (bda35a7..db4d7cc); kalanlar: G-02, giriş/büyüklük değişiminde yeniden hesap, TR-066 | MW + TK | 1,5 | — | 🟦 |
 | A2-21 | Eski bozuk kayıtlar için "P&L'i yeniden hesapla" aracı (önizlemeli, onaylı) + sızan kayıt tespit önerisi | MW + KV | 1 | A2-15 | ⬜ |
 | A2-16 | Yerel görsel orijinalinin bulut küçültmesiyle ezilmesi (G-17) | KV | 0,5 | A2-04 | ⬜ |
@@ -65,10 +67,10 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A3-05 | Mobilde `getDisplayMedia` ("Ekrandan al") gizleme, platform algılama | MOB | 0,25 | A3-01 | ⬜ |
 | A3-06 | Uygulama içi hesap silme (Firestore `users/{uid}` + alt koleksiyonlar + Auth hesabı) + web silme sayfası | KV | 1,5 | A3-03 | ⬜ |
 | A3-07 | App Check (Play Integrity + web reCAPTCHA Enterprise), önce izleme modunda | KV | 1 | A3-03 | ⬜ |
-| A3-08 | Görselleri Firebase Storage'a taşıma + göç (base64 → Storage URL, geri dönüşlü) | KV | 2,5 | A2-10, A3-03 | ⬜ |
+| A3-08 | Görselleri Firebase Storage'a taşıma tasarımı ve emülatörde göç testi — gerçek veride göç YOK (kural 2), canlıya alma ayrı CEO kararı | KV | 2,5 | A2-10, A3-03 | ⬜ |
 | A3-09 | GitHub Actions: imzalı AAB (Secrets'tan keystore), sürüm numarası otomasyonu | MOB | 1 | A3-02, CEO Secrets | ⬜ |
 | A3-10 | Android cihaz/emülatör regresyonu (mobil-elle vakalar) + test raporu | TK | 1,5 | A3-02..A3-09 | ⬜ |
-| A3-11 | Mevcut TWA kullanıcılarının geçiş planı (aynı paket adı mı, yeni mi) | MOB + MU | 0,25 | A3-00 | ⬜ |
+| A3-11 | Mevcut TWA'nın yanında ayrı paketle çalışma ve ileride geçiş planı (kural 5: ayrı paket, TWA olduğu gibi kalır) | MOB + MU | 0,25 | A3-00 | ⬜ |
 | A3-12 | Aşama 3 raporu, CEO onayı | Patron | 0,25 | A3-10 | ⬜ |
 
 ## Aşama 4 — Google Play yayını
