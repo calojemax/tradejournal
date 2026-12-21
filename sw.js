@@ -1,6 +1,6 @@
 // Network-first for the app shell (always get the latest index.html when online),
 // cache fallback for offline. Cross-origin requests (Firebase, CDNs) are not touched.
-const CACHE_NAME = 'tradelog-v2';
+const CACHE_NAME = 'tradelog-v3';
 const SHELL = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {

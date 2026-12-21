@@ -1220,6 +1220,7 @@ function cloudInit() {
     if (user) {
       document.getElementById('sync-menu-user').textContent = user.email || user.displayName || '';
       cloudLoadSynced();
+      cloudDropForeign(user.uid);
       cloudSubscribe();
     } else {
       document.getElementById('sync-menu').style.display = 'none';
@@ -1246,9 +1247,66 @@ function cloudSignIn() {
   });
 }
 
-function cloudSignOut() {
-  if (!confirm('Çıkış yapılsın mı?\nVerilerin bu cihazda kalır, sadece senkronizasyon durur.')) return;
-  cloud.auth.signOut().then(() => showToast('Çıkış yapıldı'));
+// Yerel görünümü boşalt (hesap verisi kendi bulutunda durur). Eski tradelog_v3 de silinir;
+// yoksa IndexedDB boşken initStorage onu geri yükler ve bir sonraki hesaba gider.
+function cloudClearLocalView() {
+  trades = [];
+  try { localStorage.removeItem('tradelog_v3'); } catch (e) {}
+  saveData();
+  renderTradeList(); updateStats();
+  if (document.getElementById('page-analytics')?.classList.contains('active')) updateAnalytics();
+  if (document.getElementById('page-review')?.classList.contains('active')) renderReview();
+}
+
+async function cloudSignOut() {
+  if (!confirm('Çıkış yapılsın mı?\nVerilerin hesabında kalır; bu cihazdaki görünüm temizlenir, tekrar girince geri gelir.')) return;
+  const uid = cloud.user.uid;
+  // Önce bekleyen değişiklikleri bu hesabın kendi bulutuna gönder (en çok ~8 sn)
+  clearTimeout(cloud.pushTimer);
+  if (cloud.initialSynced && navigator.onLine) {
+    cloudPush();
+    for (let i = 0; i < 80 && cloud.pushing; i++) await new Promise(r => setTimeout(r, 100));
+  }
+  const unsent = trades.filter(t => tradeHash(t) !== cloud.synced[String(t.id)]).length;
+  if (unsent) {
+    if (!confirm(`⚠️ ${unsent} işlem buluta henüz gönderilemedi (çevrimdışı olabilirsin).\nÇıkışta bu cihazdaki kopyaları temizlenir.\n\nTamam: önce JSON yedeği indir, sonra çıkış yap\nİptal: çıkışı iptal et`)) return;
+    downloadJsonBackup();
+  }
+  await cloud.auth.signOut();
+  if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
+  cloud.user = null; cloud.initialSynced = false; clearTimeout(cloud.pushTimer);
+  // Haritayı da sil: kalırsa aynı hesapla dönüşte bulut kayıtları "burada silinmiş" sanılıp buluttan silinir
+  try { localStorage.removeItem('tradelog_sync_' + uid); } catch (e) {}
+  cloudClearLocalView();
+  showToast('Çıkış yapıldı');
+}
+
+// Yerelde, başka bir hesabın senkron haritasında (tradelog_sync_{uid}) bulunan işlemler o hesaba aittir:
+// bu hesaba yüklenmez, görünümden kaldırılır. Haritası olmayan (hesapsız) işlemler eskisi gibi taşınır.
+function cloudDropForeign(uid) {
+  const maps = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('tradelog_sync_') && k !== 'tradelog_sync_' + uid) {
+      try { maps.push({ k, m: JSON.parse(localStorage.getItem(k) || '{}') }); } catch (e) {}
+    }
+  }
+  const foreign = trades.filter(t => cloud.synced[String(t.id)] === undefined && maps.some(o => o.m[String(t.id)] !== undefined));
+  if (!foreign.length) return;
+  const unsent = foreign.filter(t => !maps.some(o => o.m[String(t.id)] === tradeHash(t))).length;
+  if (unsent && confirm(`⚠️ Bu cihazda başka bir hesaba ait ${foreign.length} işlem var; ${unsent} tanesinde o hesaba gönderilmemiş değişiklik olabilir.\nBu hesaba yüklenmeyecek ve görünümden kaldırılacak (o hesapla girince geri gelir).\n\nKaldırmadan önce JSON yedeği indirilsin mi?`)) downloadJsonBackup();
+  const ids = new Set(foreign.map(t => String(t.id)));
+  // Sahip hesabın haritasından da çıkar: o hesapla dönüşte buluttan yeniden indirilsin, silinmesin
+  maps.forEach(o => {
+    let ch = false;
+    ids.forEach(id => { if (o.m[id] !== undefined) { delete o.m[id]; ch = true; } });
+    if (ch) try { localStorage.setItem(o.k, JSON.stringify(o.m)); } catch (e) {}
+  });
+  trades = trades.filter(t => !ids.has(String(t.id)));
+  try { localStorage.removeItem('tradelog_v3'); } catch (e) {}
+  saveData();
+  renderTradeList(); updateStats();
+  showToast(`Başka hesaba ait ${foreign.length} işlem bu hesaba yüklenmedi`);
 }
 
 // ── PULL: cloud → local ──
@@ -1902,8 +1960,12 @@ function recalcEntry() {
   const exit = parseFloat(document.getElementById('f-exit').value);
   const pos = parseFloat(document.getElementById('f-possize').value);
   const box = document.getElementById('entry-calc-box');
+  // Düzenlenen işlemde kısmi çıkış varsa realize P&L toplama eklenir (kalan poz 0 olabilir)
+  const editing = editingTradeId ? trades.find(t => t.id === editingTradeId) : null;
+  const partials = (editing && editing.partialExits) || [];
+  const realized = partials.reduce((s, p) => s + (p.pnl || 0), 0);
 
-  if (!exit || !entry || !pos) {
+  if (!exit || !entry || (!pos && !partials.length)) {
     box.className = 'calc-box';
     box.innerHTML = '<div class="calc-empty">Çıkış fiyatı gir → Sonuç ve P&L otomatik hesaplanır</div>';
     entryOutcome = null;
@@ -1912,8 +1974,8 @@ function recalcEntry() {
   }
 
   const priceDiff = selectedDir === 'long' ? exit - entry : entry - exit;
-  const usd = pos * Math.abs(exit - entry) / entry * (priceDiff >= 0 ? 1 : -1);
-  const isProfit = priceDiff >= 0;
+  const usd = (pos ? pos * Math.abs(exit - entry) / entry * (priceDiff >= 0 ? 1 : -1) : 0) + realized;
+  const isProfit = partials.length ? usd >= 0 : priceDiff >= 0;
 
   let outcome = 'be';
   if (Math.abs(usd) > 0.01) outcome = usd > 0 ? 'win' : 'loss';
@@ -1934,6 +1996,7 @@ function recalcEntry() {
         ${outcome==='win'?'✓ WIN':outcome==='loss'?'✗ LOSS':'= BE'}
       </span>
     </div>
+    ${partials.length ? `<div class="calc-row"><span class="calc-key">Kısmi Realize (${partials.length}×)</span><span class="calc-val">${realized>=0?'+':''}$${realized.toFixed(2)}</span></div>` : ''}
     <div class="calc-row">
       <span class="calc-key">P&L (${selectedDir==='long'?'Long':'Short'} · spot)</span>
       <span class="calc-val ${isProfit?'pos':'neg'}">${isProfit?'+':''}$${usd.toFixed(2)}</span>
@@ -1949,6 +2012,7 @@ function setDir(dir) {
   document.getElementById('dir-long').classList.toggle('active', dir === 'long');
   document.getElementById('dir-short').classList.toggle('active', dir === 'short');
   recalc();
+  recalcEntry(); // çıkış girilmişse sonuç/P&L yeni yöne göre yeniden hesaplanır
 }
 
 function setEmotion(val) {
@@ -2459,7 +2523,8 @@ function openAddPositionModal(id) {
   if (!t) return;
 
   const entries = t.entries || [{ price: t.entry, size: t.posSize, date: t.date }];
-  const totalSize = entries.reduce((s, e) => s + (e.size || 0), 0);
+  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
+  const totalSize = closedSize ? (t.posSize || 0) : entries.reduce((s, e) => s + (e.size || 0), 0); // kısmi çıkış varsa açık poz
   const avgEntry = t.entry; // already computed
 
   document.getElementById('add-position-summary').innerHTML =
@@ -2487,8 +2552,10 @@ function recalcAddPosition() {
   }
 
   const entries = t.entries || [{ price: t.entry, size: t.posSize, date: t.date }];
-  const totalSize = entries.reduce((s, e) => s + (e.size || 0), 0);
-  const weightedSum = entries.reduce((s, e) => s + (e.price * e.size), 0);
+  // Kısmi çıkış varsa taban = açık pozisyon (posSize) ve mevcut ort. giriş
+  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
+  const totalSize = closedSize ? (t.posSize || 0) : entries.reduce((s, e) => s + (e.size || 0), 0);
+  const weightedSum = closedSize ? totalSize * t.entry : entries.reduce((s, e) => s + (e.price * e.size), 0);
   const newAvg = (weightedSum + newPrice * newSize) / (totalSize + newSize);
 
   box.className = 'calc-box has-data';
@@ -2508,14 +2575,24 @@ function confirmAddPosition() {
   const newDate = document.getElementById('ap-date').value;
   if (!newPrice || !newSize) { showToast('⚠️ Fiyat ve miktar girin!', 'err'); return; }
 
-  if (!t.entries) t.entries = [{ price: t.entry, size: t.posSize, date: t.date }];
+  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
+  if (!t.entries) t.entries = [{ price: t.entry, size: t.originalPosSize || t.posSize, date: t.date }];
   t.entries.push({ price: newPrice, size: newSize, date: newDate });
 
+  if (closedSize) {
+    // Kısmi çıkış sonrası: açık poz = kalan + yeni; ort. giriş = açık pozun ağırlıklı ortalaması;
+    // originalPosSize (toplam açılan) yeni kademe kadar artar → kalan = originalPosSize − kapanan
+    const openSize = t.posSize || 0;
+    t.entry = parseFloat(((openSize * t.entry + newPrice * newSize) / (openSize + newSize)).toFixed(6));
+    t.posSize = openSize + newSize;
+    t.originalPosSize = (t.originalPosSize || openSize + closedSize) + newSize;
+  } else {
   // Recalc average entry and total size
   const totalSize = t.entries.reduce((s, e) => s + (e.size || 0), 0);
   const newAvg = t.entries.reduce((s, e) => s + e.price * e.size, 0) / totalSize;
   t.entry = parseFloat(newAvg.toFixed(6));
   t.posSize = totalSize;
+  }
 
   saveData();
   document.getElementById('add-position-modal').classList.remove('open');
@@ -2696,8 +2773,12 @@ function recalcClose() {
 
   // For LONG: profit if exit > entry. For SHORT: profit if exit < entry.
   const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
-  const usd = t.posSize ? t.posSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1) : 0;
-  const isProfit = priceDiff >= 0;
+  const remUsd = t.posSize ? t.posSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1) : 0;
+  // Toplam P&L = kısmi çıkışların realize P&L toplamı + kalan pozisyonun kapanış P&L'i
+  const partials = t.partialExits || [];
+  const realized = partials.reduce((s, p) => s + (p.pnl || 0), 0);
+  const usd = remUsd + realized;
+  const isProfit = partials.length ? usd >= 0 : priceDiff >= 0;
 
   let outcome = 'be';
   if (Math.abs(usd) > 0.01) outcome = usd > 0 ? 'win' : 'loss';
@@ -2722,6 +2803,7 @@ function recalcClose() {
         ${outcome==='win'?'✓ WIN':outcome==='loss'?'✗ LOSS':'= BE'}
       </span>
     </div>
+    ${partials.length ? `<div class="calc-row"><span class="calc-key">Kısmi Realize (${partials.length}×) + Kalan</span><span class="calc-val">${realized>=0?'+':''}$${realized.toFixed(2)} ${remUsd>=0?'+':'−'} $${Math.abs(remUsd).toFixed(2)}</span></div>` : ''}
     <div class="calc-row">
       <span class="calc-key">Gerçekleşen P&L</span>
       <span class="calc-val ${isProfit?'pos':'neg'}">${isProfit?'+':''}$${usd.toFixed(2)}</span>
