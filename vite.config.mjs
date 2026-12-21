@@ -1,14 +1,13 @@
-// TradeLog — Vite yapılandırması (Aşama 2, Kart 2: iskelet).
+// TradeLog — Vite yapılandırması (Aşama 2, Kart 3: CSS ayrımı + tek legacy modül).
 //
-// Bu kartta amaç DAVRANIŞI DEĞİŞTİRMEDEN derlemek:
-//  - Kökteki index.html giriş noktasıdır; satır içi <script>/<style> blokları ve CDN
-//    <script src> etiketleri olduğu gibi kalır. Vite normalde satır içi CSS'i küçültür ve
-//    manifest.json / icons/*.png bağlantılarını hash'li assets/ dosyalarına çevirir; bu
-//    kartta istenmediği için `preserveSourceHtml` çıktı HTML'ini kaynakla birebir aynı yapar
-//    ve yalnızca o dönüşümden doğan, artık referanssız assets/ dosyalarını siler.
+//  - Kökteki index.html Vite girişidir: stiller src/styles/main.css'ten, uygulama kodu
+//    src/main.js → src/legacy/app.js ES modülünden gelir. CDN <script src> etiketleri ve
+//    Google Fonts HTML'de kalır (Vite dış URL'lere dokunmaz).
+//  - manifest.json ve icons/icon-192.png bağlantıları kaynakta `vite-ignore` ile işaretli;
+//    Vite bunları hash'lemez, özniteliği çıktıdan siler, href aynen kalır.
 //  - sw.js, manifest.json, icons/ dist/ köküne AYNI yollarla kopyalanır (`copyRootFiles`).
 //    public/ klasörüne taşınmaz: kökteki dosyalar main'deki canlı Pages yayınını besliyor.
-// Kod bölme / modüle geçiş sonraki kartlarda; o zaman preserveSourceHtml kaldırılacak.
+//  - Derlenen JS/CSS dist/index.html'e gömülür (`inlineEntryAssets`, gerekçesi aşağıda).
 import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,25 +43,42 @@ function copyRootFiles() {
   };
 }
 
-function preserveSourceHtml() {
+// Derlenen giriş JS'ini ve CSS'ini dist/index.html'e satır içi gömer (geçici, Kart 3).
+// Neden: sw.js (kökteki canlı dosya, değiştirilmiyor) yalnızca './', './index.html' ve
+// './manifest.json'ı önbelleğe alıyor. assets/*.js|css ayrı dosya kalırsa ilk ziyaretten
+// sonra çevrimdışı açılışta stiller ve uygulama kodu gelmez (ölçüldü: CSS 0 kural).
+// Gömme ile index.html eskisi gibi kendi kendine yeterli kalır. SW önbellek listesi
+// derlemeden üretilince (vite-plugin-pwa / injectManifest kartı) bu eklenti kaldırılır.
+function inlineEntryAssets() {
   return {
-    name: 'tradelog:preserve-source-html',
+    name: 'tradelog:inline-entry-assets',
     apply: 'build',
     enforce: 'post',
     generateBundle(_opts, bundle) {
       const html = bundle['index.html'];
       if (!html || html.type !== 'asset') this.error('index.html çıktısı bulunamadı');
-      const source = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-      html.source = source;
-      // HTML dönüşümünden doğup artık hiçbir yerden referans almayan assets/ dosyalarını sil.
-      const texts = Object.values(bundle)
-        .map((o) => (o.type === 'chunk' ? o.code : typeof o.source === 'string' ? o.source : ''))
-        .join('\n');
-      for (const [name, out] of Object.entries(bundle)) {
-        if (out.type === 'asset' && name.startsWith('assets/') && !texts.includes(path.posix.basename(name))) {
-          delete bundle[name];
-        }
-      }
+      let out = String(html.source);
+      const take = (rel) => {
+        const name = rel.replace(/^\.\//, '');
+        const item = bundle[name];
+        if (!item) this.error(`gömülecek dosya bulunamadı: ${name}`);
+        delete bundle[name];
+        return item.type === 'chunk' ? item.code : String(item.source);
+      };
+      out = out.replace(/<link rel="stylesheet" crossorigin href="(\.\/assets\/[^"]+\.css)">/g, (_m, href) => {
+        const css = take(href);
+        if (/<\/style/i.test(css)) this.error(`${href} içinde </style var; gömülemez`);
+        return `<style>${css}</style>`;
+      });
+      out = out.replace(/<script type="module" crossorigin src="(\.\/assets\/[^"]+\.js)"><\/script>/g, (_m, src) => {
+        const code = take(src);
+        if (/<\/script/i.test(code)) this.error(`${src} içinde </script var; gömülemez`);
+        return `<script type="module">${code}</script>`;
+      });
+      if (/assets\//.test(out)) this.error('index.html hâlâ assets/ referansı içeriyor (gömülemeyen dosya var)');
+      const left = Object.keys(bundle).filter((n) => n.startsWith('assets/'));
+      if (left.length) this.error(`gömülmeyen derleme çıktısı kaldı: ${left.join(', ')} — sw.js önbelleği bunları kapsamıyor`);
+      html.source = out;
     },
   };
 }
@@ -72,6 +88,10 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    // CSS küçültme kapalı: lightningcss küçültmesi yuvarlak köşe kenar yumuşatmasında ±1 RGB
+    // piksel farkı üretti (Journal/Analiz/Review/detay aynı, + Ekle'de 4 piksel). Kart 3'te
+    // görüntü birebir kalsın diye kapalı; CSS bölme kartında (K8) görsel karşılaştırmayla açılır.
+    cssMinify: false,
   },
-  plugins: [copyRootFiles(), preserveSourceHtml()],
+  plugins: [copyRootFiles(), inlineEntryAssets()],
 });

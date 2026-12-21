@@ -33,27 +33,20 @@ jobs:
       - name: Chromium kurulumu
         run: npx playwright install --with-deps chromium
 
-      - name: Testler (kaynak)
-        run: npx playwright test
-        env:
-          CI: '1'
-
+      # Kart 3'ten beri kaynak index.html derlenmeden çalışmaz: testler yalnızca dist/'e karşı.
       - name: Derleme (vite build)
         run: npm run build
 
-      - name: Derleme çıktısı kaynakla aynı mı
-        run: |
-          cmp index.html dist/index.html
-          cmp sw.js dist/sw.js
-          cmp manifest.json dist/manifest.json
-          diff -r icons dist/icons
+      # dist/index.html artık kaynakla aynı değil (CSS/JS gömülü). Yerine: sw.js, manifest.json,
+      # icons/ bayt bayt aynı mı + index.html sözleşmesi (manifest/ikon/CDN, src/ ve assets/ yok).
+      - name: Derleme çıktısı denetimi
+        run: npm run check:dist
 
       - name: Testler (dist)
         run: npx playwright test
         env:
           CI: '1'
           STATIC_DIR: dist
-          PORT: '4174'
 
       - name: Rapor (başarısızsa)
         if: failure()

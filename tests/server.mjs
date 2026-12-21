@@ -1,7 +1,8 @@
-// Küçük statik sunucu (bağımlılıksız). Taban için repo kökünü, ileride dist/'i sunar.
+// Küçük statik sunucu (bağımlılıksız). Playwright bunu STATIC_DIR=dist ile başlatır.
 // GitHub Pages'teki gibi uygulamayı bir alt yolda yayınlar (varsayılan /tradejournal/),
 // böylece göreli yollar ve service worker kapsamı gerçekçi test edilir.
-//   STATIC_DIR  sunulacak klasör (varsayılan: repo kökü)
+//   STATIC_DIR  sunulacak klasör (doğrudan çalıştırınca varsayılan: repo kökü; Kart 3'ten beri
+//               kök index.html derlenmeden çalışmaz, `STATIC_DIR=dist npm run serve` kullanın)
 //   PORT        dinlenecek port (varsayılan: 4173)
 //   BASE_PATH   alt yol (varsayılan: /tradejournal/)
 import http from 'node:http';

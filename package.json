@@ -1,14 +1,14 @@
 {
   "name": "tradelog-tests",
   "private": true,
-  "description": "TradeLog: Vite derleme iskeleti + Playwright regresyon testleri. Uygulama (index.html) çalışma anında npm bağımlılığı gerektirmez.",
+  "description": "TradeLog: Vite derlemesi + Playwright regresyon testleri. Testler dist/'e karşı koşar (önce build). Uygulama çalışma anında npm bağımlılığı gerektirmez (CDN'ler HTML'de).",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "playwright test",
-    "test:dist": "npm run build && STATIC_DIR=dist PORT=4174 playwright test",
-    "test:smoke": "playwright test tests/smoke",
+    "check:dist": "node scripts/check-dist.mjs",
+    "test": "npm run build && npm run check:dist && playwright test",
+    "test:smoke": "npm run build && playwright test tests/smoke",
     "serve": "node tests/server.mjs"
   },
   "devDependencies": {
