@@ -35,6 +35,8 @@ test('TR-221 çevrimdışı açılış', async ({ page, context, net }) => {
   await page.reload();
   await waitReady(page);
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  // Stiller çevrimdışı da uygulanmalı (Kart 3: CSS index.html'e gömülü; ayrı dosya olsaydı SW önbelleğinde olmazdı)
+  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(10, 10, 15)');
   await gotoTab(page, 'Journal');
   await expect(card(page, 'BTC')).toBeVisible();
   // çevrimdışıyken işlem eklenebilir

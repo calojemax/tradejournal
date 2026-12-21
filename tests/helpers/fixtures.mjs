@@ -59,9 +59,12 @@ export const test = base.extend({
   net: async ({}, use) => { await use({ offline: false }); },
 
   errors: async ({ page }, use) => {
-    const errors = { page: [], console: [] };
+    const errors = { page: [], console: [], warnings: [] };
     page.on('pageerror', e => errors.page.push(String(e && e.stack || e)));
-    page.on('console', m => { if (m.type() === 'error') errors.console.push(m.text()); });
+    page.on('console', m => {
+      if (m.type() === 'error') errors.console.push(m.text());
+      else if (m.type() === 'warning') errors.warnings.push(m.text());
+    });
     await use(errors);
   },
 

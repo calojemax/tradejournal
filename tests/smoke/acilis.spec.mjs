@@ -47,6 +47,9 @@ test('TR-003 konsolda hata yok (F1, tüm sekmeler)', async ({ page, errors }) =>
   const consoleErrors = errors.console.filter(m => !/firebase|\[cloud\]/i.test(m));
   expect(errors.page, 'pageerror').toEqual([]);
   expect(consoleErrors, 'console.error').toEqual([]);
+  // Kart 3: legacy modüle geçişte yeni uyarı da çıkmamalı (Playwright'ın SW engel uyarısı hariç)
+  const warnings = errors.warnings.filter(m => !/Service Worker registration blocked by Playwright/.test(m));
+  expect(warnings, 'console.warn').toEqual([]);
 });
 
 test('TR-004 başlık istatistik bandı', async ({ page }) => {
