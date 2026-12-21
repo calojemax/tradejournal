@@ -35,8 +35,9 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 |---|---|---|---|---|---|
 | A2-01 | Vite iskeleti (package.json, vite.config, `base` ikili yapı), mevcut index.html'i değişmeden derleyip aynı çıktıyı almak — dist/ kaynakla bayt bayt aynı, 52/52 (Kart 2) | MW | 0,5 | A1-06 | ✅ |
 | A2-02 | Playwright altyapısı + Firebase taklidi + P0 duman testleri — 52 test yeşil (Kart 1, c0e557b); kalan: taklit bulutlu Dalga 2 (TR-191..198) | TK | 1,5 | A1-04 | ✅ |
-| A2-03 | CSS'i `src/styles/` altına ayırma | MW | 0,5 | A2-01 | ⬜ |
-| A2-04 | JS'i modüllere bölme (state, storage, trades, images, review, analytics, export, ui) — inline `onclick` için geçici `window` köprüsü | MW | 3 | A2-01, A2-02 | ⬜ |
+| A2-03 | CSS'i `src/styles/` altına ayırma + tek legacy modül ve window köprüsü (Kart 3; JS/CSS dist/index.html'e gömülü, 52/52) | MW | 0,5 | A2-01 | ✅ |
+| A2-22 | `tests/hotfix/*` betiklerini Playwright takımına taşıma (Kart 3 sonrası derlenmemiş index.html ile çalışmıyorlar) + taklit bulutlu Dalga 2 (TR-191..198) + çıkışta gönderilmemiş veri uyarısı testi | TK | 1 | A2-03 | 🟦 |
+| A2-04 | JS'i modüllere bölme (state, storage, trades, images, review, analytics, export, ui) — inline `onclick` için geçici `window` köprüsü | MW | 3 | A2-03 | 🟦 |
 | A2-05 | CDN kütüphanelerini npm'e alma: Cropper 1.6.1, SheetJS (resmi tarball), fontlar (@fontsource); xlsx/cropper lazy-load | MW | 1 | A2-04 | ⬜ |
 | A2-06 | Firebase'i npm paketine alma (önce compat, sonra modüler — ayrı commit) | MW + KV | 1,5 | A2-04 | ⬜ |
 | A2-07 | Service worker'ı derlemeye uyarlama (önbellek adı sürümü, eski `tradelog-v2` temizliği) | MW | 0,5 | A2-05 | ⬜ |
