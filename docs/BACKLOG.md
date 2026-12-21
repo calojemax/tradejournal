@@ -32,7 +32,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | ID | Görev | Rol | Süre | Bağımlılık | Durum |
 |---|---|---|---|---|---|
 | A2-01 | Vite iskeleti (package.json, vite.config, `base` ikili yapı), mevcut index.html'i değişmeden derleyip aynı çıktıyı almak | MW | 0,5 | A1-06 | ⬜ |
-| A2-02 | Playwright altyapısı + Firebase taklidi + P0 duman testleri (eski ve yeni derlemeye karşı) | TK | 1,5 | A1-04 | ⬜ |
+| A2-02 | Playwright altyapısı + Firebase taklidi + P0 duman testleri (eski ve yeni derlemeye karşı) | TK | 1,5 | A1-04 | 🟦 |
 | A2-03 | CSS'i `src/styles/` altına ayırma | MW | 0,5 | A2-01 | ⬜ |
 | A2-04 | JS'i modüllere bölme (state, storage, trades, images, review, analytics, export, ui) — inline `onclick` için geçici `window` köprüsü | MW | 3 | A2-01, A2-02 | ⬜ |
 | A2-05 | CDN kütüphanelerini npm'e alma: Cropper 1.6.1, SheetJS (resmi tarball), fontlar (@fontsource); xlsx/cropper lazy-load | MW | 1 | A2-04 | ⬜ |
@@ -43,8 +43,9 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-10 | Firestore/Storage kurallarını repoya ekleme (`firestore.rules`, `firebase.json`) — konsoldaki mevcut kuralla karşılaştırma | KV | 0,5 | A1-05, CEO girdisi | ⬜ |
 | A2-11 | Görsel boyut sınırı/sıkıştırma sertleştirmesi (1 MiB riskine ara önlem) | KV | 0,5 | A2-04 | ⬜ |
 | A2-12 | Tam regresyon koşusu ve Aşama 2 test raporu | TK | 1 | A2-03..A2-11, A2-14..A2-19 | ⬜ |
-| A2-14 | Hesap değiştirmede veri sızıntısı (G-19 / Firebase P0): çıkış/yeni girişte yerel veriyi hesaba göre ayır | KV | 1 | A2-02 | ⬜ |
-| A2-15 | P&L hataları: G-01 kısmi çıkış sonrası tam kapatma, G-03 kademe hesabı, G-04 düzenlemede P&L sıfırlanması, G-05 yön değişimi | MW + TK | 1,5 | A2-02 | ⬜ |
+| A2-14 | Hesap değiştirmede veri sızıntısı (G-19 / Firebase P0) — acil düzeltme `hotfix-p0` (83a7cd3); main'e push CEO izni bekliyor | KV | 1 | — | 🟦 |
+| A2-15 | P&L hataları G-01/G-03/G-04/G-05 — acil düzeltme `hotfix-p0` (bda35a7..db4d7cc); kalanlar: G-02, giriş/büyüklük değişiminde yeniden hesap, TR-066 | MW + TK | 1,5 | — | 🟦 |
+| A2-21 | Eski bozuk kayıtlar için "P&L'i yeniden hesapla" aracı (önizlemeli, onaylı) + sızan kayıt tespit önerisi | MW + KV | 1 | A2-15 | ⬜ |
 | A2-16 | Yerel görsel orijinalinin bulut küçültmesiyle ezilmesi (G-17) | KV | 0,5 | A2-04 | ⬜ |
 | A2-17 | XSS: kaçışsız `innerHTML` (G-13), bozuk `tradelog_v3` ile açılmama (G-15), IndexedDB boşken eski veri dönmesi (G-14) | MW | 1 | A2-04 | ⬜ |
 | A2-18 | Firestore kalıcı önbellek + artımlı senkron (her açılışta tüm koleksiyon iniyor, kota riski) | KV | 1 | A2-06 | ⬜ |
