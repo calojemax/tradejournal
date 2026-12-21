@@ -2523,7 +2523,8 @@ function openAddPositionModal(id) {
   if (!t) return;
 
   const entries = t.entries || [{ price: t.entry, size: t.posSize, date: t.date }];
-  const totalSize = entries.reduce((s, e) => s + (e.size || 0), 0);
+  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
+  const totalSize = closedSize ? (t.posSize || 0) : entries.reduce((s, e) => s + (e.size || 0), 0); // kısmi çıkış varsa açık poz
   const avgEntry = t.entry; // already computed
 
   document.getElementById('add-position-summary').innerHTML =
@@ -2551,8 +2552,10 @@ function recalcAddPosition() {
   }
 
   const entries = t.entries || [{ price: t.entry, size: t.posSize, date: t.date }];
-  const totalSize = entries.reduce((s, e) => s + (e.size || 0), 0);
-  const weightedSum = entries.reduce((s, e) => s + (e.price * e.size), 0);
+  // Kısmi çıkış varsa taban = açık pozisyon (posSize) ve mevcut ort. giriş
+  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
+  const totalSize = closedSize ? (t.posSize || 0) : entries.reduce((s, e) => s + (e.size || 0), 0);
+  const weightedSum = closedSize ? totalSize * t.entry : entries.reduce((s, e) => s + (e.price * e.size), 0);
   const newAvg = (weightedSum + newPrice * newSize) / (totalSize + newSize);
 
   box.className = 'calc-box has-data';
@@ -2572,14 +2575,24 @@ function confirmAddPosition() {
   const newDate = document.getElementById('ap-date').value;
   if (!newPrice || !newSize) { showToast('⚠️ Fiyat ve miktar girin!', 'err'); return; }
 
-  if (!t.entries) t.entries = [{ price: t.entry, size: t.posSize, date: t.date }];
+  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
+  if (!t.entries) t.entries = [{ price: t.entry, size: t.originalPosSize || t.posSize, date: t.date }];
   t.entries.push({ price: newPrice, size: newSize, date: newDate });
 
+  if (closedSize) {
+    // Kısmi çıkış sonrası: açık poz = kalan + yeni; ort. giriş = açık pozun ağırlıklı ortalaması;
+    // originalPosSize (toplam açılan) yeni kademe kadar artar → kalan = originalPosSize − kapanan
+    const openSize = t.posSize || 0;
+    t.entry = parseFloat(((openSize * t.entry + newPrice * newSize) / (openSize + newSize)).toFixed(6));
+    t.posSize = openSize + newSize;
+    t.originalPosSize = (t.originalPosSize || openSize + closedSize) + newSize;
+  } else {
   // Recalc average entry and total size
   const totalSize = t.entries.reduce((s, e) => s + (e.size || 0), 0);
   const newAvg = t.entries.reduce((s, e) => s + e.price * e.size, 0) / totalSize;
   t.entry = parseFloat(newAvg.toFixed(6));
   t.posSize = totalSize;
+  }
 
   saveData();
   document.getElementById('add-position-modal').classList.remove('open');
