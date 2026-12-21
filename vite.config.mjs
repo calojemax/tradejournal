@@ -88,9 +88,13 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    // CSS küçültme kapalı: lightningcss küçültmesi yuvarlak köşe kenar yumuşatmasında ±1 RGB
-    // piksel farkı üretti (Journal/Analiz/Review/detay aynı, + Ekle'de 4 piksel). Kart 3'te
-    // görüntü birebir kalsın diye kapalı; CSS bölme kartında (K8) görsel karşılaştırmayla açılır.
+    // Kaynak kod en fazla ES2020 sözdizimi kullanıyor (?. ve ??). Küçültücü varsayılan hedefte
+    // &&= / ||= (ES2021) üretiyordu; bu, desteklenen tarayıcı tabanını sessizce yükseltirdi.
+    target: 'es2020',
+    // CSS küçültme kapalı: CSS çıktıda kaynakla birebir kalsın (Kart 3 = davranış değişmez).
+    // Görsel karşılaştırmada küçültülmüş CSS ile + Ekle ekranında 4 pikselde ±1 RGB fark görüldü,
+    // ama aynı bölge eski (satır içi) sürümde de koşudan koşuya değişiyor; yani kanıt kesin değil.
+    // Maliyeti ~0,8 KB gzip. CSS bölme kartında (K8) görsel karşılaştırmayla açılması önerilir.
     cssMinify: false,
   },
   plugins: [copyRootFiles(), inlineEntryAssets()],
