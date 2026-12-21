@@ -125,7 +125,7 @@ Son güncelleme: 2026-12-21 · Hazırlayan: TK (Test ve Kalite) · BACKLOG: A1-0
 | TR-053 | Kademe | Eksik alan | Yalnızca fiyat gir | "⚠️ Fiyat ve miktar girin!" görünür, değişiklik olmaz | P1 | PW | 2509 |
 | TR-054 | Kademe | Arka plana tıklayıp kapatma | Overlay'e tıkla | Modal kapanır, `activeAddPositionId` null olur, kayıt değişmez | P2 | PW | `closeAddPositionModal` 2528 |
 | TR-055 | Kademe | Kademeden sonra tam kapatma | TR-052'den sonra TAM KAPAT, çıkış 100 | P&L = 2000 × 5/95 = **+$105.26**, WIN | P0 | PW | `recalcClose` 2699 |
-| TR-056 | Kademe | Kısmi çıkıştan sonra kademe **[G-03]** | 1000 poz, 500 kısmi çıkış, sonra +500 kademe | Toplam açık poz $1,000 olmalı. Bugün `posSize` = kademelerin toplamı ($1,500); kısmi çıkış yok sayılıyor | P1 | PW (`test.fail`) | 2515-2518 |
+| TR-056 | Kademe | Kısmi çıkıştan sonra kademe **[G-03]** (acil düzeltmeyle giderildi, db4d7cc) | 1000 poz → +1000 kademe (2 kademe, $2,000) → 500 kısmi çıkış (kalan $1,500) → +500 kademe | Toplam açık poz $2,000 olmalı. Düzeltme öncesi `posSize` = kademelerin toplamı ($2,500) oluyordu. Not: eski adımlar (1000 → 500 kısmi → +500 kademe) hatayı göstermiyordu; ilk kademede `entries` kalan pozisyondan kurulduğu için sonuç tesadüfen doğru çıkıyordu. Hata yalnızca kısmi çıkıştan **önce** kademe varsa görünür | P1 | PW | 2515-2518 |
 
 ### 2.6 Kısmi çıkış
 
@@ -260,7 +260,7 @@ Son güncelleme: 2026-12-21 · Hazırlayan: TK (Test ve Kalite) · BACKLOG: A1-0
 | TR-182 | Auth | Popup engellendi → yönlendirme | Taklit `auth/popup-blocked` döner | `signInWithRedirect` çağrılır; dönüşte `getRedirectResult` oturumu açar | P1 | PW-mock + mobil-elle | 1240-1241, 1215 |
 | TR-183 | Auth | Popup kapatıldı / başka hata | `auth/popup-closed-by-user`; `auth/network-request-failed` | İlkinde toast yok. İkincisinde "⚠️ Giriş hatası: auth/network-request-failed" | P2 | PW-mock | 1242-1245 |
 | TR-184 | Auth | Bulut menüsü | Girişliyken BULUT'a bas, sonra dışarı tıkla | Menü açılır/kapanır, dışarı tıklayınca kapanır | P1 | PW-mock | 1196-1204 |
-| TR-185 | Auth | Çıkış | Menü → Çıkış yap → confirm | "Çıkış yapıldı" görünür. Düğme "☁ GİRİŞ" olur, menü gizlenir. **Yerel işlemler yerinde kalır.** Dinleyici (`unsub`) kapanır | P0 | PW-mock | `cloudSignOut` 1249, 1217 |
+| TR-185 | Auth | Çıkış | Menü → Çıkış yap → confirm | "Çıkış yapıldı" görünür. Düğme "☁ GİRİŞ" olur, menü gizlenir, dinleyici (`unsub`) kapanır. **Acil düzeltmeden (83a7cd3, G-19) beri:** işlemler cihaz görünümünden ve IndexedDB'den temizlenir, `tradelog_sync_{uid}` silinir, veri hesabın bulutunda kalır. Aynı hesapla tekrar girince işlemler aynı içerikle geri gelir. Gönderilemeyen değişiklik varsa ikinci bir uyarı çıkar: İptal → çıkış iptal; Tamam → önce JSON yedeği iner, sonra çıkış yapılır. (Eski davranış: yerel işlemler yerinde kalıyordu; sızıntının kaynağı buydu) | P0 | PW-mock | `cloudSignOut`, `cloudClearLocalView` |
 | TR-186 | Auth | Android uygulama içinde giriş | TWA APK'da (bugün), Capacitor'da (Aşama 3) giriş | Google hesabı seçilir, oturum açılır, kalıcı olur (yeniden açınca girişli). Capacitor WebView'da popup çalışmaz; native/yönlendirme akışı regresyon kanıtı ister | P0 | mobil-elle | 1234-1247 |
 | TR-187 | Auth | iOS PWA ve Safari'de giriş | Safari ve ana ekran PWA'sında giriş | Popup ya da yönlendirme tamamlanır; uygulama yeniden açılınca oturum sürer (ITP/depolama) | P0 | mobil-elle | 1234-1247 |
 | TR-188 | Auth | Farklı hesapla giriş **[G-19]** | A hesabıyla gir, veri ekle, çık → B hesabıyla gir | B hesabına A'nın işlemleri sessizce yüklenmemeli (en azından kullanıcıya sorulmalı). Bugün yerel işlemlerin hepsi B'ye gönderiliyor | P1 | PW-mock (`test.fail`) | 1222-1223, 1371-1374 |
@@ -303,7 +303,7 @@ Son güncelleme: 2026-12-21 · Hazırlayan: TK (Test ve Kalite) · BACKLOG: A1-0
 
 | ID | Alan | Senaryo | Adımlar (kısa) | Beklenen sonuç | Öncelik | Otomasyon | Referans |
 |---|---|---|---|---|---|---|---|
-| TR-220 | SW | Kayıt ve önbellek | Aç, SW'nin denetime geçmesini bekle | `navigator.serviceWorker.controller` dolu. `caches` içinde `tradelog-v2` var ve `./`, `./index.html`, `./manifest.json` barındırıyor | P0 | PW | index.html 14-16, sw.js 3-8 |
+| TR-220 | SW | Kayıt ve önbellek | Aç, SW'nin denetime geçmesini bekle | `navigator.serviceWorker.controller` dolu. `caches` içinde `tradelog-v3` var (acil düzeltmede v2 → v3, 8e2fdd9) ve `./`, `./index.html`, `./manifest.json` barındırıyor | P0 | PW | index.html 14-16, sw.js 3-8 |
 | TR-221 | SW | Çevrimdışı açılış | Online aç → işlem ekle → `setOffline(true)` → yenile | Uygulama açılır, IndexedDB'deki işlemler görünür, işlem eklenebilir | P0 | PW | sw.js 19-27 |
 | TR-222 | SW | Çevrimdışı CDN bağımlılıkları **[G-22]** | TR-221 koşulunda görsel kırp, Excel al, GİRİŞ'e bas | Uygulama çökmez. GİRİŞ "Bulut servisi yüklenemedi" uyarısı verir. Kırpma (TR-113) ve Excel kullanıcıya anlaşılır hata vermeli; bugün `ReferenceError` | P0 | PW (kısmen `test.fail`) | sw.js 20, 2018, 3281 |
 | TR-223 | SW | Önce ağ stratejisi | Sunucudaki index.html'i değiştir → online yenile | Yeni içerik gelir ve önbellek güncellenir | P1 | PW | sw.js 22-24 |

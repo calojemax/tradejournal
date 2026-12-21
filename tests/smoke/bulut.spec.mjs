@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test, expect, TODAY } from '../helpers/fixtures.mjs';
-import { openApp, loadFixture, pollIDB, getTrades, expectToast, answerDialogs, lsGet } from '../helpers/app.mjs';
+import { openApp, loadFixture, pollIDB, getTrades, expectToast, answerDialogs, lsGet, gotoTab } from '../helpers/app.mjs';
 import { USER_A, USER_B, signInViaUi, openSyncMenu, dumpCloud, cloudStatus } from '../helpers/cloud.mjs';
 
 const F1 = loadFixture('f1-basic.json');
@@ -22,23 +22,42 @@ test('TR-181 popup ile başarılı giriş', async ({ page }) => {
   await expect(page.locator('#sync-menu-status')).toHaveText('✓ Senkronize');
 });
 
-test('TR-185 çıkış: yerel işlemler yerinde kalır', async ({ page }) => {
+// Acil düzeltmeyle (83a7cd3, G-19) bilinçli davranış değişikliği: çıkışta işlemler cihaz görünümünden
+// temizlenir, hesabın bulutunda durur ve aynı hesapla girince geri gelir.
+test('TR-185 çıkış: görünüm temizlenir, aynı hesapla girince işlemler geri gelir', async ({ page }) => {
   await openApp(page, { idb: F1 });
   const dialogs = answerDialogs(page, ['accept']);
   await signInViaUi(page);
+  const beforeSignOut = await getTrades(page);       // gönderimden sonra (_u dahil)
+  expect(Object.keys(await dumpCloud(page, USER_A.uid))).toHaveLength(5);
   await openSyncMenu(page);
   await page.click('#sync-menu-auth');
   await expectToast(page, 'Çıkış yapıldı');
+  // Bekleyen gönderilmemiş değişiklik yok → yalnızca çıkış onayı sorulur, yedek indirilmez
+  expect(dialogs).toHaveLength(1);
   expect(dialogs[0].message).toContain('Çıkış yapılsın mı?');
   await expect(page.locator('#sync-btn')).toHaveText('☁ GİRİŞ');
   await expect(page.locator('#sync-menu')).toBeHidden();
-  expect(await getTrades(page)).toHaveLength(5);
   expect(await page.evaluate(() => cloud.unsub)).toBeNull();
-  // Çıkıştan sonra yerel değişiklik buluta gitmez
-  const before = await page.evaluate(() => window.__fakeCloud.log().length);
-  await page.evaluate(() => { trades[0].note = 'çıkış sonrası'; saveData(); });
+  // Cihaz görünümü boş; IndexedDB de boş; senkron haritası silindi
+  expect(await getTrades(page)).toEqual([]);
+  await expect(page.locator('#stat-total')).toHaveText('0');
+  await gotoTab(page, 'Journal');
+  await expect(page.locator('#trade-list .empty-state h3')).toHaveText('İşlem yok');
+  await pollIDB(page, d => Array.isArray(d) && d.length === 0, 'IndexedDB []');
+  expect(await lsGet(page, `tradelog_sync_${USER_A.uid}`)).toBeNull();
+  // Veri hesabın bulutunda duruyor ve çıkıştan sonra buluta yazma olmuyor
+  const logLen = await page.evaluate(() => window.__fakeCloud.log().length);
   await page.waitForTimeout(1500);
-  expect(await page.evaluate(() => window.__fakeCloud.log().length)).toBe(before);
+  expect(await page.evaluate(() => window.__fakeCloud.log().length)).toBe(logLen);
+  expect(Object.keys(await dumpCloud(page, USER_A.uid))).toHaveLength(5);
+  // Aynı hesapla tekrar giriş → işlemler aynı sırayla ve aynı içerikle geri gelir
+  await signInViaUi(page, USER_A);
+  await expect(page.locator('#trade-list .trade-card')).toHaveCount(5);
+  await expect(page.locator('#stat-total')).toHaveText('5 (2⏳)');
+  expect(await getTrades(page)).toEqual(beforeSignOut);
+  await pollIDB(page, d => d && d.length === 5, 'IndexedDB 5 kayıt');
+  expect(Object.keys(await dumpCloud(page, USER_A.uid))).toHaveLength(5);
 });
 
 test('TR-190 ilk giriş göçü (bulut boş)', async ({ page }) => {
@@ -113,8 +132,7 @@ test.describe('SDK yok', () => {
   });
 });
 
-// acil düzeltme bekleniyor
-test.fail('TR-188 [G-19] farklı hesapla girişte önceki hesabın işlemleri yeni hesaba sızmaz', async ({ page }) => {
+test('TR-188 [G-19] farklı hesapla girişte önceki hesabın işlemleri yeni hesaba sızmaz', async ({ page }) => {
   await openApp(page, { idb: F1.slice(0, 2) });
   answerDialogs(page, ['accept']);                 // çıkış onayı; sonrakiler (ör. "yüklensin mi?") → İptal
   await signInViaUi(page, USER_A);

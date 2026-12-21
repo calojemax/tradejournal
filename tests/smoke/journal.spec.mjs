@@ -45,8 +45,7 @@ test('TR-086 açık işlemi düzenle', async ({ page }) => {
   expect(t).toMatchObject({ id: gold.id, sl: 1860, posSize: 1500, isOpen: true, originalPosSize: 2000 });
 });
 
-// acil düzeltme bekleniyor
-test.fail('TR-088 [G-04] kısmi çıkışlarla kapanmış işlemi düzenlemek P&L\'yi bozmaz', async ({ page }) => {
+test('TR-088 [G-04] kısmi çıkışlarla kapanmış işlemi düzenlemek P&L\'yi bozmaz', async ({ page }) => {
   // TR-063 sonucuyla aynı kayıt: 2 kısmi çıkışla tamamen kapanmış, posSize 0, pnl 150
   const closedByPartials = {
     ...F1[0], isOpen: false, outcome: 'win', posSize: 0, pnl: 150, exitPrice: 120, exitDate: TODAY, originalPosSize: 1000,

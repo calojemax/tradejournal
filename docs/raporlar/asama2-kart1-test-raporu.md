@@ -124,3 +124,43 @@ Testler **bugünkü davranışı** sabitliyor, çünkü amaç Vite geçişinde d
 ## Değiştirilmeyen dosyalar
 
 `index.html`, `sw.js` ve `manifest.json`'a dokunulmadı. `git diff 6ea3620 -- index.html sw.js manifest.json` boş.
+
+---
+
+## Acil düzeltme sonrası (app-store, 2026-12-21)
+
+Acil düzeltmeler app-store dalına alındıktan sonra takım `/home/user/tradejournal` (app-store) üzerinde yeniden koşturuldu. İlk sonuç **44 geçti / 8 kaldı**. Testler aşağıdaki gibi güncellendi; hiçbir test atlanmadı ya da zayıflatılmadı.
+
+| Test | Önceki durum | Neden | Değişiklik |
+|---|---|---|---|
+| TR-037 [G-05] | `test.fail` → "Expected to fail, but passed" | 812264f düzeltti | `test.fail` kaldırıldı, beklenen değer aynı (`short`/`loss`/−50) |
+| TR-056 [G-03] | aynı | db4d7cc düzeltti | `test.fail` kaldırıldı. Senaryo "kısmi çıkıştan önce kademe" sırasıyla kaldı ve düzeltilmiş kodda gerçekten geçiyor (beklenen `posSize` 2000) |
+| TR-076 [G-01] | aynı | bda35a7 düzeltti | `test.fail` kaldırıldı (beklenen +100) |
+| TR-088 [G-04] | aynı | 5af7961 düzeltti | `test.fail` kaldırıldı (beklenen 150/`win`) |
+| TR-188 [G-19] | aynı | 83a7cd3 düzeltti | `test.fail` kaldırıldı (B hesabının bulutu boş kalıyor) |
+| TR-185 | Kaldı: çıkıştan sonra 5 işlem bekleniyordu, 0 geldi | **Bilinçli davranış değişikliği** (83a7cd3): çıkışta görünüm temizleniyor, veri bulutta kalıyor | Yeni davranışa göre yeniden yazıldı (aşağıda) |
+| TR-220, TR-221 | Kaldı: `tradelog-v2` bekleniyordu, `["tradelog-v3"]` geldi | 8e2fdd9: `sw.js` önbellek adı v2 → v3 | Beklenen önbellek adı `tradelog-v3` yapıldı. Başka bir neden yok: TR-221'in geri kalanı (çevrimdışı açılış, işlemlerin görünmesi, çevrimdışı ekleme) değişiklik yapılmadan geçti |
+
+**TR-185'in yeni kontrolleri:**
+- Çıkışta yalnızca çıkış onayı soruluyor. Bekleyen gönderilmemiş değişiklik olmadığı için ikinci uyarı ve yedek indirme yok.
+- Düğme "☁ GİRİŞ" oluyor, menü gizleniyor, `unsub` kapanıyor.
+- Görünüm ve IndexedDB boşalıyor. Başlık `0` gösteriyor, Journal'da "İşlem yok" görünüyor. `tradelog_sync_uid-A` siliniyor.
+- Çıkıştan sonra buluta yazma olmuyor; hesabın bulutunda 5 doküman duruyor.
+- Aynı hesapla tekrar girince 5 işlem aynı sırayla ve **çıkış öncesiyle derin eşit** (`_u` dahil) geri geliyor, IndexedDB'ye de yazılıyor.
+
+**Sonuç:** 52 test, **52'si normal geçiyor**. Artık `test.fail` yok.
+
+| Koşu | Sonuç | Süre |
+|---|---|---|
+| 1 | 52 passed | 19,2 sn |
+| 2 | 52 passed | 19,7 sn |
+| 3 | 52 passed | 20,0 sn |
+
+`index.html`, `sw.js` ve `manifest.json` bu adımda değiştirilmedi.
+
+**TEST-LISTESI güncellendi:**
+- TR-056: hatayı gösteren adımlar yazıldı.
+- TR-185: yeni çıkış davranışı ve gönderilemeyen değişiklik uyarısı eklendi.
+- TR-220: önbellek adı `tradelog-v3` oldu.
+
+**Açık:** Çıkışta "gönderilemeyen değişiklik → uyarı + JSON yedek" dalının testi henüz yok. Taklitte çevrimdışı ya da hata kipiyle yazılabilir (önerilen ad: TR-185b). Takımı 52'de tutmak için bu adımda eklenmedi.

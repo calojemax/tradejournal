@@ -74,8 +74,7 @@ test.describe('2.5 Kademe', () => {
     expect((await getTrades(page))[0]).toMatchObject({ isOpen: false, outcome: 'win', pnl: 105.26 });
   });
 
-  // acil düzeltme bekleniyor
-  test.fail('TR-056 [G-03] kısmi çıkıştan sonra kademe açık pozisyonu doğru toplar', async ({ page }) => {
+  test('TR-056 [G-03] kısmi çıkıştan sonra kademe açık pozisyonu doğru toplar', async ({ page }) => {
     // Not: listedeki sıra (1000 → 500 kısmi → +500 kademe) hatayı göstermiyor; ilk kademede
     // entries kalan pozisyondan (500) kurulduğu için sonuç tesadüfen doğru (1000) çıkıyor.
     // Hata, kısmi çıkıştan ÖNCE kademe varsa görünür: kademeler toplamı kısmi çıkışı yok sayar.
@@ -186,8 +185,7 @@ test.describe('2.7 Tam kapatma', () => {
     expect((await getTrades(page))[0]).toMatchObject({ isOpen: true, outcome: 'open', pnl: null });
   });
 
-  // acil düzeltme bekleniyor
-  test.fail('TR-076 [G-01] kısmi çıkıştan sonra tam kapatma realize P&L\'yi korur', async ({ page }) => {
+  test('TR-076 [G-01] kısmi çıkıştan sonra tam kapatma realize P&L\'yi korur', async ({ page }) => {
     await openJournalWith(page, [BTC]);
     await partialClose(page, 'BTC', 110, 500, 'TP1');
     await expectToast(page, /Realize: \+\$50\.00/);

@@ -114,8 +114,7 @@ test.describe('2.3 Kâr/zarar ve R:R', () => {
     expect(rows['P&L (Short · spot)'].text).toBe('+$50.00');
   });
 
-  // acil düzeltme bekleniyor
-  test.fail('TR-037 [G-05] çıkış girildikten sonra yön değişimi sonucu günceller', async ({ page }) => {
+  test('TR-037 [G-05] çıkış girildikten sonra yön değişimi sonucu günceller', async ({ page }) => {
     await openApp(page);
     await fillTrade(page, { symbol: 'BTC', entry: 100, pos: 1000 });
     await page.click('#status-closed');
