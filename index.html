@@ -1220,6 +1220,7 @@ function cloudInit() {
     if (user) {
       document.getElementById('sync-menu-user').textContent = user.email || user.displayName || '';
       cloudLoadSynced();
+      cloudDropForeign(user.uid);
       cloudSubscribe();
     } else {
       document.getElementById('sync-menu').style.display = 'none';
@@ -1246,9 +1247,66 @@ function cloudSignIn() {
   });
 }
 
-function cloudSignOut() {
-  if (!confirm('Çıkış yapılsın mı?\nVerilerin bu cihazda kalır, sadece senkronizasyon durur.')) return;
-  cloud.auth.signOut().then(() => showToast('Çıkış yapıldı'));
+// Yerel görünümü boşalt (hesap verisi kendi bulutunda durur). Eski tradelog_v3 de silinir;
+// yoksa IndexedDB boşken initStorage onu geri yükler ve bir sonraki hesaba gider.
+function cloudClearLocalView() {
+  trades = [];
+  try { localStorage.removeItem('tradelog_v3'); } catch (e) {}
+  saveData();
+  renderTradeList(); updateStats();
+  if (document.getElementById('page-analytics')?.classList.contains('active')) updateAnalytics();
+  if (document.getElementById('page-review')?.classList.contains('active')) renderReview();
+}
+
+async function cloudSignOut() {
+  if (!confirm('Çıkış yapılsın mı?\nVerilerin hesabında kalır; bu cihazdaki görünüm temizlenir, tekrar girince geri gelir.')) return;
+  const uid = cloud.user.uid;
+  // Önce bekleyen değişiklikleri bu hesabın kendi bulutuna gönder (en çok ~8 sn)
+  clearTimeout(cloud.pushTimer);
+  if (cloud.initialSynced && navigator.onLine) {
+    cloudPush();
+    for (let i = 0; i < 80 && cloud.pushing; i++) await new Promise(r => setTimeout(r, 100));
+  }
+  const unsent = trades.filter(t => tradeHash(t) !== cloud.synced[String(t.id)]).length;
+  if (unsent) {
+    if (!confirm(`⚠️ ${unsent} işlem buluta henüz gönderilemedi (çevrimdışı olabilirsin).\nÇıkışta bu cihazdaki kopyaları temizlenir.\n\nTamam: önce JSON yedeği indir, sonra çıkış yap\nİptal: çıkışı iptal et`)) return;
+    downloadJsonBackup();
+  }
+  await cloud.auth.signOut();
+  if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
+  cloud.user = null; cloud.initialSynced = false; clearTimeout(cloud.pushTimer);
+  // Haritayı da sil: kalırsa aynı hesapla dönüşte bulut kayıtları "burada silinmiş" sanılıp buluttan silinir
+  try { localStorage.removeItem('tradelog_sync_' + uid); } catch (e) {}
+  cloudClearLocalView();
+  showToast('Çıkış yapıldı');
+}
+
+// Yerelde, başka bir hesabın senkron haritasında (tradelog_sync_{uid}) bulunan işlemler o hesaba aittir:
+// bu hesaba yüklenmez, görünümden kaldırılır. Haritası olmayan (hesapsız) işlemler eskisi gibi taşınır.
+function cloudDropForeign(uid) {
+  const maps = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('tradelog_sync_') && k !== 'tradelog_sync_' + uid) {
+      try { maps.push({ k, m: JSON.parse(localStorage.getItem(k) || '{}') }); } catch (e) {}
+    }
+  }
+  const foreign = trades.filter(t => cloud.synced[String(t.id)] === undefined && maps.some(o => o.m[String(t.id)] !== undefined));
+  if (!foreign.length) return;
+  const unsent = foreign.filter(t => !maps.some(o => o.m[String(t.id)] === tradeHash(t))).length;
+  if (unsent && confirm(`⚠️ Bu cihazda başka bir hesaba ait ${foreign.length} işlem var; ${unsent} tanesinde o hesaba gönderilmemiş değişiklik olabilir.\nBu hesaba yüklenmeyecek ve görünümden kaldırılacak (o hesapla girince geri gelir).\n\nKaldırmadan önce JSON yedeği indirilsin mi?`)) downloadJsonBackup();
+  const ids = new Set(foreign.map(t => String(t.id)));
+  // Sahip hesabın haritasından da çıkar: o hesapla dönüşte buluttan yeniden indirilsin, silinmesin
+  maps.forEach(o => {
+    let ch = false;
+    ids.forEach(id => { if (o.m[id] !== undefined) { delete o.m[id]; ch = true; } });
+    if (ch) try { localStorage.setItem(o.k, JSON.stringify(o.m)); } catch (e) {}
+  });
+  trades = trades.filter(t => !ids.has(String(t.id)));
+  try { localStorage.removeItem('tradelog_v3'); } catch (e) {}
+  saveData();
+  renderTradeList(); updateStats();
+  showToast(`Başka hesaba ait ${foreign.length} işlem bu hesaba yüklenmedi`);
 }
 
 // ── PULL: cloud → local ──
