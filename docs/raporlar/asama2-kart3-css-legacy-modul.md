@@ -19,7 +19,7 @@ Dal: `app-store` · Tarih: 2026-12-21 · Plan: `asama1-vite-gecis-plani.md` §1.
 |---|---|
 | `97bab9b` | Testler: TR-003 `console.warn` denetimi, TR-221 çevrimdışında stil denetimi. Eski HEAD'e karşı da geçiyor. |
 | `7aca918` | CSS → `src/styles/main.css`; `vite-ignore`; `preserveSourceHtml` kaldırıldı, `inlineEntryAssets` eklendi; `check:dist`; `npm test` = build + denetim + Playwright (dist); CI |
-| `91c4e07` | JS → `src/legacy/app.js` + `expose-globals.js` + `src/main.js`; `target: 'es2020'` |
+| `d83e3f8` | JS → `src/legacy/app.js` + `expose-globals.js` + `src/main.js`; `target: 'es2020'` |
 | (bu commit) | `check:dist`'e modül denetimi + bu rapor |
 
 ## Mimari kararlar
