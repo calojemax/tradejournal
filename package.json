@@ -1,0 +1,13 @@
+{
+  "name": "tradelog-tests",
+  "private": true,
+  "description": "TradeLog regresyon testleri (Playwright). Uygulamanın kendisi bağımlılık gerektirmez.",
+  "scripts": {
+    "test": "playwright test",
+    "test:smoke": "playwright test tests/smoke",
+    "serve": "node tests/server.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

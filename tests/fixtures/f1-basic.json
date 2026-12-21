@@ -1,0 +1,200 @@
+[
+  {
+    "symbol": "BTC",
+    "date": "2026-12-20",
+    "time": "",
+    "tradeNumber": null,
+    "direction": "long",
+    "timeframe": "H1",
+    "market": "Kripto",
+    "entry": 100,
+    "sl": 95,
+    "tp": 110,
+    "posSize": 1000,
+    "rr": "2.00",
+    "strategies": [
+      "Breakout"
+    ],
+    "emotion": "Sakin",
+    "setupQuality": "A",
+    "planFollowed": "yes",
+    "note": "F1-a açık BTC",
+    "screenshot": null,
+    "isOpen": true,
+    "outcome": "open",
+    "pnl": null,
+    "exitPrice": null,
+    "exitDate": null,
+    "mistakes": [],
+    "closeNote": null,
+    "review": null,
+    "closeScreenshot": null,
+    "createdAt": "2026-12-20T09:00:00.000Z",
+    "id": 1797750000000
+  },
+  {
+    "symbol": "ALTIN",
+    "date": "2026-12-19",
+    "time": "",
+    "tradeNumber": null,
+    "direction": "long",
+    "timeframe": "H4",
+    "market": "Emtia",
+    "entry": 1950,
+    "sl": 1850,
+    "tp": 2100,
+    "posSize": 1500,
+    "rr": "1.50",
+    "strategies": [
+      "Destek/Direnç"
+    ],
+    "emotion": null,
+    "setupQuality": null,
+    "planFollowed": null,
+    "note": "F1-e kademeli + kısmi çıkışlı",
+    "screenshot": null,
+    "isOpen": true,
+    "outcome": "open",
+    "pnl": 25.64,
+    "exitPrice": null,
+    "exitDate": null,
+    "mistakes": [],
+    "closeNote": null,
+    "review": null,
+    "closeScreenshot": null,
+    "createdAt": "2026-12-19T09:00:00.000Z",
+    "id": 1797660000000,
+    "entries": [
+      {
+        "price": 2000,
+        "size": 1000,
+        "date": "2026-12-19"
+      },
+      {
+        "price": 1900,
+        "size": 1000,
+        "date": "2026-12-19"
+      }
+    ],
+    "partialExits": [
+      {
+        "price": 2050,
+        "size": 500,
+        "date": "2026-12-20",
+        "pnl": 25.64,
+        "note": "TP1"
+      }
+    ],
+    "originalPosSize": 2000
+  },
+  {
+    "symbol": "ETH",
+    "date": "2026-12-18",
+    "time": "",
+    "tradeNumber": null,
+    "direction": "long",
+    "timeframe": "H1",
+    "market": "Kripto",
+    "entry": 100,
+    "sl": 95,
+    "tp": 110,
+    "posSize": 1000,
+    "rr": "2.00",
+    "strategies": [
+      "Breakout",
+      "VWAP"
+    ],
+    "emotion": "Özgüvenli",
+    "setupQuality": "A+",
+    "planFollowed": "yes",
+    "note": "",
+    "screenshot": null,
+    "isOpen": false,
+    "outcome": "win",
+    "pnl": 50,
+    "exitPrice": 105,
+    "exitDate": "2026-12-18",
+    "mistakes": [
+      "Hatasız"
+    ],
+    "closeNote": null,
+    "review": {
+      "again": "yes",
+      "exit": "right",
+      "plan": "yes"
+    },
+    "closeScreenshot": null,
+    "createdAt": "2026-12-18T09:00:00.000Z",
+    "id": 1797580000000
+  },
+  {
+    "symbol": "SOL",
+    "date": "2026-12-17",
+    "time": "",
+    "tradeNumber": null,
+    "direction": "short",
+    "timeframe": "H1",
+    "market": "Kripto",
+    "entry": 100,
+    "sl": 105,
+    "tp": 90,
+    "posSize": 400,
+    "rr": "2.00",
+    "strategies": [
+      "SFP"
+    ],
+    "emotion": "Sinirli",
+    "setupQuality": "B",
+    "planFollowed": "no",
+    "note": "",
+    "screenshot": null,
+    "isOpen": false,
+    "outcome": "loss",
+    "pnl": -20,
+    "exitPrice": 105,
+    "exitDate": "2026-12-17",
+    "mistakes": [
+      "FOMO"
+    ],
+    "closeNote": "erken girdim",
+    "review": {
+      "again": "no",
+      "exit": "late",
+      "plan": "no"
+    },
+    "closeScreenshot": null,
+    "createdAt": "2026-12-17T09:00:00.000Z",
+    "id": 1797490000000
+  },
+  {
+    "symbol": "XRP",
+    "date": "2026-12-15",
+    "time": "",
+    "tradeNumber": null,
+    "direction": "long",
+    "timeframe": "H1",
+    "market": "Kripto",
+    "entry": 1,
+    "sl": 0.9,
+    "tp": 1.2,
+    "posSize": 500,
+    "rr": "2.00",
+    "strategies": [],
+    "emotion": null,
+    "setupQuality": null,
+    "planFollowed": null,
+    "note": "",
+    "screenshot": null,
+    "isOpen": false,
+    "outcome": "be",
+    "pnl": 0,
+    "exitPrice": 1,
+    "exitDate": "2026-12-15",
+    "mistakes": [],
+    "closeNote": null,
+    "review": null,
+    "closeScreenshot": null,
+    "createdAt": "2026-12-15T09:00:00.000Z",
+    "id": 1797320000000
+  }
+]
