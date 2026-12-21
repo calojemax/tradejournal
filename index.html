@@ -2012,6 +2012,7 @@ function setDir(dir) {
   document.getElementById('dir-long').classList.toggle('active', dir === 'long');
   document.getElementById('dir-short').classList.toggle('active', dir === 'short');
   recalc();
+  recalcEntry(); // çıkış girilmişse sonuç/P&L yeni yöne göre yeniden hesaplanır
 }
 
 function setEmotion(val) {
