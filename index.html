@@ -2076,20 +2076,22 @@ function _openCropper(src) {
   const modal = document.getElementById('crop-modal');
   modal.style.display = 'flex';
   const img = document.getElementById('crop-image');
-  img.src = src;
   if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
   img.onerror = () => {
     showToast('⚠️ Bu görsel açılamadı — PNG veya JPG dene', 'err');
   };
   img.onload = () => {
     if (typeof Cropper === 'undefined') return; // kırpma yoksa "Uygula" görseli olduğu gibi kaydeder
+    try {
     cropperInstance = new Cropper(img, {
       viewMode: 1, dragMode: 'move', autoCropArea: 1,
       restore: false, guides: true, center: true,
       highlight: false, cropBoxMovable: true, cropBoxResizable: true,
       toggleDragModeOnDblclick: false, background: false,
     });
+    } catch (e) { cropperInstance = null; }
   };
+  img.src = src;
 }
 
 function uncroppedCanvas() {
@@ -2116,7 +2118,10 @@ function confirmCrop() {
     // Compress more aggressively to avoid localStorage quota issues
     if (cropperInstance) canvas = cropperInstance.getCroppedCanvas({ maxWidth: 1280, maxHeight: 1280, imageSmoothingQuality: 'high' });
   } catch (e) { canvas = null; }
-  if (!canvas) canvas = uncroppedCanvas();
+  if (!canvas) {
+    canvas = uncroppedCanvas();
+    if (canvas) showToast('Kırpma aracı yüklenemedi — görsel kırpılmadan eklendi', 'ok');
+  }
   if (!canvas) { showToast('⚠️ Görsel henüz yüklenmedi — bir saniye sonra tekrar dene', 'err'); return; }
   const data = canvas.toDataURL('image/jpeg', 0.75);
   if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
