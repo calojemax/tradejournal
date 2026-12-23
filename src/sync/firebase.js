@@ -214,7 +214,7 @@ registerCloudPush(cloudSchedulePush);
 
 export function cloudSyncNow() {
   if (!cloud.user) return;
-  setSyncStatus('syncing');
+  setSyncStatus(navigator.onLine ? 'syncing' : 'offline'); // A2-24
   cloudPush();
 }
 async function fitTradeForCloud(t) {
@@ -267,7 +267,9 @@ async function cloudPush() {
       await Promise.all([worker(), worker(), worker(), worker()]);
     }
     if (localModified) await dbSaveTrades(trades).catch(() => {});
-    setSyncStatus(failed ? 'error' : 'ok');
+    // A2-24 / G-37 (Kart 6): çevrimdışıyken gönderilecek iş yoksa (ya da iş yalnızca yerel önbelleğe
+    // yazıldıysa) "✓ Senkronize" denmez; durum 'offline' kalır. Bağlanınca 'online' olayı yeniden gönderir.
+    setSyncStatus(failed ? 'error' : navigator.onLine ? 'ok' : 'offline');
   } finally {
     cloud.pushing = false;
     if (cloud.pushAgain) { cloud.pushAgain = false; cloudPush(); }

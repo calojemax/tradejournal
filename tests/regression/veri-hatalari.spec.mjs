@@ -7,6 +7,8 @@ import {
   calcRows, fillTrade, clickSave,
 } from '../helpers/app.mjs';
 
+import { USER_A, signInViaUi, settleCloud, openSyncMenu, cloudStatus, dumpCloud } from '../helpers/cloud.mjs';
+
 const F1 = loadFixture('f1-basic.json');
 const F2 = loadFixture('f2-legacy.json');
 const BTC = F1[0]; // açık long; giriş 100, SL 95, TP 110, poz 1000
@@ -154,5 +156,44 @@ test.describe('Çıkış girildikten sonra f-entry / f-possize değişince P&L y
     expect(t.entry).toBe(102);
     expectNear(t.pnl, 29.41, 'pnl');
     expect(t.outcome).toBe('win');
+  });
+});
+
+// ── A2-24 / G-37 ──
+test.describe('A2-24 çevrimdışıyken yapılacak iş yoksa durum "✓ Senkronize" olmaz', () => {
+  const UID = USER_A.uid;
+  async function goOffline(page, context) {
+    await openApp(page, { idb: F1 });
+    await signInViaUi(page);
+    await context.setOffline(true);
+    await expect.poll(() => cloudStatus(page)).toBe('offline');
+  }
+
+  test('çevrimdışı → ⟳ Şimdi eşitle: durum offline kalır, menü uyarısı ve kırmızı nokta', async ({ page, context }) => {
+    await goOffline(page, context);
+    await openSyncMenu(page);
+    await page.click('#sync-menu button:has-text("Şimdi eşitle")');
+    // cloudPush eşzamansız; birkaç tur bekle ve durumun 'ok'a dönmediğini doğrula
+    await page.waitForFunction(() => !cloud.pushing);
+    await page.waitForTimeout(300);
+    expect(await cloudStatus(page)).toBe('offline');
+    await expect(page.locator('#sync-menu-status')).toHaveText('⚠ Çevrimdışı — bağlanınca gönderilecek');
+    await expect(page.locator('#sync-btn span')).toHaveAttribute('style', /background:\s*var\(--red\)/);
+  });
+
+  test('çevrimdışıyken uzak anlık görüntü (iş yok) gelince de durum offline kalır; bağlanınca ok', async ({ page, context }) => {
+    await goOffline(page, context);
+    // Başka cihazdan gelen değişiklik: onSnapshot → cloudPush (gönderilecek iş yok)
+    const remote = { ...F1[0], note: 'uzaktan' };
+    await page.evaluate(([uid, t]) => window.__fakeCloud.remoteSet(uid, t.id, t, Date.now() + 1000), [UID, remote]);
+    await expect.poll(async () => (await getTrades(page))[0].note).toBe('uzaktan');
+    await page.waitForFunction(() => !cloud.pushing);
+    await page.waitForTimeout(300);
+    expect(await cloudStatus(page)).toBe('offline');
+
+    await context.setOffline(false);
+    await expect.poll(() => cloudStatus(page)).toBe('ok');
+    await settleCloud(page);
+    expect(Object.keys(await dumpCloud(page, UID))).toHaveLength(5);
   });
 });
