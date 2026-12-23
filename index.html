@@ -198,6 +198,10 @@
   .five-toggle .scale-legend span { white-space: nowrap; }
   .five-toggle .scale-legend b { color: var(--text); }
   .five-toggle .scale-current { margin-top: 3px; font-size: 11px; color: var(--accent); min-height: 14px; }
+  .px-label { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .px-btns { display: inline-flex; gap: 4px; text-transform: none; letter-spacing: 0; }
+  .px-btn { padding: 1px 6px; min-width: 28px; border-radius: 6px; border: 1px solid var(--accent); background: transparent; color: var(--accent); font-size: 9px; font-weight: 700; font-family: 'Space Mono', monospace; cursor: pointer; line-height: 1.6; }
+  .px-btn[disabled] { border-color: var(--border); color: var(--muted); opacity: 0.45; cursor: not-allowed; }
   .t3-btn.active-yes { background: var(--green); color: var(--bg); }
   .t3-btn.active-no { background: var(--red); color: var(--text); }
   .t3-btn.active-partial { background: var(--orange); color: var(--bg); }
@@ -647,7 +651,7 @@
       <div id="exit-fields" style="display:none">
         <div class="row-2" style="margin-top:11px">
           <div class="form-group">
-            <label>Çıkış Fiyatı</label>
+            <label class="px-label">Çıkış Fiyatı <span class="px-btns"><button type="button" class="px-btn" id="f-exit-tp" onclick="fillExitPrice('f-exit','tp')" disabled>TP</button><button type="button" class="px-btn" id="f-exit-sl" onclick="fillExitPrice('f-exit','sl')" disabled>SL</button></span></label>
             <input type="number" id="f-exit" placeholder="0.00" step="any" oninput="recalcEntry()">
           </div>
           <div class="form-group">
@@ -876,7 +880,7 @@
       <div class="modal-section-title">🔒 Pozisyonu Kapat</div>
 
       <div class="row-2" style="margin-bottom:11px">
-        <div class="form-group"><label>Kapanış Fiyatı</label><input type="number" id="cf-exit" placeholder="0.00" step="any" oninput="recalcClose()"></div>
+        <div class="form-group"><label class="px-label">Kapanış Fiyatı <span class="px-btns"><button type="button" class="px-btn" id="cf-exit-tp" onclick="fillExitPrice('cf-exit','tp')" disabled>TP</button><button type="button" class="px-btn" id="cf-exit-sl" onclick="fillExitPrice('cf-exit','sl')" disabled>SL</button></span></label><input type="number" id="cf-exit" placeholder="0.00" step="any" oninput="recalcClose()"></div>
         <div class="form-group"><label>Kapanış Tarihi</label><input type="date" id="cf-date"></div>
       </div>
 
@@ -1065,7 +1069,7 @@
     </div>
     <div class="row-2">
       <div class="form-group">
-        <label>Çıkış Fiyatı</label>
+        <label class="px-label">Çıkış Fiyatı <span class="px-btns"><button type="button" class="px-btn" id="pc-price-tp" onclick="fillExitPrice('pc-price','tp')" disabled>TP</button><button type="button" class="px-btn" id="pc-price-sl" onclick="fillExitPrice('pc-price','sl')" disabled>SL</button></span></label>
         <input type="number" id="pc-price" placeholder="0.00" step="any" oninput="recalcPartialClose()">
       </div>
       <div class="form-group">
@@ -2466,6 +2470,7 @@ function setPlan(p, fromUser) {
 
 // ── AUTO CALC (ENTRY FORM) ──
 function recalc() {
+  updateExitPxButtons('f-exit');
   const entry = parseFloat(document.getElementById('f-entry').value);
   const sl = parseFloat(document.getElementById('f-sl').value);
   const tp = parseFloat(document.getElementById('f-tp').value);
@@ -2827,6 +2832,33 @@ function getOpenRemaining(t) {
   return { value: 0, known: false, closed };
 }
 
+// ── Kapanış fiyatına TP/SL yazma düğmeleri ──
+// prefix: 'f-exit' (form: TP/SL alanlarından), 'cf-exit' (kapanış penceresi), 'pc-price' (kısmi çıkış)
+function exitPxSource(prefix) {
+  if (prefix === 'f-exit') {
+    return { tp: parseFloat(document.getElementById('f-tp').value) || null, sl: parseFloat(document.getElementById('f-sl').value) || null };
+  }
+  const id = prefix === 'cf-exit' ? window.CLOSE_ID : activePartialCloseId;
+  const t = trades.find(x => x.id === id || String(x.id) === String(id));
+  return { tp: t && Number(t.tp) > 0 ? Number(t.tp) : null, sl: t && Number(t.sl) > 0 ? Number(t.sl) : null };
+}
+function updateExitPxButtons(prefix) {
+  const src = exitPxSource(prefix);
+  ['tp', 'sl'].forEach(k => {
+    const b = document.getElementById(`${prefix}-${k}`);
+    if (!b) return;
+    b.disabled = !src[k];
+    b.title = src[k] ? `${k.toUpperCase()}: ${src[k]}` : `${k.toUpperCase()} girilmemiş`;
+  });
+}
+function fillExitPrice(prefix, which) {
+  const v = exitPxSource(prefix)[which];
+  if (!v) return;
+  const el = document.getElementById(prefix);
+  el.value = v;
+  el.dispatchEvent(new Event('input', { bubbles: true })); // ilgili yeniden hesap (+ form taslağı)
+}
+
 function partialPnl(t, exitPrice, size) {
   const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
   return size * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1);
@@ -2853,6 +2885,7 @@ function openPartialCloseModal(id) {
   document.getElementById('pc-calc').className = 'calc-box';
   document.getElementById('pc-calc').innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → kısmi P&L hesaplanır</div>';
   setPcWarn(rem.known ? '' : unknownRemainingMsg(t));
+  updateExitPxButtons('pc-price');
   document.getElementById('partial-close-modal').classList.add('open');
 }
 
@@ -3473,6 +3506,7 @@ function showDetail(id, openClose = false) {
     document.getElementById('close-trade-id').value = idStr;
     document.getElementById('btn-confirm-close').dataset.closeId = idStr;
     document.getElementById('cf-exit').dataset.tradeId = idStr;
+    updateExitPxButtons('cf-exit');
   }
   document.getElementById('modal-overlay').classList.add('open');
 }
