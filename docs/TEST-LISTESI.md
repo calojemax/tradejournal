@@ -139,6 +139,8 @@ Son güncelleme: 2026-12-23 (A2-12: kapsam haritası §7, mobil projeler, üreti
 | TR-065 | Kısmi | İkinci kısmi çıkışın ön hesabı **[G-02]** | TR-061'den sonra 110 / 200 gir | "Kalan Pozisyon $300" görünmeli, uyarı çıkmamalı. Bugün kapanan miktar iki kez düşülüyor: $0 ve "⚠️ Pozisyon tamamen kapanır" | P1 | PW (`test.fail`) | `recalcPartialClose` 2581 |
 | TR-066 | Kısmi | Kalandan büyük miktar | Kalan 500 iken 800 gir → KAYDET; sonra 300'e düzelt | **CEO kararı (2026-12-23, Kart 6):** kayıt yapılmaz, işlem verisi değişmez; `#pc-size` alanının hemen altında satır içi uyarı: "Kalan pozisyon $500; en fazla $500 çıkış girebilirsin." Soru/onay sorulmaz. Miktar kalana eşit ya da küçük olunca uyarı kalkar; eşit miktar işlemi eskisi gibi tamamen kapatır. Birim: uygulamanın `$` gösterimi (CEO metninde "lot"; koordinatör soruyor) | P2 | PW (`veri-hatalari.spec` TR-066 a–d) | `confirmPartialClose`, `recalcPartialClose` |
 | TR-067 | Kısmi | Eksik alan | Yalnızca fiyat gir | "⚠️ Fiyat ve miktar girin!" | P1 | PW | 2599 |
+| TR-068 | Kısmi | Kısmi çıkışlı işlemin giriş fiyatını düzenleme **(A2-30, Kart 11)** | ✏️ → giriş fiyatını değiştir → KAYDET (a kapalı long, b kapalı short poz 0, c açık long, d açık short; e/f giriş aynı; g kısmi çıkış yok; h saf fonksiyonlar) | **CEO kararı:** `partialExits[].pnl` yeni girişle kısmi çıkış formülüyle (`src/lib/pnl.js` `partialExitPnl`, `confirmPartialClose` ile aynı) yeniden hesaplanır; yalnızca `pnl` değişir, yeni alan yok. Kapalı işlemde `pnl`/`outcome` yeni kısmi değerlerle (`computeClosePnl`). Toast "✓ Güncellendi! Kısmi çıkışların kâr/zararı yeniden hesaplandı". Giriş aynıysa hiçbir şey yeniden hesaplanmaz, toast yalnızca "✓ Güncellendi!". Kısmi çıkış yoksa davranış eskisi gibi | P1 | PW (`kismi-giris-duzenle.spec` TR-068a–h) | `doSaveTrade`, `recalcPartialExits` |
+| TR-069 | Kısmi | Giriş düzenlemesi sonrası P&L aracı | TR-068 düzenlemelerinden sonra veri menüsü → 🧮 P&L'i yeniden hesapla | Düzenlenen kayıtlar aday değil: "Düzeltilecek kayıt bulunamadı"; saf taramada `fixes` ve `manual` boş | P1 | PW | `scanPnlRepairs` |
 
 ### 2.7 Tam kapatma
 
@@ -239,6 +241,7 @@ Son güncelleme: 2026-12-23 (A2-12: kapsam haritası §7, mobil projeler, üreti
 | TR-155 | JSON | Onay iptali | Geçerli dosya → confirm İptal | Değişiklik yok | P1 | PW-mock | 1425 |
 | TR-156 | JSON | Gidiş-dönüş bütünlüğü | F3 → indir → SIFIRLA → geri yükle | Geri yüklenen dizi ilk diziyle derin eşit (`_u` dahil) | P0 | PW-mock | 1408, 1417, 3291 |
 | TR-157 | JSON | Girişsiz erişim **[G-20]** | Giriş yapmadan başlıktaki **⇅ YEDEK** → JSON yedek indir → 🗑 SIFIRLA → ⇅ YEDEK → Yedekten geri yükle | **CEO kararı (2026-12-23, Kart 6):** yedek girişsiz kullanıcıya da açık. ⇅ YEDEK yalnızca oturum kapalıyken görünür ve aynı menüyü yalnızca iki JSON düğmesiyle açar. Dosya girişli yedekle bayt bayt aynı (`downloadJsonBackup`), geri yükleme aynı akış (`restoreJsonBackup`); işlemler görseller dahil birebir döner. Girişli kullanıcının menüsü değişmedi | P2 | PW (`veri-hatalari.spec` G-20) | `backupButtonClick`, `downloadJsonBackup`, `restoreJsonBackup` |
+| TR-158 | Excel | SheetJS yükseltmesi çıktıyı değiştirmez **(A2-29, Kart 11)** | a) aynı veri 0.18.5 ve 0.20.3 ile yazılır, çapraz okunur; b) eski main (0.18.5) ve yeni uygulama (0.20.3) F1 → ↓ EXCEL | Uygulamadaki sürüm 0.20.3 (≥ 0.20.2; CVE-2023-30533 / CVE-2024-22363 kapalı). Sayfa adları, `!ref`, `!cols` ve her hücrenin türü/değeri/metni iki dosyada aynı | P1 | PW (`excel-surum.spec`) | `exportToExcel`, `vendor/xlsx-0.20.3.tgz` |
 | TR-160 | Sıfırla | Tüm veriyi silme | 🗑 SIFIRLA → İptal, sonra Tamam | İptal: değişiklik yok. Tamam: `trades=[]`, IndexedDB `[]`, `tradelog_v3` ve `tradelog_v3_backup` silinir, "✓ Tüm veriler silindi" görünür | P0 | PW | `resetAllData` 3291 |
 | TR-161 | Sıfırla | Girişliyken bulut da silinir | Taklit girişle SIFIRLA | confirm metninde "⚠️ Bulut hesabındaki veriler de silinir…" yazar. Onaydan sonra taklit Firestore'daki tüm dokümanlar silinir | P0 | PW-mock | 3292, `cloudPush` 1384 |
 
@@ -563,16 +566,16 @@ tests/
 
 ## 7. Kapsam haritası (A2-12, 2026-12-23)
 
-Kaynak: bu listedeki her `TR-` satırı (Bölüm 2, 4.4, 4.5 = **192 vaka**) ile `tests/**/*.spec.mjs` içindeki test/describe başlıkları karşılaştırıldı. Bir vaka şu durumlarda "otomatik" sayıldı: test başlığında TR numarası geçiyor, ya da vakanın bilinen hatası (`[G-xx]`) başlığında geçen bir test var, ya da dosyada vakaya ayrılmış bir blok (`// ── G-xx / TR-xxx ──`) var. Elle düzeltmeler: TR-245 kısmen (JSON yedek göç yolu otomatik, gerçek origin değişimi cihazda), TR-240 `mobil/yerlesim.spec`, TR-205 kapsam dışı (Firestore kuralları repoda yok, emülatör kancası yok). Haritayı yeniden üretmek için aynı karşılaştırma yapılır; sayılar `--list` çıktısıyla da doğrulanabilir.
+Kaynak: bu listedeki her `TR-` satırı (Bölüm 2, 4.4, 4.5 = **195 vaka**; Kart 11 TR-068, TR-069, TR-158'i ekledi) ile `tests/**/*.spec.mjs` içindeki test/describe başlıkları karşılaştırıldı. Bir vaka şu durumlarda "otomatik" sayıldı: test başlığında TR numarası geçiyor, ya da vakanın bilinen hatası (`[G-xx]`) başlığında geçen bir test var, ya da dosyada vakaya ayrılmış bir blok (`// ── G-xx / TR-xxx ──`) var. Elle düzeltmeler: TR-245 kısmen (JSON yedek göç yolu otomatik, gerçek origin değişimi cihazda), TR-240 `mobil/yerlesim.spec`, TR-205 kapsam dışı (Firestore kuralları repoda yok, emülatör kancası yok). Haritayı yeniden üretmek için aynı karşılaştırma yapılır; sayılar `--list` çıktısıyla da doğrulanabilir.
 
 | Öncelik | Vaka | Otomatik | Kısmen | Elle / mobil-elle | Kapsam dışı | Otomatik değil (PW uygun) |
 |---|---|---|---|---|---|---|
 | P0 | 74 | 67 | 1 | 5 | 1 | 0 |
-| P1 | 83 | 18 | 0 | 6 | 0 | 59 |
+| P1 | 86 | 21 | 0 | 6 | 0 | 59 |
 | P2 | 35 | 5 | 0 | 2 | 0 | 28 |
-| **Toplam** | 192 | 90 | 1 | 13 | 1 | 87 |
+| **Toplam** | 195 | 93 | 1 | 13 | 1 | 87 |
 
-Not: §3'teki "181 vaka, 67 P0" sayımı Bölüm 2 + 4.4 içindir; Kart 10 (A2-21) Bölüm 4.5'e 11 vaka ekledi ve bazı satırların önceliği sonradan güncellendi. Bu tablo satırların bugünkü "Öncelik" sütunundan sayıldı.
+Not: §3'teki "181 vaka, 67 P0" sayımı Bölüm 2 + 4.4 içindir; Kart 10 (A2-21) Bölüm 4.5'e 11 vaka, Kart 11 (A2-29/30) Bölüm 2'ye 3 vaka ekledi ve bazı satırların önceliği sonradan güncellendi. Bu tablo satırların bugünkü "Öncelik" sütunundan sayıldı.
 
 **Otomatik olmayan P0'lar (7):**
 - TR-186 Android uygulama içinde giriş, TR-187 iOS PWA/Safari'de giriş — gerçek Google hesabı ve cihaz gerekir; Capacitor'da native giriş Aşama 3 işi (G-36). Taklit bulutla giriş akışı TR-181/185'te otomatik.
@@ -640,6 +643,8 @@ Not: §3'teki "181 vaka, 67 P0" sayımı Bölüm 2 + 4.4 içindir; Kart 10 (A2-2
 | TR-065 | 2.6 | P1 | İkinci kısmi çıkışın ön hesabı | ✅ otomatik | `regression/veri-hatalari.spec.mjs` |
 | TR-066 | 2.6 | P2 | Kalandan büyük miktar | ✅ otomatik | `regression/veri-hatalari.spec.mjs` |
 | TR-067 | 2.6 | P1 | Eksik alan | ⬜ otomatik değil (PW uygun) | — |
+| TR-068 | 2.6 | P1 | Kısmi çıkışlı işlemin giriş fiyatını düzenleme (A2-30) | ✅ otomatik | `regression/kismi-giris-duzenle.spec.mjs` |
+| TR-069 | 2.6 | P1 | Giriş düzenlemesi sonrası P&L aracı | ✅ otomatik | `regression/kismi-giris-duzenle.spec.mjs` |
 | TR-070 | 2.7 | P0 | Formun açılması | ✅ otomatik | `smoke/pozisyon.spec.mjs` |
 | TR-071 | 2.7 | P0 | Ön hesap | ✅ otomatik | `regression/pnl.spec.mjs`, `smoke/pozisyon.spec.mjs` |
 | TR-072 | 2.7 | P0 | Kaydet ve kapat | ✅ otomatik | `smoke/pozisyon.spec.mjs` |
@@ -705,6 +710,7 @@ Not: §3'teki "181 vaka, 67 P0" sayımı Bölüm 2 + 4.4 içindir; Kart 10 (A2-2
 | TR-155 | 2.13 | P1 | Onay iptali | ⬜ otomatik değil (PW uygun) | — |
 | TR-156 | 2.13 | P0 | Gidiş-dönüş bütünlüğü | ✅ otomatik | `smoke/veri.spec.mjs` |
 | TR-157 | 2.13 | P2 | Girişsiz erişim | ✅ otomatik | `regression/veri-hatalari.spec.mjs` |
+| TR-158 | 2.13 | P1 | SheetJS yükseltmesi çıktıyı değiştirmez (A2-29) | ✅ otomatik | `regression/excel-surum.spec.mjs` |
 | TR-160 | 2.13 | P0 | Tüm veriyi silme | ✅ otomatik | `smoke/veri.spec.mjs` |
 | TR-161 | 2.13 | P0 | Girişliyken bulut da silinir | ✅ otomatik | `smoke/bulut.spec.mjs` |
 | TR-170 | 2.14 | P1 | Tutamaca dokunma | ⬜ otomatik değil (PW uygun) | — |
