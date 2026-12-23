@@ -39,7 +39,7 @@ test.describe('ikinci açılış: tam yeniden indirme yok', () => {
     await expect.poll(() => cloudStatus(page)).toBe('ok');
     await settleCloud(page);
     expect((await getTrades(page)).length).toBe(N);
-    expect(await persistence(page), 'tek sekme kipi: synchronizeTabs verilmez').toMatchObject({ enabled: true, calls: [null] });
+    expect(await persistence(page), 'tek sekme kipi: synchronizeTabs verilmez').toMatchObject({ enabled: true, calls: [{ cache: 'persistent', tabManager: 'persistentSingleTab' }] });
     const first = await reads(page);
     expect(first.server, 'ilk açılış: tüm koleksiyon sunucudan').toBe(N);
     expect(await owner(page)).toBe(USER_A.uid);

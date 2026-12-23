@@ -38,7 +38,7 @@ async function signOut(page) {
 }
 /** Eski (düzeltme öncesi) çıkışı taklit eder: yerel veri ve senkron haritası temizlenmeden oturum kapanır. */
 async function rawSignOut(page) {
-  await page.evaluate(() => cloud.auth.signOut());
+  await page.evaluate(() => window.__fakeCloud.signOutNow()); // SDK düzeyinde oturum kapanır (uygulamanın çıkış akışı atlanır)
   await page.waitForFunction(() => !cloud.user);
 }
 

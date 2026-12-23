@@ -35,7 +35,7 @@ test('G-40 navigator.onLine false iken giriş hatası: kod ne olursa olsun "İnt
   // onLine false yapılıp uygulamanın hata yolu çağrılır (gerçek SDK'yla: prod/uretim.spec).
   await page.evaluate(() => {
     Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
-    cloud.auth.signInWithPopup = async () => { const e = new Error('internal'); e.code = 'auth/internal-error'; throw e; };
+    window.__fakeCloud.failSignInNow('auth/internal-error');
   });
   await page.click('#sync-btn');
   await expectToast(page, '⚠️ İnternet bağlantısı yok. Bağlanınca tekrar dene.');
