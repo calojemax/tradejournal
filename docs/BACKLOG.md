@@ -60,9 +60,9 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-26 | Test altyapısı: paralel worktree'lerde port çakışması — her koşuya ayrı PORT, yerelde reuseExistingServer kapatma | TK | 0,1 | — | ✅ |
 | A2-27 | TR-066 ürün kararı (CEO, 2026-12-23): kalandan büyük kısmi çıkış → uyar ve engelle, soru sorma; birim $ olarak kaldı (CEO bilgilendirildi, itiraz yok) | KV | 0,25 | A2-04 | ✅ |
 | A2-28 | G-20 / TR-157 ürün kararı (CEO, 2026-12-23): girişsiz kullanıcıya JSON yedek (aynı biçim, geri yüklenebilir) | KV | 0,25 | A2-04 | ✅ |
-| A2-29 | SheetJS güvenli sürüme yükseltme (CEO kararı: mağazadan önce) — cdn.sheetjs.com izni eklendi | MW | 0,5 | A2-05 | 🟦 |
-| A2-30 | CEO kararı: kısmi çıkışlı işlemde giriş fiyatı değişince kısmi P&L'ler yeni girişle yeniden hesaplanır + "Kısmi çıkışların kâr/zararı yeniden hesaplandı" bilgisi | MW | 0,5 | — | 🟦 |
-| A2-31 | CEO kararı: görseller yüklenirken küçült/sıkıştır (gerçek Firestore'a göç yok); Storage'a taşıma Aşama 3'te planlanır, Blaze ayrı CEO kararı | KV | 1 | A2-18 | 🟦 |
+| A2-29 | SheetJS 0.20.3'e yükseltildi (resmi tarball vendor/; iki CVE kapalı; Excel çıktısı eskiyle hücre hücre aynı) (Kart 11) | MW | 0,5 | A2-05 | ✅ |
+| A2-30 | CEO kararı: kısmi çıkışlı işlemde giriş fiyatı değişince kısmi P&L'ler yeni girişle yeniden hesaplanır + "Kısmi çıkışların kâr/zararı yeniden hesaplandı" bilgisi | MW | 0,5 | — | ✅ |
+| A2-31 | Yeni görseller yüklenirken ≤1600 px WebP 0,8 (JPEG yedek); mevcut kayıtlar değişmez; Storage tasarımı docs/raporlar/asama3-storage-plani.md (Blaze ayrı CEO kararı) (Kart 12) | KV | 1 | A2-18 | ✅ |
 | A2-32 | manifest ikonlarında "any maskable" ayrımı (G-23 kalanı) — ayrı maskable ikon | MW | 0,25 | A2-19 | ✅ |
 | A2-33 | Türkçe yol + kırpma: uygulama hatası değil, konteyner yerel ayarı (LC_ALL=C.UTF-8 ile çözüldü, test eklendi) | TK | 0,25 | — | ✅ |
 | A2-13 | Aşama 2 raporu (`docs/raporlar/asama2-rapor.md`), CEO onayladı 2026-12-23 | Patron | 0,25 | A2-12 | ✅ |
@@ -72,11 +72,11 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | ID | Görev | Rol | Süre | Bağımlılık | Durum |
 |---|---|---|---|---|---|
 | A3-00 | Kalıcı paket adı onayı (Aşama 3 kapısında istenecek) | CEO | — | A2-13 | ⬜ |
-| A3-01 | Capacitor kurulumu (`capacitor.config`, `webDir: dist`, appId = CEO onaylı paket adı) | MOB | 0,5 | A2-13, A3-00 | ⬜ |
-| A3-02 | Android projesi: compileSdk/targetSdk 36, minSdk 24 [Tahmin], ikonlar, splash, adaptive icon | MOB | 1 | A3-01 | ⬜ |
+| A3-01 | Capacitor 9 kurulumu (`capacitor.config.json`, `webDir: dist`); appId GEÇİCİ `com.calojemax.tradelog` — tek yerden değiştirilebilir (`scripts/android-kimlik.mjs`) (Kart 3.1) | MOB | 0,5 | A2-13 | ✅ |
+| A3-02 | Android projesi: targetSdk 36, compileSdk 37, minSdk 26, ikonlar/splash; CI'da debug APK (android.yml) | MOB | 1 | A3-01 | 🟦 |
 | A3-03 | Yerel Google girişi (@capacitor-firebase/authentication), web'de popup/redirect korunur | KV | 1,5 | A3-01, A2-06 | ⬜ |
 | A3-04 | Eklentiler: Filesystem + Share (Excel/JSON dışa aktarma), Camera (görsel ekleme), Cropper uyumu | MOB | 1,5 | A3-01 | ⬜ |
-| A3-05 | Mobilde `getDisplayMedia` ("Ekrandan al") gizleme, platform algılama | MOB | 0,25 | A3-01 | ⬜ |
+| A3-05 | Mobilde `getDisplayMedia` ("Ekrandan al") gizleme, platform algılama | MOB | 0,25 | A3-01 | ✅ |
 | A3-06 | Uygulama içi hesap silme (Firestore `users/{uid}` + alt koleksiyonlar + Auth hesabı) + web silme sayfası | KV | 1,5 | A3-03 | ⬜ |
 | A3-07 | App Check (Play Integrity + web reCAPTCHA Enterprise), önce izleme modunda | KV | 1 | A3-03 | ⬜ |
 | A3-08 | Görselleri Firebase Storage'a taşıma tasarımı ve emülatörde göç testi — gerçek veride göç YOK (kural 2), canlıya alma ayrı CEO kararı | KV | 2,5 | A2-10, A3-03 | ⬜ |
