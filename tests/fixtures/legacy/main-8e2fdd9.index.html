@@ -1,0 +1,3925 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>TradeLog</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0a0a0f">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js'));
+  }
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a26;
+    --border: #2a2a3a;
+    --accent: #00e5ff;
+    --green: #00ff88;
+    --red: #ff3d6e;
+    --orange: #ff9500;
+    --text: #e8e8f0;
+    --muted: #8a8aa8;
+    --card: #14141e;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100dvh;
+    max-width: 430px;
+    margin: 0 auto;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 999; opacity: 0.4;
+  }
+
+  .header {
+    position: sticky; top: 0; z-index: 100;
+    padding: 14px 20px 10px;
+    background: rgba(10,10,15,0.95);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+  .header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .logo { font-family: 'Space Mono', monospace; font-size: 18px; font-weight: 700; color: var(--accent); }
+  .logo span { color: var(--text); }
+  .btn-export {
+    font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700;
+    letter-spacing: 1px; text-transform: uppercase; padding: 7px 14px;
+    background: transparent; border: 1px solid var(--accent); color: var(--accent);
+    border-radius: 6px; cursor: pointer;
+  }
+  .btn-export:active { background: var(--accent); color: var(--bg); }
+  .shot-toolbar { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .shot-btn { flex:1 1 0; padding:8px; background:var(--surface2); border:1px solid var(--border); color:var(--text); border-radius:8px; font-size:11px; font-family:'Space Mono',monospace; cursor:pointer; }
+  .shot-btn:hover { border-color:var(--accent); color:var(--accent); }
+  .shot-hint { flex-basis:100%; font-size:10px; color:var(--muted); text-align:center; }
+  .sync-menu-btn { display:block; width:100%; margin-top:6px; text-align:left; }
+
+  .fib-btn {
+    font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700;
+    padding: 5px 10px; border-radius: 6px; cursor: pointer;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--muted); transition: all 0.15s;
+  }
+  .fib-btn.active {
+    background: rgba(255,149,0,0.15); border-color: var(--orange);
+    color: var(--orange);
+  }
+  .fib-btn:active { opacity: 0.7; }
+
+  .stats-bar { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .stat { background: var(--surface2); border-radius: 8px; padding: 8px 10px; text-align: center; border: 1px solid var(--border); }
+  .stat-val { font-family: 'Space Mono', monospace; font-size: 13px; font-weight: 700; line-height: 1; }
+  .stat-label { font-size: 9px; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin-top: 3px; }
+
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+  .open-col { color: var(--orange); }
+
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    position: sticky; top: 106px; z-index: 90;
+  }
+  .tab {
+    flex: 1; padding: 10px 4px; text-align: center;
+    font-size: 10px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase;
+    color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent;
+    transition: all 0.2s; background: none; border-left: none; border-right: none; border-top: none;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .content { padding: 16px 20px 100px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* FORM */
+  .form-section { margin-bottom: 18px; }
+  .form-title { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--text); margin-bottom: 10px; }
+  .form-group { margin-bottom: 11px; }
+  label { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: #b0b0c8; margin-bottom: 5px; }
+  input, select, textarea {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); font-family: 'Syne', sans-serif; font-size: 15px;
+    padding: 12px 14px; border-radius: 10px; outline: none; transition: border-color 0.2s;
+    -webkit-appearance: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  
+  /* Checkbox override - make them work */
+  input[type="checkbox"] {
+    width: 18px !important;
+    height: 18px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    cursor: pointer;
+    -webkit-appearance: checkbox !important;
+    -moz-appearance: checkbox !important;
+    appearance: checkbox !important;
+    accent-color: var(--accent);
+  }
+  
+  select option { background: var(--surface2); }
+  textarea { resize: none; height: 80px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+  /* CALC BOX */
+  .calc-box {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 14px; margin-top: 4px;
+  }
+  .calc-box.has-data { border-color: var(--accent); background: rgba(0,229,255,0.04); }
+  .calc-row { display: flex; justify-content: space-between; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--border); }
+  .calc-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .calc-key { color: var(--muted); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+  .calc-val { font-family: 'Space Mono', monospace; font-weight: 700; font-size: 14px; }
+  .calc-empty { text-align: center; color: var(--muted); font-size: 12px; padding: 8px 0; }
+
+  /* TOGGLES */
+  .dir-toggle { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .dir-btn {
+    padding: 13px; text-align: center; font-weight: 700; font-size: 13px;
+    letter-spacing: 1px; cursor: pointer; color: var(--muted); background: var(--surface2);
+    border: none; font-family: 'Syne', sans-serif;
+  }
+  .dir-btn.long.active { background: var(--green); color: var(--bg); }
+  .dir-btn.short.active { background: var(--red); color: var(--text); }
+
+  .outcome-toggle { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .outcome-btn {
+    padding: 12px; text-align: center; font-weight: 700; font-size: 11px;
+    letter-spacing: 0.8px; cursor: pointer; color: var(--muted); background: var(--surface2);
+    border: none; font-family: 'Syne', sans-serif; text-transform: uppercase;
+  }
+  .outcome-btn.win.active { background: var(--green); color: var(--bg); }
+  .outcome-btn.loss.active { background: var(--red); color: var(--text); }
+  .outcome-btn.be.active { background: var(--muted); color: var(--bg); }
+
+  .three-toggle { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .t3-btn {
+    padding: 11px 4px; text-align: center; font-weight: 700; font-size: 9px;
+    letter-spacing: 0.4px; cursor: pointer; color: var(--muted); background: var(--surface2);
+    border: none; font-family: 'Syne', sans-serif; text-transform: uppercase; line-height: 1.3;
+  }
+  .t3-btn.active-yes { background: var(--green); color: var(--bg); }
+  .t3-btn.active-no { background: var(--red); color: var(--text); }
+  .t3-btn.active-partial { background: var(--orange); color: var(--bg); }
+
+  .quality-btn {
+    font-family: 'Space Mono', monospace; font-size: 10px; font-weight: 700;
+    padding: 8px 4px; border-radius: 8px; cursor: pointer; text-align: center;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--muted); transition: all 0.15s; line-height: 1.3;
+  }
+  .quality-btn.active-aplus { background: rgba(0,255,136,0.2); border-color: var(--green); color: var(--green); }
+  .quality-btn.active-a { background: rgba(0,229,255,0.15); border-color: var(--accent); color: var(--accent); }
+  .quality-btn.active-b { background: rgba(255,149,0,0.15); border-color: var(--orange); color: var(--orange); }
+  .quality-btn.active-c { background: rgba(255,61,110,0.15); border-color: var(--red); color: var(--red); }
+  .quality-btn:active { opacity: 0.7; }
+
+  .emotion-stars { display: flex; gap: 6px; padding: 6px 0; }
+  .star { font-size: 26px; cursor: pointer; filter: grayscale(1) opacity(0.3); flex: 1; text-align: center; transition: all 0.15s; }
+  .star.active { filter: none; transform: scale(1.1); }
+
+  .btn-submit {
+    width: 100%; padding: 16px; background: var(--accent); color: var(--bg);
+    font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 700;
+    letter-spacing: 1.5px; text-transform: uppercase; border: none; border-radius: 12px;
+    cursor: pointer; margin-top: 10px;
+  }
+  .btn-submit:active { transform: scale(0.97); }
+  .btn-open {
+    width: 100%; padding: 15px; background: transparent; color: var(--orange);
+    font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700;
+    letter-spacing: 1.5px; text-transform: uppercase; border: 1px solid var(--orange);
+    border-radius: 12px; cursor: pointer; margin-top: 8px;
+  }
+  .btn-open:active { background: var(--orange); color: var(--bg); }
+
+  .info-pill {
+    display: inline-block; background: rgba(0,229,255,0.08);
+    border: 1px solid rgba(0,229,255,0.2); color: var(--accent);
+    font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 20px; margin-bottom: 10px;
+  }
+
+  /* TRADE LIST */
+  .filters { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 4px; }
+  .filter-chip {
+    flex-shrink: 0; padding: 6px 14px; border: 1px solid var(--border); border-radius: 20px;
+    font-size: 11px; font-weight: 600; cursor: pointer; background: transparent; color: var(--muted);
+    font-family: 'Syne', sans-serif;
+  }
+  .filter-chip.active { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+  .filter-chip.open-chip.active { background: var(--orange); border-color: var(--orange); color: var(--bg); }
+
+  .trade-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
+    position: relative; overflow: hidden;
+  }
+  .trade-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+  .trade-card.win::before { background: var(--green); }
+  .trade-card.loss::before { background: var(--red); }
+  .trade-card.be::before { background: var(--muted); }
+  .trade-card.open::before { background: var(--orange); }
+
+  .card-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+  .card-symbol { font-family: 'Space Mono', monospace; font-size: 16px; font-weight: 700; }
+  .card-pnl { font-family: 'Space Mono', monospace; font-size: 16px; font-weight: 700; }
+  .card-meta { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 5px; }
+  .badge { font-size: 9px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; }
+  .badge-long { background: rgba(0,255,136,0.12); color: var(--green); }
+  .badge-short { background: rgba(255,61,110,0.12); color: var(--red); }
+  .badge-tf { background: var(--surface2); color: var(--muted); }
+  .badge-open { background: rgba(255,149,0,0.15); color: var(--orange); }
+  .card-date { font-family: 'Space Mono', monospace; font-size: 10px; color: var(--muted); }
+  .card-note { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.5; padding-top: 8px; border-top: 1px solid var(--border); }
+  .card-calc { font-family: 'Space Mono', monospace; font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.6; }
+
+  .btn-close-trade {
+    display: block; width: 100%; margin-top: 10px; padding: 10px;
+    background: rgba(255,149,0,0.1); border: 1px solid var(--orange);
+    color: var(--orange); font-family: 'Space Mono', monospace; font-size: 11px;
+    font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+    border-radius: 8px; cursor: pointer; text-align: center;
+  }
+  .btn-close-trade:active { background: var(--orange); color: var(--bg); }
+
+  .delete-btn {
+    position: absolute; right: 12px; bottom: 12px; background: none;
+    border: none; color: var(--muted); font-size: 16px; cursor: pointer; padding: 4px; opacity: 0.4;
+  }
+  .delete-btn:active { opacity: 1; color: var(--red); }
+
+  /* COMPACT VIEW */
+  body.compact .trade-card { padding: 8px 12px; margin-bottom: 6px; }
+  body.compact .card-symbol { font-size: 14px; }
+  body.compact .card-pnl { font-size: 13px; }
+  body.compact .card-date { font-size: 9px; }
+  body.compact .card-meta { gap: 4px; margin-top: 3px; }
+  body.compact .badge { font-size: 8px; padding: 2px 5px; }
+  body.compact .card-calc { font-size: 10px; margin-top: 2px; line-height: 1.4; }
+  body.compact .card-note { display: none; }
+  body.compact .trade-card .card-top > div:last-child > div:last-child { display: none; }
+  body.compact .partial-line { font-size: 10px; }
+  body.compact .trade-card > div[style*="grid-template-columns:1fr 1fr 1fr"] {
+    grid-template-columns: 1fr 1fr 1fr !important;
+    gap: 4px !important;
+    margin-top: 6px !important;
+  }
+  body.compact .trade-card .btn-close-trade { font-size: 8px !important; padding: 5px 2px !important; }
+
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .empty-state .icon { font-size: 48px; margin-bottom: 16px; }
+  .empty-state h3 { font-size: 16px; margin-bottom: 8px; }
+  .empty-state p { font-size: 13px; line-height: 1.6; }
+
+  /* ANALYTICS */
+  .analytics-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+  .analytics-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .analytics-card.full { grid-column: 1/-1; }
+  .a-label { font-size: 9px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .a-val { font-family: 'Space Mono', monospace; font-size: 22px; font-weight: 700; }
+  .a-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .wl-bar { height: 8px; border-radius: 4px; background: var(--surface2); overflow: hidden; margin-top: 10px; }
+  .wl-fill { height: 100%; background: linear-gradient(90deg, var(--green), var(--accent)); border-radius: 4px; transition: width 0.5s ease; }
+  .symbol-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .symbol-row:last-child { border-bottom: none; }
+  .symbol-name { font-family: 'Space Mono', monospace; font-weight: 700; }
+  .symbol-meta { text-align: right; }
+  .symbol-trades { font-size: 10px; color: var(--muted); }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.85);
+    z-index: 300; display: none; align-items: flex-end;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border-radius: 20px 20px 0 0;
+    border: 1px solid var(--border); border-bottom: none;
+    padding: 20px; width: 100%; max-height: 92dvh; overflow-y: scroll;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  .modal-handle { width: 40px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 16px; cursor: pointer; position: relative; }
+  .modal-handle::before { content: ''; position: absolute; top: -12px; bottom: -12px; left: -40px; right: -40px; }
+  .modal-handle:active { background: var(--muted); }
+  .modal-title { font-size: 18px; font-weight: 800; margin-bottom: 16px; }
+  .detail-row { display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-key { color: var(--muted); font-size: 12px; }
+  .detail-val { font-family: 'Space Mono', monospace; font-weight: 700; text-align: right; max-width: 60%; word-break: break-word; }
+  .section-sep { margin: 12px 0 10px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; }
+
+  /* CLOSE FORM */
+  .close-form { margin-top: 16px; padding-top: 16px; border-top: 2px solid var(--border); }
+  .modal-section-title { font-size: 10px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; color: var(--orange); margin-bottom: 12px; }
+  .modal-section-title.accent { color: var(--accent); }
+
+  .btn-confirm-close {
+    width: 100%; padding: 15px; background: var(--green); color: var(--bg);
+    font-family: 'Space Mono', monospace; font-size: 12px; font-weight: 700;
+    letter-spacing: 1.5px; text-transform: uppercase; border: none; border-radius: 12px;
+    cursor: pointer; margin-top: 12px;
+  }
+  .btn-confirm-close:active { transform: scale(0.97); }
+
+  /* TOAST */
+  .toast {
+    position: fixed; top: 20px; left: 50%;
+    transform: translateX(-50%) translateY(-100px);
+    background: rgba(0,229,255,0.95); color: var(--bg);
+    padding: 10px 18px; border-radius: 8px; font-weight: 700; font-size: 12px;
+    transition: transform 0.3s ease, opacity 0.3s ease; z-index: 500; white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4); backdrop-filter: blur(10px);
+    pointer-events: none; opacity: 0;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+  input[type="number"] { -moz-appearance: textfield; }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+  .mistake-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 14px; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; margin-bottom: 7px; cursor: pointer; transition: all 0.15s;
+  }
+  .mistake-item.selected { border-color: var(--red); background: rgba(255,61,110,0.08); }
+  .mistake-item[data-val="Hatasız"].selected { border-color: var(--green); background: rgba(0,255,136,0.08); }
+  .mistake-name { font-weight: 700; font-size: 13px; flex: 0 0 auto; min-width: 110px; }
+  .mistake-desc { font-size: 11px; color: var(--muted); flex: 1; }
+  .mistake-plus { font-size: 18px; color: var(--muted); font-weight: 300; flex: 0 0 auto; }
+  .mistake-item.selected .mistake-plus { color: var(--red); transform: rotate(45deg); display: inline-block; }
+  .mistake-item[data-val="Hatasız"].selected .mistake-plus { color: var(--green); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div class="logo" style="display:flex;align-items:center;gap:0"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAB4AAAAkCAYAAACe0YppAAABCGlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGA8wQAELAYMDLl5JUVB7k4KEZFRCuwPGBiBEAwSk4sLGHADoKpv1yBqL+viUYcLcKakFicD6Q9ArFIEtBxopAiQLZIOYWuA2EkQtg2IXV5SUAJkB4DYRSFBzkB2CpCtkY7ETkJiJxcUgdT3ANk2uTmlyQh3M/Ck5oUGA2kOIJZhKGYIYnBncAL5H6IkfxEDg8VXBgbmCQixpJkMDNtbGRgkbiHEVBYwMPC3MDBsO48QQ4RJQWJRIliIBYiZ0tIYGD4tZ2DgjWRgEL7AwMAVDQsIHG5TALvNnSEfCNMZchhSgSKeDHkMyQx6QJYRgwGDIYMZAKbWPz9HbOBQAAALyUlEQVR4nF2YeYxd5XnGf99y1nvv3GXmzow9M/bYjD2DMNjg4CYBWrEEwhJiElcsWWSUlrTwT3EURRUiQUWp2gYlVWmgaqOESA0hSWMSwMGkhJ2YpcEYg+2xx57VM/bsc2fuctavf9zBof2kc3Sk8+l7zvu9z/O9z3sEYFgdbW3tlDvX4LgeSimkVCilUEoipURrjdIarRWWZWHbNpa2kEoipUIIQZqmxGlCmsL84hJxEODaisOHDjI5Mf4hFFoIAQi2bN2OcrPMzM0T16toy0LbDparcB0b1/FwPQ8745PL5SgVCxTyLfi+j1YaIQUYQ7XWYGZuntNTZ+lcV+bO23Zy5OggNeOw9ZJL2f/UkyBAG2MYuGAbiXI5dmwQ2/GaUaVgoUhVjFQJIm5eMkzwhSARklojIAVsxyIMYhqNgIXlKiYMuePma7nl01fj+R7//thP+GBomK/efRcGw/6nnkRmc3ncbAsnhobwPA+tFUpKtFJorZvRCAmrO2NMShTH1MOAGEMQRUSWYWF5manZRSZnFnjh7cPUqw083+P4XIUTp8YpF/P8au+vWbuxn3J7J7q13Mni0jJSaUDCKohBIIRECIkRAoA4jolTi1qjgbQ0XkuWRhgxemyOai2gWgs4MT7FV275NLu/tIsvPPxz1NnTzAUp69rLjIyMMjF1lo2b+tFKW9TDABAIJVFakxqDEQIjBYkxaAGJSbEcRSMKqM5UccpFvI4Cx954l0YQESeG8ck5br5iBw9+4x5u+/6v+K/vPkbLmha6N5xHMac5dWKIpcoyfiaDTtOUNAWMIYkTEAqhVJMsUmAwoCVoSWWhgnItrIzP4MFDfPDG21QqVZTtUVlY4srrPsU93/o6N33zP/jtz14ms30H+YKkpeTgERBHIWEQ4FsS2dSSwQDGGJI0JUkS0jQFIbB8j3q1ilXy6Puzi0hsxdix45wdHkcaiMKIsLrCFbu/zOX3/g2fv/Nv6Wwr8Piv/54H99xK2rcBv72E2+IRhRFRGJKmKXIVt0keIZFKI5UiNYY4NVSXKyzNzuOvKVFeU2TknfcJVmpozyMIQ7TtsfbKzzAVZ/jmp3Yx8tJrtF/5cdYMrGPLhg6EEoT1AAsJGJI4BmPQIFYjFhghSDBIA0kQEdTnsHM+ufYSx589wMHF/QhtoSyLOE0ILR+nvBaxvEyHCrjgS5/l7XeHGJ1d4L/TLubG51k4PERHp0dLawYDxHGEMRYaPoxWYFaZHQUhqq1Ibt1azNgE06eGkVLh5DIEsSHBQGxYCQKCg2/QffutbP3nb3ETMP/X93PgTIMXRyXJWEB1ZIie/k/QqNdQShEFIalxV4EBpAIhMdoGqcn0dqNLOU6//Boy4yE9m0hAZFJy5QI3PHAn29p7GX/9fX4zvsLvVhJOS5iq15gaqmLqDdJ3xxnoKNDtOxw/eIyWjE8QBKRp+hFgs5pqrbEyLo3BIVaqy4hcBrnKamxNaiWogsXyn/Sy3NpH69lpZo/OEp1RHA1S/JUI9+Q81fdep1tP81efv5bvfP9H7LhwE1orqvU6GNBgQAiSIKC4/XzSKGT+4BGsrIvybWQYoiyLG/9uJ1svPo/yjM23H/kJZxeXedofRs+OUJ2ow/NzqEaV2vgKyezrXHHZFvbc9TEe+N5DWK02xbYSlu2QxIvNiE1TR2jHojY4TBgFGFsRRk32GStB53zCTR7TA1AsZQkxjI+OsDJskIPD6EkIXnyLZPgo+YUF7t9zI9uv2sbde+7jbGWW/ksuQGtNNpdhcippVieDwRhBmsTEjRCEwS1kuPSeqymvKbDRyvPE488xvVxndmyKI5NT1BdWSN8ZJDizQnJgGIYkJesV/vLmAXZ/8RFePXKUnbf/BYiY9X0bqE8s4Hb3kcv6zfMB0KQpGIEQoC1JGCYoW1HZbBFvjOnvLGH90uLsyRni0ymN6YCVU9Pw1EHESsJlvQN8+a6d3HD91YzNz7Pnu4/y7DP76OpqpdDSRrGzTD7jk1ES3/ObdGqSq1kABAKTpti+QgpY/GCGyojhyewsYyfHiRvLIKFdZLnqoku57pqruPbyy1i7tos/HD3BvQ8+xDPPv0S2q5Xz+tdTKGfJeBncICFjpbQWWshmfYRpElkbYzDGgEkxSYpINeFKwOSBUeJag2Imx0VtvVy86SI+efElXLSpn1KpjbGJKfbuf4l9L7/K0ePHMQKK7e20dZTwHY2LxjUWbS1ZWn2fFs8jm8mAaKpHC0ETUNtIIYmrAZZn07vSwtbNO7hw0ya6OtcgEIxOTPHQcz/g4HuHGRoZJQ0jdFsrxUIB23WxbRtVi1CpwMu4FDJZipksxZyH59oUCwWkUs200qQ1UaOGnckysHkz/Zv7aG9tI4ojXnvlAOMTk0zNTLNSayC1wnNd1vf0kF21Pl7Gx3YdPM/Fc1183yOfzdBWLFAuFsn7Dl1rOnj++edBCISUiHUbBsxyrU6cwKa+TQgMK8tLLFWWCBoBRkhs28b1XFzXRVk22rKwHQfPdXE9B8u28WyHrOdjJJjUYARIS6G1xHFcGvUaT+/bj+f5dJVa0MakKKHI5DIMnxqiVCrT3t7But6NOLaFtprVSgqBVAIpNVJJhBQIIDEGW1kcnDjGe8cHIVaQkWzL93NeuQsv63DNJ7ez780XqKRVSrkSxoBOU4PrOkydmaK7Zz2f/dwuurs6yOeyOK6FY9s4to1ta6xVa6uURmuJUgojoOBkeOzd3zA/m6VUgVqnx5/nruaavq3kSzn6e/v43fQfcHqzaMdFBqJJrihsIAUkUYilBcVClozn4dgWlmWt+mnR9NdKgmgqITUpCIjTBFfaXH/JBfS5NtORoHMhTzbrk89kOHVmGLE+w7rbPgZvLyLHQsS6Df1meXmF6koN1/fpWbeenu6e5lYKzhl7IQApEEIgpUQKiRACoRUiTBnLVSju6iL6n1GcC7vhlYDubJl8Vwu5Xo+7Lr+Vf6q9yrNPPEt+7+gf63EY1DAmZWjwKCePD54zJU0WCgSroEphjEGsdg9IQdyIoNNBHbao/P4k5Ru20DjbQDQSsgNtfOLe63jLnmb2zBJJNSE1AtGzod+s1BosLCw0rW0YgVYo2znnTVJjsHTzkIvjFN93SVNDlCQIpcAkpEGIURYy65JEEVYhg9Waw+vJUbxkDf5AJ5VTs1hH6hROLSGbOhYIqXngvq/zy72P8+MfPsqG3h6MSWnJ52lrbSUxkCLwHIfvfPsBBgYGEEpjGcht38HGr30Nlcti2R759evx8yVUIlFVTe2dCjM/Pszii5Ok0w3SOEYbQMpm3v7l4X/jp48/xvcefpTdX7yd9nKZp595hi/ccRsvv3aAMIz408s+znl9G+nv28BXdt+BH0f84+AEk2s3IxYreDt3kt35GczCEo3fPou983PEtiKZmSN49F+Jyx0kSYoUCGzLBmB+dp7pmVlOT56hp6ebJ36+l7Vr1zI2NsFN11/Lrbt2cv+D/8Abb7zNLTffSCGfpxE02FBeS+XkLFZYJ7h6F2cf+SFzR4aJ7r6fuTffZ/4HT7CSWweVGjqBOIqRy8tLtLTkMAaU5zI2OoYQgkOHDjN4/AQdHZ1gDAcOvMnPfrGXPfd8Fce2+NFj/8mZybOMnJ7irX37cbxO0t33kzy1D2vb9ZAWqN33DYiy6G3XwuA0cRBQcFwWF+YRQmpz4bZLmTwzw9zCAp7rkhqDkoLUQJImtJaKLFWWiaKIclsb1VqdeiMgl83iei6LlRWE7WIsFyqziFwJEdZIvRbMjpuh0EF4+GXaJw+xafMmfv/Cc03i+rkyF2zZwsj4BPOLSx+RT9PvxybFUhqlJHGcoLRGSUWSphiaWjcmRZgUlAVpClKSIDB+EZFGFKnTf/75fPDeIWZOn1pVDAI/18b63l5SDGEYIaRsvpGrH9Ak/2oDfq79QAix+kuh+Xxu4ofnQBzhODZC24yMDrM0PQHGfAi8OoRDNl/Etm3gj4t8dNJqx/p/hzh3+3/AzUYhCiMqlXlMWD231v8C2ywRfDfg6QsAAAAASUVORK5CYII=" style="height:36px;width:auto" alt="TradeLog"></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn-export" id="sync-btn" onclick="syncButtonClick()">☁ GİRİŞ</button>
+      <button class="btn-export" onclick="resetAllData()" style="border-color:var(--muted);color:var(--muted)">🗑 SIFIRLA</button>
+      <button class="btn-export" onclick="exportToExcel()">↓ EXCEL</button>
+    </div>
+  </div>
+  <div class="stats-bar">
+    <div class="stat">
+      <div class="stat-val" id="stat-total">0</div>
+      <div class="stat-label">İşlem</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="stat-wr">—</div>
+      <div class="stat-label">Kazanma %</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val" id="stat-pnl">$0</div>
+      <div class="stat-label">Net P&L</div>
+    </div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchPage('add', this)">+ Ekle</button>
+  <button class="tab" onclick="switchPage('journal', this)">Journal</button>
+  <button class="tab" onclick="switchPage('analytics', this)">Analiz</button>
+  <button class="tab" onclick="switchPage('review', this)">📊 Review</button>
+</div>
+
+<div class="content">
+
+  <!-- ADD PAGE -->
+  <div class="page active" id="page-add">
+
+    <div id="discipline-warnings" style="display:none;margin-bottom:14px"></div>
+
+    <div class="form-section">
+      <div class="form-title">📅 Temel Bilgiler</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="form-group">
+          <label>Giriş Tarihi</label>
+          <input type="date" id="f-date">
+        </div>
+        <div class="form-group">
+          <label>Sıra <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:10px">(günün)</span></label>
+          <input type="number" id="f-trade-number" placeholder="1, 2..." min="1" step="1">
+        </div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-title">📊 Pozisyon</div>
+
+      <!-- Compact row: Direction + Timeframe -->
+      <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:10px;margin-bottom:11px">
+        <div>
+          <label>Yön</label>
+          <div class="dir-toggle" style="height:38px">
+            <button class="dir-btn long active" id="dir-long" onclick="setDir('long')" style="padding:8px;font-size:12px">▲ LONG</button>
+            <button class="dir-btn short" id="dir-short" onclick="setDir('short')" style="padding:8px;font-size:12px">▼ SHORT</button>
+          </div>
+        </div>
+        <div>
+          <label>Zaman</label>
+          <select id="f-tf" style="padding:8px 10px;font-size:13px;height:38px"><option>M15</option><option>M30</option><option selected>H1</option><option>H4</option><option>D1</option><option>W1</option><option>MN</option></select>
+        </div>
+      </div>
+
+      <!-- Compact row: Market + Symbol dropdown/text -->
+      <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-bottom:11px">
+        <div>
+          <label>Piyasa</label>
+          <select id="f-market" onchange="onMarketChange()" style="padding:8px 10px;font-size:13px;height:38px">
+            <option selected>Kripto</option><option>Forex</option><option>Hisse</option><option>Emtia</option><option>Endeks</option>
+          </select>
+        </div>
+        <div>
+          <label>Sembol</label>
+          <select id="f-symbol-select" onchange="onSymbolPresetChange()" style="padding:8px 10px;font-size:13px;height:38px">
+            <option value="">— seç —</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Custom symbol input (shown only when "Diğer" selected or non-preset market) -->
+      <div class="form-group" id="symbol-custom-wrap" style="display:none">
+        <input type="text" id="f-symbol" placeholder="Sembol/parite yazın" autocomplete="off" style="text-transform:uppercase;padding:9px 12px;font-size:13px">
+      </div>
+
+      <div class="row-3">
+        <div class="form-group"><label>Giriş</label><input type="number" id="f-entry" placeholder="0.00" step="any" oninput="recalc()"></div>
+        <div class="form-group"><label>SL</label><input type="number" id="f-sl" placeholder="0.00" step="any" oninput="recalc()"></div>
+        <div class="form-group"><label>TP</label><input type="number" id="f-tp" placeholder="0.00" step="any" oninput="recalc()"></div>
+      </div>
+      <div class="form-group">
+        <label>Pozisyon ($)</label>
+        <input type="number" id="f-possize" placeholder="1000" step="any" oninput="recalc()" style="padding:9px 12px;font-size:13px">
+      </div>
+      <!-- AUTO CALC -->
+      <div class="calc-box" id="calc-box">
+        <div class="calc-empty">Giriş · SL · Pozisyon gir → otomatik hesap</div>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-title">🧠 Strateji & Psikoloji</div>
+      <div class="form-group">
+        <label>Strateji / Setup <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:10px">(birden fazla seçilebilir)</span></label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px" id="strategy-checkboxes">
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Breakout" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Breakout
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="MSB Backtest" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> MSB Backtest
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Destek/Direnç" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Destek/Direnç
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" id="strategy-fib-cb" value="Fibonacci" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Fibonacci
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="EMA Crossover" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> EMA Crossover
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Kırılım Backtest" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Kırılım Backtest
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="VWAP" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> VWAP
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="SFP" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> SFP
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="RSI Uyumsuzluğu" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> RSI Uyumsuzluğu
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="News Trade" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> CVD Uyumsuzluğu
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Haftalık H/L Likidite" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Haftalık H/L Likidite
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Hacim Uyumsuzluğu" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Hacim Uyumsuzluğu
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="POC" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> POC
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="nPOC" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> nPOC
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Trend Takibi" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Trend Takibi
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;text-transform:none;letter-spacing:0;font-weight:500">
+            <input type="checkbox" value="Diğer" id="strategy-other-cb" style="width:auto;padding:0;margin:0" onclick="checkOtherStrategy()"> Diğer
+          </label>
+        </div>
+        <div id="strategy-fib-field" style="display:none;margin-top:10px">
+          <label style="font-size:10px;text-transform:uppercase;letter-spacing:0.8px;color:var(--muted);font-weight:600;display:block;margin-bottom:6px">📐 Fibonacci Seviyesi</label>
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            <button type="button" onclick="selectFibLevel(this,'0.236')" class="fib-btn">0.236</button>
+            <button type="button" onclick="selectFibLevel(this,'0.382')" class="fib-btn">0.382</button>
+            <button type="button" onclick="selectFibLevel(this,'0.5')" class="fib-btn">0.500</button>
+            <button type="button" onclick="selectFibLevel(this,'0.618')" class="fib-btn">0.618</button>
+            <button type="button" onclick="selectFibLevel(this,'0.786')" class="fib-btn">0.786</button>
+            <button type="button" onclick="selectFibLevel(this,'1.0')" class="fib-btn">1.000</button>
+            <button type="button" onclick="selectFibLevel(this,'1.272')" class="fib-btn">1.272</button>
+            <button type="button" onclick="selectFibLevel(this,'1.618')" class="fib-btn">1.618</button>
+          </div>
+          <input type="text" id="fib-level-custom" placeholder="veya manuel gir (örn: 0.705)" style="font-size:13px;margin-top:8px" oninput="clearFibButtons()">
+        </div>
+        <div id="strategy-other-field" style="display:none;margin-top:10px">
+          <input type="text" id="strategy-other-text" placeholder="Hangi strateji? (örn: Reversal, Hedging...)" style="font-size:13px">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Duygusal Durum</label>
+        <select id="f-emotion" style="font-size:14px">
+          <option value="">Duygu seç...</option>
+          <option value="Özgüvenli">😎 Özgüvenli</option>
+          <option value="Nötr">😐 Nötr</option>
+          <option value="Endişeli">😟 Endişeli</option>
+          <option value="Korkulu">😰 Korkulu</option>
+          <option value="Açgözlü">🤑 Açgözlü</option>
+          <option value="Sinirli">😠 Sinirli</option>
+          <option value="Coşkulu">🤩 Coşkulu</option>
+          <option value="Sabırsız">😤 Sabırsız</option>
+          <option value="Sakin">🧘 Sakin</option>
+          <option value="Kararsız">😕 Kararsız</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Setup Kalitesi</label>
+        <select id="f-quality" onchange="setSetupQuality(this.value)" style="padding:9px 12px;font-size:13px">
+          <option value="">— seç —</option>
+          <option value="A+">A+ Mükemmel</option>
+          <option value="A">A İyi</option>
+          <option value="B">B Orta</option>
+          <option value="C">C Zayıf</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Plan Uyumu</label>
+        <div class="dir-toggle">
+          <button class="dir-btn long" id="plan-yes" onclick="setPlan('yes')" style="font-size:11px">✓ PLAN DAHİLİ</button>
+          <button class="dir-btn short" id="plan-no" onclick="setPlan('no')" style="font-size:11px">✗ PLANSIZ</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Giriş Notu</label>
+        <textarea id="f-note" placeholder="Neden girdin? Hangi sinyali gördün?"></textarea>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-title">📸 Trade Screenshot</div>
+      <div class="form-group">
+        <label>Grafik / Setup Görseli</label>
+        <div id="screenshot-drop-area" style="border:2px dashed var(--border);border-radius:10px;padding:20px;text-align:center;cursor:pointer;background:var(--surface2);transition:border-color 0.2s" onclick="document.getElementById('f-screenshot').click()">
+          <div id="screenshot-preview" style="display:none">
+            <img id="screenshot-img" style="max-width:100%;border-radius:8px;margin-bottom:8px;cursor:pointer" alt="Screenshot" onclick="if(screenshotData) openCropModal(screenshotData)">
+            <div style="font-size:11px;color:var(--muted)">Kırpmak için görsele tıkla</div>
+          </div>
+          <div id="screenshot-placeholder">
+            <div style="font-size:28px;margin-bottom:6px">📷</div>
+            <div style="font-size:13px;color:var(--muted)">Görsel ekle</div>
+            <div style="font-size:10px;color:var(--muted);margin-top:4px">JPG, PNG</div>
+          </div>
+        </div>
+        <input type="file" id="f-screenshot" accept="image/*" style="display:none" onchange="handleScreenshot(this)">
+        <button type="button" id="screenshot-remove-btn" style="display:none;width:100%;margin-top:6px;padding:7px;background:transparent;border:1px solid var(--red);color:var(--red);border-radius:8px;font-size:11px;font-family:'Space Mono',monospace;cursor:pointer" onclick="removeScreenshot()">✕ Görseli Kaldır</button>
+      </div>
+    </div>
+
+    <div class="form-section">
+      <div class="form-title">💰 Durum & Kapanış</div>
+      <div class="info-pill">Açık olarak kaydet, sonra kapanışta güncelle — ya da kapalı olarak direkt kaydet</div>
+      
+      <div class="form-group">
+        <label>İşlem Durumu</label>
+        <div class="dir-toggle">
+          <button class="dir-btn long active" id="status-open" onclick="setTradeStatus('open')" style="font-size:11px">⏳ AÇIK</button>
+          <button class="dir-btn short" id="status-closed" onclick="setTradeStatus('closed')" style="font-size:11px">🔒 KAPALI</button>
+        </div>
+      </div>
+
+      <div id="exit-fields" style="display:none">
+        <div class="row-2" style="margin-top:11px">
+          <div class="form-group">
+            <label>Çıkış Fiyatı</label>
+            <input type="number" id="f-exit" placeholder="0.00" step="any" oninput="recalcEntry()">
+          </div>
+          <div class="form-group">
+            <label>Çıkış Tarihi</label>
+            <input type="date" id="f-exit-date">
+          </div>
+        </div>
+        
+        <div class="calc-box" id="entry-calc-box" style="margin-top:8px">
+          <div class="calc-empty">Çıkış fiyatı gir → Sonuç ve P&L otomatik hesaplanır</div>
+        </div>
+
+        <!-- INLINE CLOSE REVIEW (only shown when KAPALI is selected) -->
+        <div id="close-review-inline" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border)">
+          <div class="modal-section-title accent" style="color:var(--accent);margin-bottom:12px">🪞 Kapanış Değerlendirmesi</div>
+
+          <div class="form-group" style="margin-bottom:11px">
+            <label>Aynı setup tekrar gelse alır mıydın?</label>
+            <div class="three-toggle">
+              <button type="button" class="t3-btn" id="irq-again-yes" onclick="setInlineReview('again','yes')">✓ Kesinlikle</button>
+              <button type="button" class="t3-btn" id="irq-again-partial" onclick="setInlineReview('again','partial')">~ Belki</button>
+              <button type="button" class="t3-btn" id="irq-again-no" onclick="setInlineReview('again','no')">✗ Hayır</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:11px">
+            <label>Çıkış zamanlaması nasıldı?</label>
+            <div class="three-toggle">
+              <button type="button" class="t3-btn" id="irq-exit-early" onclick="setInlineReview('exit','early')">Erken çıktım</button>
+              <button type="button" class="t3-btn" id="irq-exit-right" onclick="setInlineReview('exit','right')">Doğru zamanlama</button>
+              <button type="button" class="t3-btn" id="irq-exit-late" onclick="setInlineReview('exit','late')">Geç kaldım</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:11px">
+            <label>Planıma ne kadar uydum?</label>
+            <div class="three-toggle">
+              <button type="button" class="t3-btn" id="irq-plan-yes" onclick="setInlineReview('plan','yes')">✓ Tam uydum</button>
+              <button type="button" class="t3-btn" id="irq-plan-partial" onclick="setInlineReview('plan','partial')">~ Kısmen</button>
+              <button type="button" class="t3-btn" id="irq-plan-no" onclick="setInlineReview('plan','no')">✗ Plansız</button>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:11px">
+            <label>⚠️ Yapılan Hatalar <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:10px">(birden fazla seçilebilir)</span></label>
+            <div style="margin-top:8px" id="inline-mistake-list">
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Hatasız">
+                <span class="mistake-name" style="color:var(--green)">✓ Hatasız</span>
+                <span class="mistake-desc" style="color:var(--muted)">Mükemmel uygulama</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="FOMO">
+                <span class="mistake-name">FOMO</span>
+                <span class="mistake-desc">Kaçırma korkusuyla girilen trade</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Erken Çıkış">
+                <span class="mistake-name">Erken Çıkış</span>
+                <span class="mistake-desc">Hedef beklemeden çıkıldı</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Geç Çıkış">
+                <span class="mistake-name">Geç Çıkış</span>
+                <span class="mistake-desc">Stop veya hedefi kaçırdın</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Overtrading">
+                <span class="mistake-name">Overtrading</span>
+                <span class="mistake-desc">Çok fazla trade</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Plansız">
+                <span class="mistake-name">Plansız</span>
+                <span class="mistake-desc">Plan olmadan girilen trade</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="İntikam">
+                <span class="mistake-name">İntikam</span>
+                <span class="mistake-desc">Kayıptan sonra intikam tradesi</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Yanlış Pozisyon">
+                <span class="mistake-name">Yanlış Pozisyon</span>
+                <span class="mistake-desc">Pozisyon boyutu hatalı</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Hatalı SL/TP Planı">
+                <span class="mistake-name">Hatalı SL/TP Planı</span>
+                <span class="mistake-desc">SL/TP seviyeleri yanlış planlandı</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Stop Yok Sayıldı">
+                <span class="mistake-name">Stop Yok Sayıldı</span>
+                <span class="mistake-desc">Stop loss taşındı/kaldırıldı</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Duygusal">
+                <span class="mistake-name">Duygusal</span>
+                <span class="mistake-desc">Duygusal karar</span>
+                <span class="mistake-plus">+</span>
+              </div>
+              <div class="mistake-item" onclick="toggleInlineMistake(this)" data-val="Kötü Zamanlama">
+                <span class="mistake-name">Kötü Zamanlama</span>
+                <span class="mistake-desc">Yanlış zaman diliminde giriş</span>
+                <span class="mistake-plus">+</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group" style="margin-bottom:11px">
+            <label>Kapanış Notu</label>
+            <textarea id="icf-note" placeholder="Ne öğrendin? Neyi farklı yapardın?" style="height:70px"></textarea>
+          </div>
+
+          <div class="form-group" style="margin-bottom:14px">
+            <label>📸 Kapanış Görseli <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:10px">(opsiyonel · before/after)</span></label>
+            <div id="inline-close-screenshot-drop" style="border:2px dashed var(--border);border-radius:10px;padding:16px;text-align:center;cursor:pointer;background:var(--surface2);transition:border-color 0.2s" onclick="document.getElementById('icf-screenshot').click()">
+              <div id="inline-close-screenshot-preview" style="display:none">
+                <img id="inline-close-screenshot-img" style="max-width:100%;border-radius:8px;margin-bottom:6px;cursor:pointer" alt="">
+                <div style="font-size:11px;color:var(--muted)">Yeniden yüklemek için tıkla</div>
+              </div>
+              <div id="inline-close-screenshot-placeholder">
+                <div style="font-size:24px;margin-bottom:4px">📷</div>
+                <div style="font-size:12px;color:var(--muted)">Kapanış görseli ekle</div>
+              </div>
+            </div>
+            <input type="file" id="icf-screenshot" accept="image/*" style="display:none" onchange="handleInlineCloseScreenshot(this)">
+            <button type="button" id="inline-close-screenshot-remove" style="display:none;width:100%;margin-top:6px;padding:7px;background:transparent;border:1px solid var(--red);color:var(--red);border-radius:8px;font-size:11px;font-family:'Space Mono',monospace;cursor:pointer" onclick="removeInlineCloseScreenshot()">✕ Kaldır</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-submit" onclick="saveTrade()">KAYDET →</button>
+  </div>
+
+  <!-- JOURNAL PAGE -->
+  <div class="page" id="page-journal">
+    <div class="filters">
+      <button class="filter-chip active" onclick="setFilter('all', this)">Tümü</button>
+      <button class="filter-chip open-chip" onclick="setFilter('open', this)">⏳ Açık</button>
+      <button class="filter-chip" onclick="setFilter('closed', this)">✓ Kapalı</button>
+      <button class="filter-chip" onclick="setFilter('win', this)">Win</button>
+      <button class="filter-chip" onclick="setFilter('loss', this)">Loss</button>
+      <button class="filter-chip" onclick="setFilter('long', this)">Long</button>
+      <button class="filter-chip" onclick="setFilter('short', this)">Short</button>
+      <button class="filter-chip" id="compact-toggle" style="margin-left:auto" onclick="toggleCompact(this)">📐 Kompakt</button>
+    </div>
+    <div id="trade-list"></div>
+  </div>
+
+  <!-- ANALYTICS PAGE -->
+  <div class="page" id="page-analytics">
+    <div class="analytics-grid">
+      <div class="analytics-card">
+        <div class="a-label">Toplam İşlem</div>
+        <div class="a-val" id="a-total">0</div>
+        <div class="a-sub" id="a-open-count">—</div>
+      </div>
+      <div class="analytics-card">
+        <div class="a-label">Win Rate</div>
+        <div class="a-val pos" id="a-wr">—</div>
+        <div class="a-sub" id="a-wl-text">—</div>
+      </div>
+      <div class="analytics-card full">
+        <div class="a-label">Win / Loss Dağılımı</div>
+        <div class="wl-bar"><div class="wl-fill" id="a-wl-bar" style="width:0%"></div></div>
+        <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;">
+          <span class="pos" id="a-wins">0 kazanç</span>
+          <span class="neg" id="a-losses">0 kayıp</span>
+        </div>
+      </div>
+      <div class="analytics-card">
+        <div class="a-label">Net P&L</div>
+        <div class="a-val" id="a-pnl">$0</div>
+        <div class="a-sub" id="a-pnl-sub">—</div>
+      </div>
+      <div class="analytics-card">
+        <div class="a-label">Ort. R:R</div>
+        <div class="a-val" id="a-rr">—</div>
+        <div class="a-sub">Risk/Ödül</div>
+      </div>
+      <div class="analytics-card">
+        <div class="a-label">En İyi</div>
+        <div class="a-val pos" id="a-best">—</div>
+        <div class="a-sub" id="a-best-sym">—</div>
+      </div>
+      <div class="analytics-card">
+        <div class="a-label">En Kötü</div>
+        <div class="a-val neg" id="a-worst">—</div>
+        <div class="a-sub" id="a-worst-sym">—</div>
+      </div>
+      <div class="analytics-card full">
+        <div class="a-label">📈 Equity Curve (Kümülatif P&L)</div>
+        <div id="equity-curve" style="margin-top:10px"></div>
+      </div>
+      <div class="analytics-card full">
+        <div class="a-label">🎯 Setup Kalitesi vs Gerçek Sonuç</div>
+        <div id="quality-breakdown" style="margin-top:8px"></div>
+      </div>
+      <div class="analytics-card full">
+        <div class="a-label">😶 Duygu × Sonuç</div>
+        <div id="emotion-breakdown" style="margin-top:8px"></div>
+      </div>
+      <div class="analytics-card full">
+        <div class="a-label">Strateji Başarısı</div>
+        <div id="strategy-breakdown" style="margin-top:8px;color:var(--muted);font-size:13px">Veri yok</div>
+      </div>
+      <div class="analytics-card full">
+        <div class="a-label">Sembol Dağılımı</div>
+        <div id="symbol-breakdown"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- REVIEW PAGE -->
+  <div class="page" id="page-review">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:14px" id="review-period-tabs">
+      <button class="filter-chip active" data-period="7" onclick="setReviewPeriod(this,7)">Son 7 Gün</button>
+      <button class="filter-chip" data-period="30" onclick="setReviewPeriod(this,30)">Son 30 Gün</button>
+      <button class="filter-chip" data-period="all" onclick="setReviewPeriod(this,'all')">Tüm Zamanlar</button>
+    </div>
+    <div id="review-content"></div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modal-title">İşlem Detayı</div>
+    <div id="modal-body"></div>
+
+    <!-- CLOSE TRADE FORM -->
+    <div class="close-form" id="close-form" style="display:none">
+      <input type="hidden" id="close-trade-id" value="">
+      <div class="modal-section-title">🔒 Pozisyonu Kapat</div>
+
+      <div class="row-2" style="margin-bottom:11px">
+        <div class="form-group"><label>Kapanış Fiyatı</label><input type="number" id="cf-exit" placeholder="0.00" step="any" oninput="recalcClose()"></div>
+        <div class="form-group"><label>Kapanış Tarihi</label><input type="date" id="cf-date"></div>
+      </div>
+
+      <div class="calc-box" id="close-calc-box" style="margin-bottom:16px">
+        <div class="calc-empty">Kapanış fiyatı gir → P&L ve sonuç otomatik hesaplanır</div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);margin-bottom:14px"></div>
+      <div class="modal-section-title accent" style="color:var(--accent)">🪞 Kapanış Değerlendirmesi</div>
+
+      <div class="form-group" style="margin-bottom:11px">
+        <label>Aynı setup tekrar gelse alır mıydın?</label>
+        <div class="three-toggle">
+          <button class="t3-btn" id="rq-again-yes" onclick="setReview('again','yes')">✓ Kesinlikle</button>
+          <button class="t3-btn" id="rq-again-partial" onclick="setReview('again','partial')">~ Belki</button>
+          <button class="t3-btn" id="rq-again-no" onclick="setReview('again','no')">✗ Hayır</button>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:11px">
+        <label>Çıkış zamanlaması nasıldı?</label>
+        <div class="three-toggle">
+          <button class="t3-btn" id="rq-exit-early" onclick="setReview('exit','early')">Erken çıktım</button>
+          <button class="t3-btn" id="rq-exit-right" onclick="setReview('exit','right')">Doğru zamanlama</button>
+          <button class="t3-btn" id="rq-exit-late" onclick="setReview('exit','late')">Geç kaldım</button>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:11px">
+        <label>Planıma ne kadar uydum?</label>
+        <div class="three-toggle">
+          <button class="t3-btn" id="rq-plan-yes" onclick="setReview('plan','yes')">✓ Tam uydum</button>
+          <button class="t3-btn" id="rq-plan-partial" onclick="setReview('plan','partial')">~ Kısmen</button>
+          <button class="t3-btn" id="rq-plan-no" onclick="setReview('plan','no')">✗ Plansız</button>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:11px">
+        <label>⚠️ Yapılan Hatalar <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:10px">(birden fazla seçilebilir)</span></label>
+        <div style="margin-top:8px" id="mistake-list">
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Hatasız">
+            <span class="mistake-name" style="color:var(--green)">✓ Hatasız</span>
+            <span class="mistake-desc" style="color:var(--muted)">Mükemmel uygulama</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="FOMO">
+            <span class="mistake-name">FOMO</span>
+            <span class="mistake-desc">Kaçırma korkusuyla girilen trade</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Erken Çıkış">
+            <span class="mistake-name">Erken Çıkış</span>
+            <span class="mistake-desc">Hedef beklemeden çıkıldı</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Geç Çıkış">
+            <span class="mistake-name">Geç Çıkış</span>
+            <span class="mistake-desc">Stop veya hedefi kaçırdın</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Overtrading">
+            <span class="mistake-name">Overtrading</span>
+            <span class="mistake-desc">Çok fazla trade</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Plansız">
+            <span class="mistake-name">Plansız</span>
+            <span class="mistake-desc">Plan olmadan girilen trade</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="İntikam">
+            <span class="mistake-name">İntikam</span>
+            <span class="mistake-desc">Kayıptan sonra intikam tradesi</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Yanlış Pozisyon">
+            <span class="mistake-name">Yanlış Pozisyon</span>
+            <span class="mistake-desc">Pozisyon boyutu hatalı</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Hatalı SL/TP Planı">
+            <span class="mistake-name">Hatalı SL/TP Planı</span>
+            <span class="mistake-desc">SL/TP seviyeleri yanlış planlandı</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Stop Yok Sayıldı">
+            <span class="mistake-name">Stop Yok Sayıldı</span>
+            <span class="mistake-desc">Stop loss taşındı/kaldırıldı</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Duygusal">
+            <span class="mistake-name">Duygusal</span>
+            <span class="mistake-desc">Duygusal karar</span>
+            <span class="mistake-plus">+</span>
+          </div>
+          <div class="mistake-item" onclick="toggleMistake(this)" data-val="Kötü Zamanlama">
+            <span class="mistake-name">Kötü Zamanlama</span>
+            <span class="mistake-desc">Yanlış zaman diliminde giriş</span>
+            <span class="mistake-plus">+</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-group" style="margin-bottom:11px">
+        <label>Kapanış Notu</label>
+        <textarea id="cf-note" placeholder="Ne öğrendin? Neyi farklı yapardın?" style="height:70px"></textarea>
+      </div>
+
+      <div class="form-group" style="margin-bottom:14px">
+        <label>📸 Kapanış Görseli <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0;font-size:10px">(opsiyonel · before/after)</span></label>
+        <div id="close-screenshot-drop" style="border:2px dashed var(--border);border-radius:10px;padding:16px;text-align:center;cursor:pointer;background:var(--surface2);transition:border-color 0.2s" onclick="document.getElementById('cf-screenshot').click()">
+          <div id="close-screenshot-preview" style="display:none">
+            <img id="close-screenshot-img" style="max-width:100%;border-radius:8px;margin-bottom:6px;cursor:pointer" alt="" onclick="event.stopPropagation();if(closeScreenshotData) openCropModalForClose(closeScreenshotData)">
+            <div style="font-size:11px;color:var(--muted)">Kırpmak için tıkla</div>
+          </div>
+          <div id="close-screenshot-placeholder">
+            <div style="font-size:24px;margin-bottom:4px">📷</div>
+            <div style="font-size:12px;color:var(--muted)">Kapanış görseli ekle</div>
+          </div>
+        </div>
+        <input type="file" id="cf-screenshot" accept="image/*" style="display:none" onchange="handleCloseScreenshot(this)">
+        <button type="button" id="close-screenshot-remove" style="display:none;width:100%;margin-top:6px;padding:7px;background:transparent;border:1px solid var(--red);color:var(--red);border-radius:8px;font-size:11px;font-family:'Space Mono',monospace;cursor:pointer" onclick="removeCloseScreenshot()">✕ Kaldır</button>
+      </div>
+
+      <button class="btn-confirm-close" id="btn-confirm-close" onclick="closeTrade()">KAYDET & KAPAT ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- PRE-TRADE CHECKLIST MODAL -->
+<div class="modal-overlay" id="checklist-modal" onclick="closeChecklist(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">✅ Kayıt Öncesi Kontrol</div>
+    <div style="font-size:13px;color:var(--muted);margin-bottom:16px;line-height:1.5">Bu trade'i kaydetmeden önce 3 soruya yanıt ver. Disiplin önce gelir.</div>
+
+    <div id="checklist-items">
+      <div class="mistake-item" data-check="plan" onclick="toggleCheck(this)">
+        <span class="mistake-name">Plan var mı?</span>
+        <span class="mistake-desc">Önceden yazılı plan</span>
+        <span class="mistake-plus">+</span>
+      </div>
+      <div class="mistake-item" data-check="sl" onclick="toggleCheck(this)">
+        <span class="mistake-name">SL belirli mi?</span>
+        <span class="mistake-desc">Stop loss hesaplandı</span>
+        <span class="mistake-plus">+</span>
+      </div>
+      <div class="mistake-item" data-check="quality" onclick="toggleCheck(this)">
+        <span class="mistake-name">Setup A+/A mı?</span>
+        <span class="mistake-desc">Yüksek kalite kurulum</span>
+        <span class="mistake-plus">+</span>
+      </div>
+    </div>
+
+    <div id="checklist-warning" style="display:none;background:rgba(255,61,110,0.1);border:1px solid var(--red);color:var(--red);padding:11px 14px;border-radius:10px;font-size:12px;margin-top:12px;line-height:1.5"></div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px">
+      <button class="btn-confirm-close" style="background:var(--surface2);color:var(--muted);border:1px solid var(--border)" onclick="document.getElementById('checklist-modal').classList.remove('open')">İPTAL</button>
+      <button class="btn-confirm-close" id="checklist-confirm-btn" onclick="confirmChecklist()">DEVAM ET ✓</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD POSITION MODAL -->
+<div class="modal-overlay" id="add-position-modal" onclick="closeAddPositionModal(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">➕ Kademe Ekle</div>
+    <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch;margin-bottom:14px">
+      <div id="add-position-summary" style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-family:'Space Mono',monospace;font-size:12px;line-height:1.6;color:var(--text)"></div>
+      <input type="date" id="ap-date" style="width:auto;padding:8px 10px;font-size:12px">
+    </div>
+    <div class="row-2">
+      <div class="form-group">
+        <label>Yeni Giriş Fiyatı</label>
+        <input type="number" id="ap-price" placeholder="0.00" step="any" oninput="recalcAddPosition()">
+      </div>
+      <div class="form-group">
+        <label>Ek Pozisyon ($)</label>
+        <input type="number" id="ap-size" placeholder="Örn: 500" step="any" oninput="recalcAddPosition()">
+      </div>
+    </div>
+    <div class="calc-box" id="ap-calc" style="margin-bottom:16px">
+      <div class="calc-empty">Fiyat ve miktar gir → yeni ortalama hesaplanır</div>
+    </div>
+    <button class="btn-confirm-close" style="background:var(--accent)" onclick="confirmAddPosition()">KADEME EKLE ✓</button>
+  </div>
+</div>
+
+<!-- PARTIAL CLOSE MODAL -->
+<div class="modal-overlay" id="partial-close-modal" onclick="closePartialCloseModal(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">📤 Kısmi Çıkış</div>
+    <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:stretch;margin-bottom:14px">
+      <div id="partial-close-summary" style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-family:'Space Mono',monospace;font-size:12px;line-height:1.6;color:var(--text)"></div>
+      <input type="date" id="pc-date" style="width:auto;padding:8px 10px;font-size:12px">
+    </div>
+    <div class="row-2">
+      <div class="form-group">
+        <label>Çıkış Fiyatı</label>
+        <input type="number" id="pc-price" placeholder="0.00" step="any" oninput="recalcPartialClose()">
+      </div>
+      <div class="form-group">
+        <label>Kapatılan ($)</label>
+        <input type="number" id="pc-size" placeholder="Örn: 500" step="any" oninput="recalcPartialClose()">
+      </div>
+    </div>
+    <div class="calc-box" id="pc-calc" style="margin-bottom:16px">
+      <div class="calc-empty">Fiyat ve miktar gir → kısmi P&L hesaplanır</div>
+    </div>
+    <div class="form-group">
+      <label>Not (opsiyonel)</label>
+      <input type="text" id="pc-note" placeholder="Örn: %50 TP1'de çıkıldı">
+    </div>
+    <button class="btn-confirm-close" onclick="confirmPartialClose()">KISMİ ÇIKIŞ KAYDET ✓</button>
+  </div>
+</div>
+
+<!-- CROP MODAL -->
+<div id="crop-modal" style="display:none;position:fixed;inset:0;z-index:400;background:rgba(0,0,0,0.95);flex-direction:column">
+  <div style="padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border)">
+    <span style="font-weight:700;font-size:15px">✂️ Görseli Kırp</span>
+    <div style="display:flex;gap:8px">
+      <button onclick="cancelCrop()" style="padding:8px 16px;background:transparent;border:1px solid var(--muted);color:var(--muted);border-radius:8px;font-family:'Space Mono',monospace;font-size:11px;font-weight:700;cursor:pointer">İPTAL</button>
+      <button onclick="confirmCrop()" style="padding:8px 16px;background:var(--accent);border:none;color:var(--bg);border-radius:8px;font-family:'Space Mono',monospace;font-size:11px;font-weight:700;cursor:pointer">✓ UYGULA</button>
+    </div>
+  </div>
+  <div style="flex:1;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:10px">
+    <img id="crop-image" style="max-width:100%;max-height:100%">
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div id="sync-menu" style="display:none;position:fixed;top:56px;right:12px;z-index:2000;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px;min-width:230px;box-shadow:0 8px 30px rgba(0,0,0,0.5);font-family:'Space Mono',monospace;font-size:11px">
+  <div id="sync-menu-user" style="color:var(--muted);margin-bottom:4px;word-break:break-all"></div>
+  <div id="sync-menu-status" style="margin-bottom:10px"></div>
+  <button class="btn-export sync-menu-btn" onclick="cloudSyncNow()">⟳ Şimdi eşitle</button>
+  <button class="btn-export sync-menu-btn" onclick="downloadJsonBackup()">⬇ JSON yedek indir</button>
+  <button class="btn-export sync-menu-btn" onclick="document.getElementById('json-restore-input').click()">⬆ Yedekten geri yükle</button>
+  <button class="btn-export sync-menu-btn" id="sync-menu-auth" onclick="cloudSignOut()" style="border-color:var(--red);color:var(--red)">Çıkış yap</button>
+  <input type="file" id="json-restore-input" accept="application/json,.json" style="display:none" onchange="restoreJsonBackup(this)">
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// ── BULUT SENKRONİZASYONU (Firebase Auth + Firestore) ──
+// Yapı: users/{uid}/trades/{tradeId} → { data: JSON string, u: updatedAt }
+// Yerel kopya (IndexedDB) her zaman kalır; bulut, cihazlar arası köprüdür.
+// ══════════════════════════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyCOFKGT6FlWuXUs__c1ryDWd8Otyh0yHj4",
+  authDomain: "tradejournal-ae527.firebaseapp.com",
+  projectId: "tradejournal-ae527",
+  storageBucket: "tradejournal-ae527.firebasestorage.app",
+  messagingSenderId: "299041283678",
+  appId: "1:299041283678:web:bc9c657a8d6743dd371ecf"
+};
+
+const cloud = {
+  auth: null, db: null, user: null, unsub: null,
+  synced: {},            // tradeId -> hash of last version known to be in the cloud
+  initialSynced: false,  // first server snapshot processed?
+  pushTimer: null, pushing: false, pushAgain: false,
+  status: 'off'          // off | syncing | ok | offline | error
+};
+const CLOUD_MAX_BYTES = 950000; // Firestore doc limit is ~1 MiB
+
+// Fast 53-bit string hash (cyrb53)
+function cyrb53(str, seed = 0) {
+  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for (let i = 0, ch; i < str.length; i++) {
+    ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+const tradeHash = t => cyrb53(JSON.stringify(t));
+
+function cloudSyncedKey() { return 'tradelog_sync_' + cloud.user.uid; }
+function cloudLoadSynced() {
+  try { cloud.synced = JSON.parse(localStorage.getItem(cloudSyncedKey()) || '{}'); } catch (e) { cloud.synced = {}; }
+}
+function cloudSaveSynced() {
+  if (!cloud.user) return;
+  try { localStorage.setItem(cloudSyncedKey(), JSON.stringify(cloud.synced)); } catch (e) {}
+}
+function tradesCol() {
+  return cloud.db.collection('users').doc(cloud.user.uid).collection('trades');
+}
+
+// ── UI ──
+function setSyncStatus(s) {
+  cloud.status = s;
+  const btn = document.getElementById('sync-btn');
+  if (!btn) return;
+  const colors = { ok: 'var(--green)', syncing: 'var(--orange)', offline: 'var(--red)', error: 'var(--red)' };
+  if (!cloud.user) {
+    btn.innerHTML = '☁ GİRİŞ';
+    btn.style.borderColor = 'var(--accent)'; btn.style.color = 'var(--accent)';
+  } else {
+    btn.innerHTML = `<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${colors[s] || 'var(--muted)'};margin-right:6px;vertical-align:middle"></span>BULUT`;
+    btn.style.borderColor = colors[s] || 'var(--muted)'; btn.style.color = 'var(--text)';
+  }
+  const labels = { ok: '✓ Senkronize', syncing: '⟳ Senkronize ediliyor…', offline: '⚠ Çevrimdışı — bağlanınca gönderilecek', error: '⚠ Senkronizasyon hatası', off: '' };
+  const st = document.getElementById('sync-menu-status');
+  if (st) { st.textContent = labels[s] || ''; st.style.color = colors[s] || 'var(--muted)'; }
+}
+
+function syncButtonClick() {
+  if (!cloud.auth) { showToast('⚠️ Bulut servisi yüklenemedi (internet?)', 'err'); return; }
+  if (!cloud.user) { cloudSignIn(); return; }
+  const m = document.getElementById('sync-menu');
+  m.style.display = m.style.display === 'none' ? 'block' : 'none';
+}
+document.addEventListener('click', e => {
+  const m = document.getElementById('sync-menu');
+  if (m && m.style.display !== 'none' && !m.contains(e.target) && e.target.id !== 'sync-btn' && !e.target.closest('#sync-btn')) {
+    m.style.display = 'none';
+  }
+});
+
+// ── AUTH ──
+function cloudInit() {
+  if (typeof firebase === 'undefined') { console.warn('[cloud] Firebase SDK not loaded'); return; }
+  try {
+    firebase.initializeApp(firebaseConfig);
+    cloud.auth = firebase.auth();
+    cloud.db = firebase.firestore();
+  } catch (e) { console.error('[cloud] init failed', e); return; }
+
+  cloud.auth.getRedirectResult().catch(e => console.warn('[cloud] redirect result', e));
+  cloud.auth.onAuthStateChanged(user => {
+    if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
+    cloud.user = user || null;
+    cloud.initialSynced = false;
+    if (user) {
+      document.getElementById('sync-menu-user').textContent = user.email || user.displayName || '';
+      cloudLoadSynced();
+      cloudDropForeign(user.uid);
+      cloudSubscribe();
+    } else {
+      document.getElementById('sync-menu').style.display = 'none';
+    }
+    setSyncStatus(user ? (navigator.onLine ? 'syncing' : 'offline') : 'off');
+  });
+
+  window.addEventListener('online', () => { if (cloud.user) { setSyncStatus('syncing'); cloudSchedulePush(); } });
+  window.addEventListener('offline', () => { if (cloud.user) setSyncStatus('offline'); });
+}
+
+function cloudSignIn() {
+  const provider = new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  cloud.auth.signInWithPopup(provider).then(() => {
+    showToast('✓ Giriş yapıldı — senkronize ediliyor');
+  }).catch(e => {
+    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'].includes(e.code)) {
+      cloud.auth.signInWithRedirect(provider);
+    } else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
+      console.error('[cloud] sign-in', e);
+      showToast('⚠️ Giriş hatası: ' + (e.code || e.message), 'err');
+    }
+  });
+}
+
+// Yerel görünümü boşalt (hesap verisi kendi bulutunda durur). Eski tradelog_v3 de silinir;
+// yoksa IndexedDB boşken initStorage onu geri yükler ve bir sonraki hesaba gider.
+function cloudClearLocalView() {
+  trades = [];
+  try { localStorage.removeItem('tradelog_v3'); } catch (e) {}
+  saveData();
+  renderTradeList(); updateStats();
+  if (document.getElementById('page-analytics')?.classList.contains('active')) updateAnalytics();
+  if (document.getElementById('page-review')?.classList.contains('active')) renderReview();
+}
+
+async function cloudSignOut() {
+  if (!confirm('Çıkış yapılsın mı?\nVerilerin hesabında kalır; bu cihazdaki görünüm temizlenir, tekrar girince geri gelir.')) return;
+  const uid = cloud.user.uid;
+  // Önce bekleyen değişiklikleri bu hesabın kendi bulutuna gönder (en çok ~8 sn)
+  clearTimeout(cloud.pushTimer);
+  if (cloud.initialSynced && navigator.onLine) {
+    cloudPush();
+    for (let i = 0; i < 80 && cloud.pushing; i++) await new Promise(r => setTimeout(r, 100));
+  }
+  const unsent = trades.filter(t => tradeHash(t) !== cloud.synced[String(t.id)]).length;
+  if (unsent) {
+    if (!confirm(`⚠️ ${unsent} işlem buluta henüz gönderilemedi (çevrimdışı olabilirsin).\nÇıkışta bu cihazdaki kopyaları temizlenir.\n\nTamam: önce JSON yedeği indir, sonra çıkış yap\nİptal: çıkışı iptal et`)) return;
+    downloadJsonBackup();
+  }
+  await cloud.auth.signOut();
+  if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
+  cloud.user = null; cloud.initialSynced = false; clearTimeout(cloud.pushTimer);
+  // Haritayı da sil: kalırsa aynı hesapla dönüşte bulut kayıtları "burada silinmiş" sanılıp buluttan silinir
+  try { localStorage.removeItem('tradelog_sync_' + uid); } catch (e) {}
+  cloudClearLocalView();
+  showToast('Çıkış yapıldı');
+}
+
+// Yerelde, başka bir hesabın senkron haritasında (tradelog_sync_{uid}) bulunan işlemler o hesaba aittir:
+// bu hesaba yüklenmez, görünümden kaldırılır. Haritası olmayan (hesapsız) işlemler eskisi gibi taşınır.
+function cloudDropForeign(uid) {
+  const maps = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith('tradelog_sync_') && k !== 'tradelog_sync_' + uid) {
+      try { maps.push({ k, m: JSON.parse(localStorage.getItem(k) || '{}') }); } catch (e) {}
+    }
+  }
+  const foreign = trades.filter(t => cloud.synced[String(t.id)] === undefined && maps.some(o => o.m[String(t.id)] !== undefined));
+  if (!foreign.length) return;
+  const unsent = foreign.filter(t => !maps.some(o => o.m[String(t.id)] === tradeHash(t))).length;
+  if (unsent && confirm(`⚠️ Bu cihazda başka bir hesaba ait ${foreign.length} işlem var; ${unsent} tanesinde o hesaba gönderilmemiş değişiklik olabilir.\nBu hesaba yüklenmeyecek ve görünümden kaldırılacak (o hesapla girince geri gelir).\n\nKaldırmadan önce JSON yedeği indirilsin mi?`)) downloadJsonBackup();
+  const ids = new Set(foreign.map(t => String(t.id)));
+  // Sahip hesabın haritasından da çıkar: o hesapla dönüşte buluttan yeniden indirilsin, silinmesin
+  maps.forEach(o => {
+    let ch = false;
+    ids.forEach(id => { if (o.m[id] !== undefined) { delete o.m[id]; ch = true; } });
+    if (ch) try { localStorage.setItem(o.k, JSON.stringify(o.m)); } catch (e) {}
+  });
+  trades = trades.filter(t => !ids.has(String(t.id)));
+  try { localStorage.removeItem('tradelog_v3'); } catch (e) {}
+  saveData();
+  renderTradeList(); updateStats();
+  showToast(`Başka hesaba ait ${foreign.length} işlem bu hesaba yüklenmedi`);
+}
+
+// ── PULL: cloud → local ──
+function cloudSubscribe() {
+  cloud.unsub = tradesCol().onSnapshot({ includeMetadataChanges: false }, snap => {
+    let changed = false;
+
+    snap.docChanges().forEach(ch => {
+      const id = ch.doc.id;
+      const idx = trades.findIndex(t => String(t.id) === id);
+
+      if (ch.type === 'removed') {
+        if (idx >= 0 && tradeHash(trades[idx]) === cloud.synced[id]) { trades.splice(idx, 1); changed = true; }
+        delete cloud.synced[id];
+        return;
+      }
+      if (ch.doc.metadata.hasPendingWrites) return; // our own write echo
+
+      const d = ch.doc.data();
+      if (!d || typeof d.data !== 'string') return;
+      const rh = cyrb53(d.data);
+
+      if (idx >= 0) {
+        const lh = tradeHash(trades[idx]);
+        if (lh === rh) { cloud.synced[id] = rh; return; }
+        const localDirty = lh !== cloud.synced[id];
+        if (localDirty && (trades[idx]._u || 0) > (d.u || 0)) return; // local is newer; push will win
+        trades[idx] = JSON.parse(d.data);
+        cloud.synced[id] = rh; changed = true;
+      } else {
+        // Known version but missing locally → deleted here, deletion pending push
+        if (cloud.synced[id] === rh) return;
+        const t = JSON.parse(d.data);
+        const pos = trades.findIndex(x => Number(x.id) < Number(t.id)); // keep newest-first order
+        if (pos === -1) trades.push(t); else trades.splice(pos, 0, t);
+        cloud.synced[id] = rh; changed = true;
+      }
+    });
+
+    // First server snapshot: detect trades deleted on other devices while this one was away
+    if (!cloud.initialSynced && !snap.metadata.fromCache) {
+      const remoteIds = new Set(snap.docs.map(d => d.id));
+      for (let i = trades.length - 1; i >= 0; i--) {
+        const id = String(trades[i].id);
+        if (!remoteIds.has(id) && cloud.synced[id] !== undefined) {
+          if (tradeHash(trades[i]) === cloud.synced[id]) { trades.splice(i, 1); changed = true; }
+          delete cloud.synced[id];
+        }
+      }
+      Object.keys(cloud.synced).forEach(id => { if (!remoteIds.has(id)) delete cloud.synced[id]; });
+      cloud.initialSynced = true;
+    }
+
+    cloudSaveSynced();
+    if (changed) {
+      dbSaveTrades(trades).catch(err => console.error('[cloud] local save', err));
+      renderTradeList(); updateStats();
+      if (document.getElementById('page-analytics')?.classList.contains('active')) updateAnalytics();
+      if (document.getElementById('page-review')?.classList.contains('active')) renderReview();
+    }
+    if (cloud.initialSynced) cloudPush();
+  }, err => {
+    console.error('[cloud] snapshot', err);
+    setSyncStatus('error');
+    showToast('⚠️ Bulut okunamadı: ' + (err.code || err.message), 'err');
+  });
+}
+
+// ── PUSH: local → cloud ──
+function cloudSchedulePush() {
+  if (!cloud.user) return;
+  clearTimeout(cloud.pushTimer);
+  cloud.pushTimer = setTimeout(cloudPush, 1200);
+}
+
+function cloudSyncNow() {
+  if (!cloud.user) return;
+  setSyncStatus('syncing');
+  cloudPush();
+}
+
+// Shrink screenshots of a trade until its JSON fits in one Firestore document
+function shrinkImage(dataUrl, maxDim, quality) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      let w = img.width, h = img.height;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; } else { w = Math.round(w * maxDim / h); h = maxDim; }
+      }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      resolve(c.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+async function fitTradeForCloud(t) {
+  const steps = [[1280, 0.6], [1024, 0.55], [800, 0.5], [640, 0.45]];
+  for (const [dim, q] of steps) {
+    if (new TextEncoder().encode(JSON.stringify(t)).length <= CLOUD_MAX_BYTES) return true;
+    for (const k of ['screenshot', 'closeScreenshot']) {
+      if (typeof t[k] === 'string' && t[k].startsWith('data:image')) t[k] = await shrinkImage(t[k], dim, q);
+    }
+  }
+  return new TextEncoder().encode(JSON.stringify(t)).length <= CLOUD_MAX_BYTES;
+}
+
+async function cloudPush() {
+  if (!cloud.user || !cloud.initialSynced) return;
+  if (cloud.pushing) { cloud.pushAgain = true; return; }
+  cloud.pushing = true;
+  const col = tradesCol();
+  let localModified = false, failed = false;
+
+  try {
+    const localIds = new Set();
+    const jobs = [];
+    for (const t of trades) {
+      const id = String(t.id);
+      localIds.add(id);
+      if (tradeHash(t) === cloud.synced[id]) continue;
+      jobs.push(async () => {
+        t._u = Date.now(); localModified = true;
+        if (!(await fitTradeForCloud(t))) { console.warn('[cloud] trade too large, skipped', id); failed = true; return; }
+        const str = JSON.stringify(t);
+        await col.doc(id).set({ data: str, u: t._u });
+        cloud.synced[id] = cyrb53(str);
+        cloudSaveSynced();
+      });
+    }
+    Object.keys(cloud.synced).forEach(id => {
+      if (!localIds.has(id)) jobs.push(async () => {
+        await col.doc(id).delete();
+        delete cloud.synced[id];
+        cloudSaveSynced();
+      });
+    });
+
+    if (jobs.length) {
+      setSyncStatus(navigator.onLine ? 'syncing' : 'offline');
+      // run 4 at a time
+      let i = 0;
+      const worker = async () => { while (i < jobs.length) { const j = jobs[i++]; try { await j(); } catch (e) { failed = true; console.error('[cloud] write', e); } } };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+    }
+    if (localModified) await dbSaveTrades(trades).catch(() => {});
+    setSyncStatus(failed ? 'error' : 'ok');
+  } finally {
+    cloud.pushing = false;
+    if (cloud.pushAgain) { cloud.pushAgain = false; cloudPush(); }
+  }
+}
+
+// ── JSON YEDEK ──
+function downloadJsonBackup() {
+  const blob = new Blob([JSON.stringify(trades)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'tradelog-yedek-' + new Date().toISOString().slice(0, 10) + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  showToast('✓ Yedek indirildi (' + trades.length + ' işlem)');
+}
+function restoreJsonBackup(input) {
+  const file = input.files[0]; input.value = '';
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let data;
+    try { data = JSON.parse(reader.result); } catch (e) { showToast('⚠️ Geçersiz yedek dosyası', 'err'); return; }
+    if (!Array.isArray(data)) { showToast('⚠️ Geçersiz yedek dosyası', 'err'); return; }
+    if (!confirm(data.length + ' işlem içeren yedek yüklensin mi?\nAynı işlemler yedekteki haliyle güncellenir, eksikler eklenir. Hiçbir şey silinmez.')) return;
+    let added = 0, updated = 0;
+    data.forEach(t => {
+      if (!t || t.id == null) return;
+      const idx = trades.findIndex(x => String(x.id) === String(t.id));
+      if (idx >= 0) { trades[idx] = t; updated++; } else { trades.push(t); added++; }
+    });
+    trades.sort((a, b) => Number(b.id) - Number(a.id));
+    saveData(); renderTradeList(); updateStats();
+    document.getElementById('sync-menu').style.display = 'none';
+    showToast(`✓ ${added} eklendi, ${updated} güncellendi`);
+  };
+  reader.readAsText(file);
+}
+</script>
+
+<script>
+// Trades stored in IndexedDB (unlimited capacity vs localStorage's 5-10MB limit)
+// localStorage used as legacy fallback and for migration
+let trades = JSON.parse(localStorage.getItem('tradelog_v3') || '[]'); // sync fallback, replaced by IndexedDB load in init()
+
+// ── INDEXEDDB STORAGE LAYER ──
+const DB_NAME = 'tradelog_db';
+const DB_VERSION = 1;
+const STORE_NAME = 'trades';
+let dbInstance = null;
+let dbReady = false;
+
+function openDB() {
+  if (dbInstance) return Promise.resolve(dbInstance);
+  return new Promise((resolve, reject) => {
+    if (!window.indexedDB) { reject(new Error('IndexedDB not supported')); return; }
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = e => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = e => { dbInstance = e.target.result; dbReady = true; resolve(dbInstance); };
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+async function dbLoadTrades() {
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction([STORE_NAME], 'readonly');
+      const req = tx.objectStore(STORE_NAME).get('all');
+      req.onsuccess = e => resolve(e.target.result || null);
+      req.onerror = e => reject(e.target.error);
+    });
+  } catch (err) {
+    console.warn('[db] Load failed, using localStorage:', err);
+    return null;
+  }
+}
+
+async function dbSaveTrades(tradesArray) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORE_NAME], 'readwrite');
+    tx.objectStore(STORE_NAME).put(tradesArray, 'all');
+    tx.oncomplete = () => resolve({ ok: true });
+    tx.onerror = () => reject(tx.error || new Error('Transaction failed'));
+    tx.onabort = () => reject(tx.error || new Error('Transaction aborted'));
+  });
+}
+
+async function initStorage() {
+  const dbTrades = await dbLoadTrades();
+  if (dbTrades && dbTrades.length > 0) {
+    // IndexedDB has data, use it
+    trades = dbTrades;
+    console.log('[storage] Loaded', trades.length, 'trades from IndexedDB');
+  } else {
+    // Migration: localStorage → IndexedDB
+    const legacy = JSON.parse(localStorage.getItem('tradelog_v3') || '[]');
+    if (legacy.length > 0) {
+      trades = legacy;
+      try {
+        await dbSaveTrades(trades);
+        console.log('[migration] Moved', trades.length, 'trades to IndexedDB');
+        // Keep localStorage as backup for now, clear later if desired
+      } catch (err) {
+        console.warn('[migration] Failed:', err);
+      }
+    }
+  }
+}
+let selectedDir = 'long';
+let selectedTradeStatus = 'open';
+let entryOutcome = null;
+let entryPnl = null;
+let selectedOutcome = null;
+let selectedEmotion = '';
+let selectedPlan = null;
+let selectedSetupQuality = null;
+let selectedMistakes = [];
+let screenshotData = null;
+let currentFilter = 'all';
+
+// ── SYMBOL PRESETS ──
+const SYMBOL_PRESETS = {
+  'Kripto': ['BTC', 'ETH', 'SOL', 'LTC', 'XRP', 'AVAX'],
+  'Emtia':  ['Altın', 'Gümüş', 'UKOIL'],
+};
+
+function onMarketChange() {
+  const market = document.getElementById('f-market').value;
+  const sel = document.getElementById('f-symbol-select');
+  const customWrap = document.getElementById('symbol-custom-wrap');
+  const custom = document.getElementById('f-symbol');
+  const presets = SYMBOL_PRESETS[market];
+  sel.innerHTML = '<option value="">— seç —</option>';
+  if (presets) {
+    presets.forEach(s => sel.innerHTML += `<option value="${s}">${s}</option>`);
+    sel.innerHTML += '<option value="__other__">Diğer...</option>';
+    sel.style.display = '';
+    customWrap.style.display = 'none';
+    custom.value = '';
+  } else {
+    // No presets — always show text input
+    sel.style.display = 'none';
+    customWrap.style.display = '';
+  }
+}
+
+function onSymbolPresetChange() {
+  const sel = document.getElementById('f-symbol-select');
+  const customWrap = document.getElementById('symbol-custom-wrap');
+  const custom = document.getElementById('f-symbol');
+  if (sel.value === '__other__') {
+    customWrap.style.display = '';
+    custom.value = '';
+    custom.focus();
+  } else {
+    customWrap.style.display = 'none';
+    custom.value = sel.value;
+  }
+}
+let cfOutcome = null;
+let cfPnl = null;
+let cfReview = { again: null, exit: null, plan: null };
+let activeCloseId = null;
+let editingTradeId = null;
+
+// ── INLINE CLOSE REVIEW STATE (for + Ekle form when KAPALI selected) ──
+let inlineReview = { again: null, exit: null, plan: null };
+let inlineMistakes = [];
+let inlineCloseScreenshotData = null;
+
+function setInlineReview(key, val) {
+  inlineReview[key] = val;
+  const cls = { yes:'active-yes', no:'active-no', partial:'active-partial', early:'active-no', right:'active-yes', late:'active-partial' };
+  const groups = { again:['yes','partial','no'], exit:['early','right','late'], plan:['yes','partial','no'] };
+  groups[key].forEach(v => {
+    const el = document.getElementById(`irq-${key}-${v}`);
+    if (el) el.className = 't3-btn' + (v === val ? ' ' + cls[v] : '');
+  });
+}
+
+function toggleInlineMistake(el) {
+  const val = el.dataset.val;
+  if (val === 'Hatasız') {
+    document.querySelectorAll('#inline-mistake-list .mistake-item').forEach(m => m.classList.remove('selected'));
+    inlineMistakes = el.classList.toggle('selected') ? ['Hatasız'] : [];
+    if (!el.classList.contains('selected')) inlineMistakes = [];
+    return;
+  }
+  const hatasizEl = document.querySelector('#inline-mistake-list .mistake-item[data-val="Hatasız"]');
+  if (hatasizEl) hatasizEl.classList.remove('selected');
+  inlineMistakes = inlineMistakes.filter(m => m !== 'Hatasız');
+  el.classList.toggle('selected');
+  if (el.classList.contains('selected')) {
+    if (!inlineMistakes.includes(val)) inlineMistakes.push(val);
+  } else {
+    inlineMistakes = inlineMistakes.filter(m => m !== val);
+  }
+}
+
+function handleInlineCloseScreenshot(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    // Compress via canvas before storing to localStorage
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      let w = img.width, h = img.height;
+      const maxDim = 1280;
+      if (w > maxDim || h > maxDim) {
+        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+        else { w = Math.round(w * maxDim / h); h = maxDim; }
+      }
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, w, h);
+      const compressed = canvas.toDataURL('image/jpeg', 0.75);
+      inlineCloseScreenshotData = compressed;
+      document.getElementById('inline-close-screenshot-img').src = compressed;
+      document.getElementById('inline-close-screenshot-preview').style.display = 'block';
+      document.getElementById('inline-close-screenshot-placeholder').style.display = 'none';
+      document.getElementById('inline-close-screenshot-remove').style.display = 'block';
+      document.getElementById('inline-close-screenshot-drop').style.borderColor = 'var(--accent)';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeInlineCloseScreenshot() {
+  inlineCloseScreenshotData = null;
+  document.getElementById('icf-screenshot').value = '';
+  document.getElementById('inline-close-screenshot-img').src = '';
+  document.getElementById('inline-close-screenshot-preview').style.display = 'none';
+  document.getElementById('inline-close-screenshot-placeholder').style.display = 'block';
+  document.getElementById('inline-close-screenshot-remove').style.display = 'none';
+  document.getElementById('inline-close-screenshot-drop').style.borderColor = 'var(--border)';
+}
+
+function resetInlineReview() {
+  inlineReview = { again: null, exit: null, plan: null };
+  inlineMistakes = [];
+  ['again-yes','again-partial','again-no','exit-early','exit-right','exit-late','plan-yes','plan-partial','plan-no'].forEach(k => {
+    const el = document.getElementById('irq-' + k);
+    if (el) el.className = 't3-btn';
+  });
+  document.querySelectorAll('#inline-mistake-list .mistake-item').forEach(m => m.classList.remove('selected'));
+  const noteEl = document.getElementById('icf-note');
+  if (noteEl) noteEl.value = '';
+  removeInlineCloseScreenshot();
+}
+
+// ── TASLAK OTOMATİK KAYIT ──
+const DRAFT_KEY = 'tradelog_draft';
+
+function saveDraft() {
+  if (editingTradeId) return; // Düzenleme modunda taslak kaydetme
+  const draft = {
+    symbol: document.getElementById('f-symbol').value,
+    date: document.getElementById('f-date').value,
+    time: '',
+    tradeNumber: document.getElementById('f-trade-number').value,
+    entry: document.getElementById('f-entry').value,
+    sl: document.getElementById('f-sl').value,
+    tp: document.getElementById('f-tp').value,
+    posSize: document.getElementById('f-possize').value,
+    note: document.getElementById('f-note').value,
+    exit: document.getElementById('f-exit').value,
+    exitDate: document.getElementById('f-exit-date').value,
+    tf: document.getElementById('f-tf').value,
+    market: document.getElementById('f-market').value,
+    emotion: document.getElementById('f-emotion').value,
+    otherText: document.getElementById('strategy-other-text').value,
+    fibLevel: document.getElementById('fib-level-custom').value,
+    dir: selectedDir,
+    tradeStatus: selectedTradeStatus,
+    plan: selectedPlan,
+    setupQuality: selectedSetupQuality,
+    strategies: getSelectedStrategies(),
+    emotion_val: document.getElementById('f-emotion').value,
+  };
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+}
+
+function loadDraft() {
+  const raw = localStorage.getItem(DRAFT_KEY);
+  if (!raw) return;
+  try {
+    const d = JSON.parse(raw);
+    if (!d.symbol && !d.entry && !d.note) return; // Boş taslak, yükleme
+    
+    // Taslak bildir
+    const banner = document.createElement('div');
+    banner.id = 'draft-banner';
+    banner.style.cssText = 'background:rgba(255,149,0,0.15);border:1px solid var(--orange);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--orange)';
+    banner.innerHTML = `<span>📝 Kaydedilmemiş taslak var</span><div style="display:flex;gap:8px"><button onclick="applyDraft()" style="background:var(--orange);color:var(--bg);border:none;border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;font-family:'Space Mono',monospace;cursor:pointer">DEVAM ET</button><button onclick="discardDraft()" style="background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;font-family:'Space Mono',monospace;cursor:pointer">SİL</button></div>`;
+    const content = document.getElementById('page-add');
+    content.insertBefore(banner, content.firstChild);
+  } catch(e) {}
+}
+
+function applyDraft() {
+  const raw = localStorage.getItem(DRAFT_KEY);
+  if (!raw) return;
+  try {
+    const d = JSON.parse(raw);
+    if (d.market) { document.getElementById('f-market').value = d.market; onMarketChange(); }
+    if (d.symbol) {
+      const sel = document.getElementById('f-symbol-select');
+      const preset = SYMBOL_PRESETS[d.market];
+      if (preset && preset.includes(d.symbol)) {
+        sel.value = d.symbol;
+        document.getElementById('f-symbol').value = d.symbol;
+      } else {
+        if (preset) sel.value = '__other__';
+        document.getElementById('symbol-custom-wrap').style.display = '';
+        document.getElementById('f-symbol').value = d.symbol;
+      }
+    }
+    if (d.date) document.getElementById('f-date').value = d.date;
+    if (d.tradeNumber) document.getElementById('f-trade-number').value = d.tradeNumber;
+    if (d.entry) document.getElementById('f-entry').value = d.entry;
+    if (d.sl) document.getElementById('f-sl').value = d.sl;
+    if (d.tp) document.getElementById('f-tp').value = d.tp;
+    if (d.posSize) document.getElementById('f-possize').value = d.posSize;
+    if (d.note) document.getElementById('f-note').value = d.note;
+    if (d.tf) document.getElementById('f-tf').value = d.tf;
+    if (d.emotion_val) document.getElementById('f-emotion').value = d.emotion_val;
+    if (d.otherText) document.getElementById('strategy-other-text').value = d.otherText;
+    if (d.fibLevel) document.getElementById('fib-level-custom').value = d.fibLevel;
+    if (d.dir) setDir(d.dir);
+    if (d.plan) setPlan(d.plan);
+    if (d.setupQuality) setSetupQuality(d.setupQuality);
+    if (d.tradeStatus) setTradeStatus(d.tradeStatus);
+    if (d.exit) document.getElementById('f-exit').value = d.exit;
+    if (d.exitDate) document.getElementById('f-exit-date').value = d.exitDate;
+    if (d.strategies) setSelectedStrategies(d.strategies);
+    recalc();
+    recalcEntry();
+  } catch(e) {}
+  const banner = document.getElementById('draft-banner');
+  if (banner) banner.remove();
+  showToast('✓ Taslak yüklendi');
+}
+
+function discardDraft() {
+  localStorage.removeItem(DRAFT_KEY);
+  const banner = document.getElementById('draft-banner');
+  if (banner) banner.remove();
+}
+
+function attachDraftListeners() {
+  const ids = ['f-symbol','f-entry','f-sl','f-tp','f-possize','f-note','f-trade-number','f-exit','f-exit-date','f-emotion','strategy-other-text','fib-level-custom'];
+  ids.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('input', saveDraft);
+  });
+  document.getElementById('f-tf').addEventListener('change', saveDraft);
+  document.getElementById('f-market').addEventListener('change', saveDraft);
+  document.querySelectorAll('#strategy-checkboxes input[type="checkbox"]').forEach(cb => cb.addEventListener('change', saveDraft));
+}
+
+async function init() {
+  const now = new Date();
+  document.getElementById('f-date').value = now.toISOString().slice(0,10);
+  // Load trades from IndexedDB (async). Falls back to localStorage if IndexedDB unavailable.
+  await initStorage();
+  renderTradeList();
+  updateStats();
+  attachDraftListeners();
+  loadDraft();
+  updateDisciplineWarnings();
+  attachHandleListeners();
+  loadCompactPref();
+  onMarketChange();
+  checkStorageHealth();
+  enhanceImageDrops();
+  cloudInit();
+}
+
+function checkStorageHealth() {
+  try {
+    const size = (JSON.stringify(trades).length / 1024 / 1024);
+    // Only warn for extreme usage now that we use IndexedDB (which supports much more)
+    if (size > 50) {
+      console.warn(`[storage] Very high usage: ${size.toFixed(2)}MB`);
+    }
+    // Check IndexedDB availability
+    if (!window.indexedDB) {
+      setTimeout(() => showToast('⚠️ IndexedDB kullanılamıyor — localStorage limitine takılabilirsin', 'err'), 1500);
+    }
+  } catch(e) {}
+}
+
+function switchPage(page, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  btn.classList.add('active');
+  if (page === 'analytics') updateAnalytics();
+  if (page === 'review') renderReview();
+  if (page === 'add') updateDisciplineWarnings();
+}
+
+function checkOtherStrategy() {
+  const otherCb = document.getElementById('strategy-other-cb');
+  const otherField = document.getElementById('strategy-other-field');
+  if (otherField) otherField.style.display = otherCb?.checked ? 'block' : 'none';
+  const fibCb = document.getElementById('strategy-fib-cb');
+  const fibField = document.getElementById('strategy-fib-field');
+  if (fibField) fibField.style.display = fibCb?.checked ? 'block' : 'none';
+}
+
+function selectFibLevel(btn, val) {
+  document.querySelectorAll('.fib-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('fib-level-custom').value = val;
+}
+
+function clearFibButtons() {
+  document.querySelectorAll('.fib-btn').forEach(b => b.classList.remove('active'));
+}
+
+function getFibLevel() {
+  const fibCb = document.getElementById('strategy-fib-cb');
+  if (!fibCb?.checked) return null;
+  return document.getElementById('fib-level-custom')?.value.trim() || null;
+}
+
+function setFibLevel(val) {
+  if (!val) return;
+  const input = document.getElementById('fib-level-custom');
+  if (input) input.value = val;
+  document.querySelectorAll('.fib-btn').forEach(b => {
+    b.classList.toggle('active', b.getAttribute('onclick').includes("'" + val + "'"));
+  });
+}
+
+function getSelectedStrategies() {
+  const checkboxes = document.querySelectorAll('#strategy-checkboxes input[type="checkbox"]:checked');
+  const selected = Array.from(checkboxes).map(cb => {
+    if (cb.value === 'Diğer') {
+      const customText = document.getElementById('strategy-other-text').value.trim();
+      return customText ? `Diğer (${customText})` : 'Diğer';
+    }
+    if (cb.value === 'Fibonacci') {
+      const fibLevel = getFibLevel();
+      return fibLevel ? `Fibonacci (${fibLevel})` : 'Fibonacci';
+    }
+    return cb.value;
+  });
+  return selected;
+}
+
+function setSelectedStrategies(strategies) {
+  const checkboxes = document.querySelectorAll('#strategy-checkboxes input[type="checkbox"]');
+  checkboxes.forEach(cb => {
+    const isSelected = Array.isArray(strategies)
+      ? strategies.some(s => s === cb.value || (cb.value === 'Diğer' && s.startsWith('Diğer')) || (cb.value === 'Fibonacci' && s.startsWith('Fibonacci')))
+      : strategies === cb.value;
+    cb.checked = isSelected;
+  });
+  const otherStrategy = Array.isArray(strategies) ? strategies.find(s => s.startsWith('Diğer (')) : null;
+  if (otherStrategy) {
+    const match = otherStrategy.match(/Diğer \((.*?)\)/);
+    if (match) document.getElementById('strategy-other-text').value = match[1];
+  }
+  const fibStrategy = Array.isArray(strategies) ? strategies.find(s => s.startsWith('Fibonacci (')) : null;
+  if (fibStrategy) {
+    const match = fibStrategy.match(/Fibonacci \((.*?)\)/);
+    if (match) setFibLevel(match[1]);
+  }
+  checkOtherStrategy();
+}
+
+function setTradeStatus(status) {
+  selectedTradeStatus = status;
+  document.getElementById('status-open').classList.toggle('active', status === 'open');
+  document.getElementById('status-closed').classList.toggle('active', status === 'closed');
+  document.getElementById('exit-fields').style.display = status === 'closed' ? 'block' : 'none';
+  // Inline close review section visibility (shows close questions in form when KAPALI)
+  const reviewSection = document.getElementById('close-review-inline');
+  if (reviewSection) reviewSection.style.display = status === 'closed' ? 'block' : 'none';
+  if (status === 'closed') {
+    const now = new Date();
+    document.getElementById('f-exit-date').value = now.toISOString().slice(0,10);
+  }
+}
+
+function recalcEntry() {
+  const entry = parseFloat(document.getElementById('f-entry').value);
+  const exit = parseFloat(document.getElementById('f-exit').value);
+  const pos = parseFloat(document.getElementById('f-possize').value);
+  const box = document.getElementById('entry-calc-box');
+  // Düzenlenen işlemde kısmi çıkış varsa realize P&L toplama eklenir (kalan poz 0 olabilir)
+  const editing = editingTradeId ? trades.find(t => t.id === editingTradeId) : null;
+  const partials = (editing && editing.partialExits) || [];
+  const realized = partials.reduce((s, p) => s + (p.pnl || 0), 0);
+
+  if (!exit || !entry || (!pos && !partials.length)) {
+    box.className = 'calc-box';
+    box.innerHTML = '<div class="calc-empty">Çıkış fiyatı gir → Sonuç ve P&L otomatik hesaplanır</div>';
+    entryOutcome = null;
+    entryPnl = null;
+    return;
+  }
+
+  const priceDiff = selectedDir === 'long' ? exit - entry : entry - exit;
+  const usd = (pos ? pos * Math.abs(exit - entry) / entry * (priceDiff >= 0 ? 1 : -1) : 0) + realized;
+  const isProfit = partials.length ? usd >= 0 : priceDiff >= 0;
+
+  let outcome = 'be';
+  if (Math.abs(usd) > 0.01) outcome = usd > 0 ? 'win' : 'loss';
+
+  // Direction-aware move: positive = profit direction
+  const dirMovePct = priceDiff / entry * 100;
+  const rawMovePct = (exit - entry) / entry * 100;
+
+  box.className = 'calc-box has-data';
+  box.innerHTML = `
+    <div class="calc-row">
+      <span class="calc-key">Fiyat Hareketi</span>
+      <span class="calc-val ${rawMovePct>=0?'pos':'neg'}">${rawMovePct>=0?'+':''}${rawMovePct.toFixed(2)}%</span>
+    </div>
+    <div class="calc-row">
+      <span class="calc-key">Sonuç</span>
+      <span class="calc-val" style="font-weight:800;font-size:15px;color:${outcome==='win'?'var(--green)':outcome==='loss'?'var(--red)':'var(--muted)'}">
+        ${outcome==='win'?'✓ WIN':outcome==='loss'?'✗ LOSS':'= BE'}
+      </span>
+    </div>
+    ${partials.length ? `<div class="calc-row"><span class="calc-key">Kısmi Realize (${partials.length}×)</span><span class="calc-val">${realized>=0?'+':''}$${realized.toFixed(2)}</span></div>` : ''}
+    <div class="calc-row">
+      <span class="calc-key">P&L (${selectedDir==='long'?'Long':'Short'} · spot)</span>
+      <span class="calc-val ${isProfit?'pos':'neg'}">${isProfit?'+':''}$${usd.toFixed(2)}</span>
+    </div>
+  `;
+
+  entryOutcome = outcome;
+  entryPnl = usd;
+}
+
+function setDir(dir) {
+  selectedDir = dir;
+  document.getElementById('dir-long').classList.toggle('active', dir === 'long');
+  document.getElementById('dir-short').classList.toggle('active', dir === 'short');
+  recalc();
+  recalcEntry(); // çıkış girilmişse sonuç/P&L yeni yöne göre yeniden hesaplanır
+}
+
+function setEmotion(val) {
+  selectedEmotion = val;
+  document.querySelectorAll('.star').forEach((s,i) => s.classList.toggle('active', i < val));
+}
+
+function setSetupQuality(q) {
+  selectedSetupQuality = q || null;
+  const sel = document.getElementById('f-quality');
+  if (sel && sel.value !== (q || '')) sel.value = q || '';
+}
+
+function toggleMistake(el) {
+  const val = el.dataset.val;
+  if (val === 'Hatasız') {
+    // Clear all others, toggle only Hatasız
+    document.querySelectorAll('.mistake-item').forEach(m => m.classList.remove('selected'));
+    selectedMistakes = el.classList.toggle('selected') ? ['Hatasız'] : [];
+    if (!el.classList.contains('selected')) selectedMistakes = [];
+    return;
+  }
+  // Remove Hatasız if selecting an error
+  const hatasizEl = document.querySelector('.mistake-item[data-val="Hatasız"]');
+  if (hatasizEl) hatasizEl.classList.remove('selected');
+  selectedMistakes = selectedMistakes.filter(m => m !== 'Hatasız');
+
+  el.classList.toggle('selected');
+  if (el.classList.contains('selected')) {
+    if (!selectedMistakes.includes(val)) selectedMistakes.push(val);
+  } else {
+    selectedMistakes = selectedMistakes.filter(m => m !== val);
+  }
+}
+
+function handleScreenshot(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    openCropModal(e.target.result);
+  };
+  reader.readAsDataURL(file);
+}
+
+let cropperInstance = null;
+let closeScreenshotData = null;
+let cropTarget = null; // 'entry' or 'close'
+
+function openCropModal(src) {
+  cropTarget = 'entry';
+  _openCropper(src);
+}
+
+function openCropModalForClose(src) {
+  cropTarget = 'close';
+  _openCropper(src);
+}
+
+function _openCropper(src) {
+  const modal = document.getElementById('crop-modal');
+  modal.style.display = 'flex';
+  const img = document.getElementById('crop-image');
+  img.src = src;
+  if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
+  img.onload = () => {
+    cropperInstance = new Cropper(img, {
+      viewMode: 1, dragMode: 'move', autoCropArea: 1,
+      restore: false, guides: true, center: true,
+      highlight: false, cropBoxMovable: true, cropBoxResizable: true,
+      toggleDragModeOnDblclick: false, background: false,
+    });
+  };
+}
+
+function confirmCrop() {
+  if (!cropperInstance) return;
+  // Compress more aggressively to avoid localStorage quota issues
+  const canvas = cropperInstance.getCroppedCanvas({ maxWidth: 1280, maxHeight: 1280, imageSmoothingQuality: 'high' });
+  const data = canvas.toDataURL('image/jpeg', 0.75);
+  cropperInstance.destroy(); cropperInstance = null;
+  document.getElementById('crop-modal').style.display = 'none';
+
+  if (cropTarget === 'close') {
+    closeScreenshotData = data;
+    document.getElementById('close-screenshot-img').src = data;
+    document.getElementById('close-screenshot-preview').style.display = 'block';
+    document.getElementById('close-screenshot-placeholder').style.display = 'none';
+    document.getElementById('close-screenshot-remove').style.display = 'block';
+    document.getElementById('close-screenshot-drop').style.borderColor = 'var(--accent)';
+  } else {
+    screenshotData = data;
+    document.getElementById('screenshot-img').src = data;
+    document.getElementById('screenshot-preview').style.display = 'block';
+    document.getElementById('screenshot-placeholder').style.display = 'none';
+    document.getElementById('screenshot-remove-btn').style.display = 'block';
+    document.getElementById('screenshot-drop-area').style.borderColor = 'var(--accent)';
+  }
+}
+
+// ══════════════════════════════════════════════════════════════
+// ── EKRAN GÖRÜNTÜSÜ: ekrandan yakala / Ctrl+V yapıştır / sürükle-bırak (masaüstü) ──
+// Tüm yollar görseli ilgili file input'a verir; mevcut kırpma akışı aynen çalışır.
+// ══════════════════════════════════════════════════════════════
+const IMG_TARGETS = [
+  { drop: 'screenshot-drop-area',          input: 'f-screenshot' },
+  { drop: 'inline-close-screenshot-drop',  input: 'icf-screenshot' },
+  { drop: 'close-screenshot-drop',         input: 'cf-screenshot' },
+];
+let lastImageTarget = null;
+
+function feedImageToInput(inputId, blob) {
+  const input = document.getElementById(inputId);
+  if (!input || !blob) return;
+  const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+  const file = new File([blob], 'ekran-' + Date.now() + '.' + ext, { type: blob.type || 'image/png' });
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  input.files = dt.files;
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+async function captureScreenTo(inputId, ev) {
+  if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+  lastImageTarget = inputId;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { displaySurface: 'window' }, audio: false,
+      selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'include'
+    });
+  } catch (e) {
+    if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') showToast('⚠️ Ekran yakalanamadı: ' + (e.message || e.name), 'err');
+    return;
+  }
+  try {
+    const video = document.createElement('video');
+    video.muted = true; video.playsInline = true; video.srcObject = stream;
+    await video.play();
+    for (let i = 0; i < 50 && !video.videoWidth; i++) await new Promise(r => setTimeout(r, 40));
+    await new Promise(r => setTimeout(r, 150)); // let the first real frame arrive
+    const c = document.createElement('canvas');
+    c.width = video.videoWidth; c.height = video.videoHeight;
+    c.getContext('2d').drawImage(video, 0, 0);
+    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+    feedImageToInput(inputId, blob);
+  } finally {
+    stream.getTracks().forEach(t => t.stop());
+  }
+}
+
+async function pasteImageTo(inputId, ev) {
+  if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+  lastImageTarget = inputId;
+  try {
+    const items = await navigator.clipboard.read();
+    for (const item of items) {
+      const type = item.types.find(t => t.startsWith('image/'));
+      if (type) { feedImageToInput(inputId, await item.getType(type)); return; }
+    }
+    showToast('Panoda görsel yok — önce Win+Shift+S ile ekran alıntısı al', 'err');
+  } catch (e) {
+    showToast('Panoya erişilemedi — Ctrl+V ile yapıştırmayı dene', 'err');
+  }
+}
+
+function isVisible(el) { return !!el && el.offsetParent !== null; }
+
+function pickPasteTarget() {
+  if (document.getElementById('crop-modal')?.style.display === 'flex') return null;
+  if (document.getElementById('modal-overlay')?.classList.contains('open')) {
+    return isVisible(document.getElementById('close-screenshot-drop')) ? 'cf-screenshot' : null;
+  }
+  const last = IMG_TARGETS.find(t => t.input === lastImageTarget);
+  if (last && isVisible(document.getElementById(last.drop))) return last.input;
+  return isVisible(document.getElementById('screenshot-drop-area')) ? 'f-screenshot' : null;
+}
+
+document.addEventListener('paste', e => {
+  const items = e.clipboardData ? [...e.clipboardData.items] : [];
+  const imgItem = items.find(i => i.kind === 'file' && i.type.startsWith('image/'));
+  if (!imgItem) return; // normal text paste continues as usual
+  const target = pickPasteTarget();
+  if (!target) { showToast('Görseli eklemek için önce "+ Ekle" sayfasını veya kapanış ekranını aç', 'err'); return; }
+  e.preventDefault();
+  feedImageToInput(target, imgItem.getAsFile());
+});
+
+function enhanceImageDrops() {
+  const desktop = window.matchMedia('(pointer: fine)').matches;
+  const canCapture = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+  IMG_TARGETS.forEach(({ drop, input }) => {
+    const area = document.getElementById(drop);
+    if (!area) return;
+    // remember which area the user last interacted with (for Ctrl+V)
+    ['mouseenter', 'click'].forEach(ev => area.addEventListener(ev, () => { lastImageTarget = input; }));
+    // drag & drop
+    area.addEventListener('dragover', e => { e.preventDefault(); area.style.borderColor = 'var(--accent)'; });
+    area.addEventListener('dragleave', () => { area.style.borderColor = ''; });
+    area.addEventListener('drop', e => {
+      e.preventDefault(); area.style.borderColor = '';
+      const f = [...(e.dataTransfer?.files || [])].find(f => f.type.startsWith('image/'));
+      if (f) { lastImageTarget = input; feedImageToInput(input, f); }
+    });
+    if (!desktop) return;
+    const bar = document.createElement('div');
+    bar.className = 'shot-toolbar';
+    bar.innerHTML =
+      (canCapture ? `<button type="button" class="shot-btn" onclick="captureScreenTo('${input}', event)">🖥 Ekrandan Al</button>` : '') +
+      `<button type="button" class="shot-btn" onclick="pasteImageTo('${input}', event)">📋 Yapıştır</button>` +
+      `<div class="shot-hint">Win+Shift+S ile alıntı alıp Ctrl+V ile de yapıştırabilir ya da görseli buraya sürükleyebilirsin</div>`;
+    area.insertAdjacentElement('afterend', bar);
+  });
+}
+
+function cancelCrop() {
+  if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
+  document.getElementById('crop-modal').style.display = 'none';
+  if (cropTarget === 'close') {
+    document.getElementById('cf-screenshot').value = '';
+  } else {
+    document.getElementById('f-screenshot').value = '';
+  }
+}
+
+function handleCloseScreenshot(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => openCropModalForClose(e.target.result);
+  reader.readAsDataURL(file);
+}
+
+function removeCloseScreenshot() {
+  closeScreenshotData = null;
+  document.getElementById('cf-screenshot').value = '';
+  document.getElementById('close-screenshot-img').src = '';
+  document.getElementById('close-screenshot-preview').style.display = 'none';
+  document.getElementById('close-screenshot-placeholder').style.display = 'block';
+  document.getElementById('close-screenshot-remove').style.display = 'none';
+  document.getElementById('close-screenshot-drop').style.borderColor = 'var(--border)';
+}
+
+function removeScreenshot() {
+  screenshotData = null;
+  document.getElementById('f-screenshot').value = '';
+  document.getElementById('screenshot-img').src = '';
+  document.getElementById('screenshot-preview').style.display = 'none';
+  document.getElementById('screenshot-placeholder').style.display = 'block';
+  document.getElementById('screenshot-remove-btn').style.display = 'none';
+  document.getElementById('screenshot-drop-area').style.borderColor = 'var(--border)';
+}
+
+function setPlan(p) {
+  selectedPlan = p;
+  document.getElementById('plan-yes').classList.toggle('active', p === 'yes');
+  document.getElementById('plan-no').classList.toggle('active', p === 'no');
+}
+
+// ── AUTO CALC (ENTRY FORM) ──
+function recalc() {
+  const entry = parseFloat(document.getElementById('f-entry').value);
+  const sl = parseFloat(document.getElementById('f-sl').value);
+  const tp = parseFloat(document.getElementById('f-tp').value);
+  const pos = parseFloat(document.getElementById('f-possize').value);
+  const box = document.getElementById('calc-box');
+  const rows = [];
+
+  if (!entry || isNaN(entry)) {
+    box.className = 'calc-box';
+    box.innerHTML = '<div class="calc-empty">Giriş · SL · Pozisyon gir → otomatik hesap</div>';
+    return;
+  }
+
+  if (sl && !isNaN(sl)) {
+    const riskPct = Math.abs((sl - entry) / entry * 100);
+    rows.push({ k:'SL Uzaklığı', v:`%${riskPct.toFixed(2)}`, c:'neg' });
+    if (pos && !isNaN(pos)) {
+      const riskUsd = pos * riskPct / 100;
+      rows.push({ k:'Risk ($)', v:`-$${riskUsd.toFixed(2)}`, c:'neg' });
+    }
+  }
+
+  if (tp && !isNaN(tp)) {
+    const tpPct = Math.abs((tp - entry) / entry * 100);
+    rows.push({ k:'TP Uzaklığı', v:`%${tpPct.toFixed(2)}`, c:'pos' });
+    if (pos && !isNaN(pos)) {
+      const tpUsd = pos * tpPct / 100;
+      rows.push({ k:'Hedef Kâr ($)', v:`+$${tpUsd.toFixed(2)}`, c:'pos' });
+    }
+  }
+
+  if (sl && tp && !isNaN(sl) && !isNaN(tp)) {
+    const riskPct = Math.abs((sl - entry) / entry);
+    const rewardPct = Math.abs((tp - entry) / entry);
+    if (riskPct > 0) {
+      const rr = (rewardPct / riskPct).toFixed(2);
+      rows.push({ k:'R:R Oranı', v:`1 : ${rr}`, c: parseFloat(rr)>=1?'pos':'neg' });
+    }
+  }
+
+  if (rows.length === 0) {
+    box.className = 'calc-box';
+    box.innerHTML = '<div class="calc-empty">Giriş · SL · Pozisyon gir → otomatik hesap</div>';
+    return;
+  }
+
+  box.className = 'calc-box has-data';
+  box.innerHTML = rows.map(r => `<div class="calc-row"><span class="calc-key">${r.k}</span><span class="calc-val ${r.c||''}">${r.v}</span></div>`).join('');
+  if (typeof checkLiveRiskWarnings === 'function') checkLiveRiskWarnings();
+}
+
+// ── SAVE ──
+function saveTrade() {
+  // Pre-flight: minimum check before showing checklist
+  const symbol = document.getElementById('f-symbol').value.trim().toUpperCase();
+  if (!symbol) { showToast('⚠️ Sembol girin!', 'err'); return; }
+
+  // Show pre-trade checklist (only for open trades or when status=open)
+  const isOpen = selectedTradeStatus === 'open';
+  if (isOpen) {
+    showChecklist();
+    return;
+  }
+  doSaveTrade();
+}
+
+function doSaveTrade() {
+  const symbol = document.getElementById('f-symbol').value.trim().toUpperCase();
+  if (!symbol) { showToast('⚠️ Sembol girin!', 'err'); return; }
+
+  const entry = parseFloat(document.getElementById('f-entry').value) || null;
+  const sl = parseFloat(document.getElementById('f-sl').value) || null;
+  const tp = parseFloat(document.getElementById('f-tp').value) || null;
+  const pos = parseFloat(document.getElementById('f-possize').value) || null;
+
+  let rr = null;
+  if (entry && sl && tp) {
+    const risk = Math.abs((sl-entry)/entry);
+    const reward = Math.abs((tp-entry)/entry);
+    if (risk > 0) rr = (reward/risk).toFixed(2);
+  }
+
+  const isOpen = selectedTradeStatus === 'open';
+  let exitPrice = null;
+  let exitDate = null;
+  let outcome = 'open';
+  let pnl = null;
+
+  if (!isOpen) {
+    exitPrice = parseFloat(document.getElementById('f-exit').value) || null;
+    exitDate = document.getElementById('f-exit-date').value;
+    if (!exitPrice) {
+      showToast('⚠️ Çıkış fiyatı girin!', 'err');
+      return;
+    }
+    // Use auto-calculated values from recalcEntry
+    outcome = entryOutcome || 'be';
+    pnl = entryPnl !== null ? parseFloat(entryPnl.toFixed(2)) : 0;
+  }
+
+  const strategies = getSelectedStrategies();
+  const tradeNumber = parseInt(document.getElementById('f-trade-number').value) || null;
+  const emotionVal = document.getElementById('f-emotion').value || null;
+
+  // When editing, preserve all fields that aren't in this form (partials, review, close data, screenshots, mistakes)
+  const existing = editingTradeId ? trades.find(t => t.id === editingTradeId) : null;
+
+  // Only save fields the user controls from the add/edit form
+  const formFields = {
+    symbol,
+    date: document.getElementById('f-date').value,
+    time: '',
+    tradeNumber,
+    direction: selectedDir,
+    timeframe: document.getElementById('f-tf').value,
+    market: document.getElementById('f-market').value,
+    entry, sl, tp, posSize: pos, rr,
+    strategies,
+    emotion: emotionVal,
+    setupQuality: selectedSetupQuality,
+    planFollowed: selectedPlan,
+    note: document.getElementById('f-note').value.trim(),
+    screenshot: screenshotData || (existing ? existing.screenshot : null),
+  };
+
+  // Status + outcome handling: form controls these
+  const statusFields = {
+    isOpen,
+    outcome,
+    pnl,
+    exitPrice,
+    exitDate,
+  };
+
+  // Collect inline close review data if trade is being saved as closed
+  const inlineReviewHasData = !isOpen && (
+    inlineReview.again || inlineReview.exit || inlineReview.plan ||
+    inlineMistakes.length > 0 ||
+    (document.getElementById('icf-note')?.value || '').trim() ||
+    inlineCloseScreenshotData
+  );
+  const inlineCloseNote = (document.getElementById('icf-note')?.value || '').trim();
+
+  let trade;
+  if (existing) {
+    // Edit mode: merge over existing, preserving fields that aren't in the form
+    trade = { ...existing, ...formFields, ...statusFields };
+    // Only touch close data if the trade is being closed via this form
+    // (i.e. it was open and now being closed, or already closed and user edits exit price)
+    if (!isOpen && (existing.isOpen || exitPrice)) {
+      // If inline review has new data, use it; otherwise preserve existing
+      if (inlineReviewHasData) {
+        trade.review = { ...inlineReview };
+        trade.closeNote = inlineCloseNote || null;
+        trade.mistakes = [...inlineMistakes];
+        trade.closeScreenshot = inlineCloseScreenshotData || existing.closeScreenshot || null;
+      } else {
+        trade.review = existing.review || null;
+        trade.closeNote = existing.closeNote || null;
+        trade.mistakes = existing.mistakes || [];
+        trade.closeScreenshot = existing.closeScreenshot || null;
+      }
+    }
+    // Preserve partials/entries if any
+    if (existing.partialExits) trade.partialExits = existing.partialExits;
+    if (existing.entries) trade.entries = existing.entries;
+  } else {
+    // New trade - include inline review data when saved as closed
+    trade = {
+      id: Date.now(),
+      ...formFields,
+      ...statusFields,
+      mistakes: !isOpen ? [...inlineMistakes] : [],
+      closeNote: !isOpen ? (inlineCloseNote || null) : null,
+      review: !isOpen && inlineReviewHasData ? { ...inlineReview } : null,
+      closeScreenshot: !isOpen ? inlineCloseScreenshotData : null,
+      createdAt: new Date().toISOString(),
+    };
+  }
+
+  if (editingTradeId) {
+    const idx = trades.findIndex(t => t.id === editingTradeId);
+    if (idx !== -1) trades[idx] = trade;
+  } else {
+    trades.unshift(trade);
+  }
+
+  saveData(); // async IndexedDB write (fire-and-forget, errors shown via toast)
+  localStorage.removeItem(DRAFT_KEY);
+  showToast(editingTradeId ? '✓ Güncellendi!' : isOpen ? '⏳ Açık pozisyon kaydedildi!' : '✓ Kaydedildi!');
+  resetForm();
+  renderTradeList();
+  updateStats();
+  updateDisciplineWarnings();
+}
+
+function resetForm() {
+  localStorage.removeItem(DRAFT_KEY);
+  ['f-symbol','f-entry','f-sl','f-tp','f-possize','f-exit','f-note','f-trade-number','strategy-other-text','fib-level-custom'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  document.getElementById('f-emotion').value = '';
+  document.querySelectorAll('#strategy-checkboxes input[type="checkbox"]').forEach(cb => cb.checked = false);
+  document.getElementById('f-exit-date').value = '';
+  document.getElementById('strategy-other-field').style.display = 'none';
+  const fibFieldReset = document.getElementById('strategy-fib-field'); if(fibFieldReset) fibFieldReset.style.display = 'none';
+  document.querySelectorAll('.fib-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.mistake-item').forEach(m => m.classList.remove('selected'));
+  document.querySelectorAll('.quality-btn').forEach(b => b.className = 'quality-btn');
+  selectedMistakes = [];
+  selectedSetupQuality = null;
+  removeScreenshot();
+  selectedOutcome = null;
+  selectedPlan = null;
+  selectedTradeStatus = 'open';
+  editingTradeId = null;
+  entryOutcome = null;
+  entryPnl = null;
+  
+  document.getElementById('plan-yes').classList.remove('active');
+  document.getElementById('plan-no').classList.remove('active');
+  document.getElementById('exit-fields').style.display = 'none';
+  document.getElementById('entry-calc-box').className = 'calc-box';
+  document.getElementById('entry-calc-box').innerHTML = '<div class="calc-empty">Çıkış fiyatı gir → Sonuç ve P&L otomatik hesaplanır</div>';
+  
+  setDir('long');
+  setTradeStatus('open');
+  // Reset inline close review state
+  resetInlineReview();
+  // Reset market/symbol/quality selects
+  const marketSel = document.getElementById('f-market');
+  if (marketSel) marketSel.value = 'Kripto';
+  const qualitySel = document.getElementById('f-quality');
+  if (qualitySel) qualitySel.value = '';
+  onMarketChange();
+  recalc();
+}
+
+// ── CLOSE TRADE ──
+// ── ADD POSITION (KADEME) ──
+let activeAddPositionId = null;
+
+function openAddPositionModal(id) {
+  activeAddPositionId = id;
+  const t = trades.find(x => x.id === id);
+  if (!t) return;
+
+  const entries = t.entries || [{ price: t.entry, size: t.posSize, date: t.date }];
+  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
+  const totalSize = closedSize ? (t.posSize || 0) : entries.reduce((s, e) => s + (e.size || 0), 0); // kısmi çıkış varsa açık poz
+  const avgEntry = t.entry; // already computed
+
+  document.getElementById('add-position-summary').innerHTML =
+    `Ort. Giriş: <span style="color:var(--accent)">${avgEntry}</span>  ·  Toplam Poz: <span style="color:var(--accent)">$${totalSize.toLocaleString()}</span>  ·  Kademeler: <span style="color:var(--accent)">${entries.length}×</span>`;
+
+  document.getElementById('ap-price').value = '';
+  document.getElementById('ap-size').value = '';
+  document.getElementById('ap-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('ap-calc').className = 'calc-box';
+  document.getElementById('ap-calc').innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → yeni ortalama hesaplanır</div>';
+  document.getElementById('add-position-modal').classList.add('open');
+}
+
+function recalcAddPosition() {
+  const t = trades.find(x => x.id === activeAddPositionId);
+  if (!t) return;
+  const newPrice = parseFloat(document.getElementById('ap-price').value);
+  const newSize = parseFloat(document.getElementById('ap-size').value);
+  const box = document.getElementById('ap-calc');
+
+  if (!newPrice || !newSize) {
+    box.className = 'calc-box';
+    box.innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → yeni ortalama hesaplanır</div>';
+    return;
+  }
+
+  const entries = t.entries || [{ price: t.entry, size: t.posSize, date: t.date }];
+  // Kısmi çıkış varsa taban = açık pozisyon (posSize) ve mevcut ort. giriş
+  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
+  const totalSize = closedSize ? (t.posSize || 0) : entries.reduce((s, e) => s + (e.size || 0), 0);
+  const weightedSum = closedSize ? totalSize * t.entry : entries.reduce((s, e) => s + (e.price * e.size), 0);
+  const newAvg = (weightedSum + newPrice * newSize) / (totalSize + newSize);
+
+  box.className = 'calc-box has-data';
+  box.innerHTML = `
+    <div class="calc-row"><span class="calc-key">Eski Ort. Giriş</span><span class="calc-val">${t.entry}</span></div>
+    <div class="calc-row"><span class="calc-key">Yeni Ort. Giriş</span><span class="calc-val" style="color:var(--accent)">${newAvg.toFixed(4)}</span></div>
+    <div class="calc-row"><span class="calc-key">Toplam Pozisyon</span><span class="calc-val">$${(totalSize + newSize).toLocaleString()}</span></div>
+    <div class="calc-row"><span class="calc-key">Kademe Sayısı</span><span class="calc-val">${entries.length + 1}×</span></div>
+  `;
+}
+
+function confirmAddPosition() {
+  const t = trades.find(x => x.id === activeAddPositionId);
+  if (!t) return;
+  const newPrice = parseFloat(document.getElementById('ap-price').value);
+  const newSize = parseFloat(document.getElementById('ap-size').value);
+  const newDate = document.getElementById('ap-date').value;
+  if (!newPrice || !newSize) { showToast('⚠️ Fiyat ve miktar girin!', 'err'); return; }
+
+  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
+  if (!t.entries) t.entries = [{ price: t.entry, size: t.originalPosSize || t.posSize, date: t.date }];
+  t.entries.push({ price: newPrice, size: newSize, date: newDate });
+
+  if (closedSize) {
+    // Kısmi çıkış sonrası: açık poz = kalan + yeni; ort. giriş = açık pozun ağırlıklı ortalaması;
+    // originalPosSize (toplam açılan) yeni kademe kadar artar → kalan = originalPosSize − kapanan
+    const openSize = t.posSize || 0;
+    t.entry = parseFloat(((openSize * t.entry + newPrice * newSize) / (openSize + newSize)).toFixed(6));
+    t.posSize = openSize + newSize;
+    t.originalPosSize = (t.originalPosSize || openSize + closedSize) + newSize;
+  } else {
+  // Recalc average entry and total size
+  const totalSize = t.entries.reduce((s, e) => s + (e.size || 0), 0);
+  const newAvg = t.entries.reduce((s, e) => s + e.price * e.size, 0) / totalSize;
+  t.entry = parseFloat(newAvg.toFixed(6));
+  t.posSize = totalSize;
+  }
+
+  saveData();
+  document.getElementById('add-position-modal').classList.remove('open');
+  activeAddPositionId = null;
+  renderTradeList();
+  updateStats();
+  showToast('✓ Kademe eklendi!');
+}
+
+function closeAddPositionModal(e) {
+  if (e.target === document.getElementById('add-position-modal')) {
+    document.getElementById('add-position-modal').classList.remove('open');
+    activeAddPositionId = null;
+  }
+}
+
+// ── PARTIAL CLOSE (KISMİ ÇIKIŞ) ──
+let activePartialCloseId = null;
+
+function openPartialCloseModal(id) {
+  activePartialCloseId = id;
+  const t = trades.find(x => x.id === id);
+  if (!t) return;
+
+  const partials = t.partialExits || [];
+  const closedSize = partials.reduce((s, p) => s + (p.size || 0), 0);
+  const totalOriginal = t.originalPosSize || t.posSize + closedSize;
+  const remainingSize = totalOriginal - closedSize;
+  const realizedPnl = partials.reduce((s, p) => s + (p.pnl || 0), 0);
+
+  document.getElementById('partial-close-summary').innerHTML =
+    `Ort. Giriş: <span style="color:var(--accent)">${t.entry}</span>  ·  Kalan Poz: <span style="color:var(--accent)">$${remainingSize.toLocaleString()}</span>` +
+    (partials.length ? `<br>Önceki çıkışlar: <span style="color:var(--green)">${partials.length}× · Realize: ${realizedPnl >= 0 ? '+' : ''}$${realizedPnl.toFixed(2)}</span>` : '');
+
+  document.getElementById('pc-price').value = '';
+  document.getElementById('pc-size').value = remainingSize > 0 ? '' : '';
+  document.getElementById('pc-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('pc-note').value = '';
+  document.getElementById('pc-calc').className = 'calc-box';
+  document.getElementById('pc-calc').innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → kısmi P&L hesaplanır</div>';
+  document.getElementById('partial-close-modal').classList.add('open');
+}
+
+function recalcPartialClose() {
+  const t = trades.find(x => x.id === activePartialCloseId);
+  if (!t) return;
+  const exitPrice = parseFloat(document.getElementById('pc-price').value);
+  const closeSize = parseFloat(document.getElementById('pc-size').value);
+  const box = document.getElementById('pc-calc');
+
+  if (!exitPrice || !closeSize) {
+    box.className = 'calc-box';
+    box.innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → kısmi P&L hesaplanır</div>';
+    return;
+  }
+
+  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
+  const pnl = closeSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1);
+  const isProfit = pnl >= 0;
+
+  const partials = t.partialExits || [];
+  const closedSize = partials.reduce((s, p) => s + (p.size || 0), 0);
+  const remainingAfter = t.posSize - closedSize - closeSize;
+
+  box.className = 'calc-box has-data';
+  box.innerHTML = `
+    <div class="calc-row"><span class="calc-key">Kısmi P&L</span><span class="calc-val ${isProfit ? 'pos' : 'neg'}">${isProfit ? '+' : ''}$${pnl.toFixed(2)}</span></div>
+    <div class="calc-row"><span class="calc-key">Kalan Pozisyon</span><span class="calc-val ${remainingAfter <= 0 ? 'neg' : 'open-col'}">$${Math.max(0, remainingAfter).toLocaleString()}</span></div>
+    ${remainingAfter <= 0 ? '<div class="calc-row"><span class="calc-key" style="color:var(--orange)">⚠️ Pozisyon tamamen kapanır</span><span class="calc-val"></span></div>' : ''}
+  `;
+}
+
+function confirmPartialClose() {
+  const t = trades.find(x => x.id === activePartialCloseId);
+  if (!t) return;
+  const exitPrice = parseFloat(document.getElementById('pc-price').value);
+  const closeSize = parseFloat(document.getElementById('pc-size').value);
+  const date = document.getElementById('pc-date').value;
+  const note = document.getElementById('pc-note').value.trim();
+
+  if (!exitPrice || !closeSize) { showToast('⚠️ Fiyat ve miktar girin!', 'err'); return; }
+
+  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
+  const pnl = closeSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1);
+
+  if (!t.partialExits) t.partialExits = [];
+  t.partialExits.push({ price: exitPrice, size: closeSize, date, pnl: parseFloat(pnl.toFixed(2)), note });
+
+  // Check if fully closed
+  const closedSize = t.partialExits.reduce((s, p) => s + (p.size || 0), 0);
+  const totalPnl = t.partialExits.reduce((s, p) => s + (p.pnl || 0), 0);
+  const remainingSize = (t.originalPosSize || t.posSize) - closedSize;
+
+  // Store original posSize first time
+  if (!t.originalPosSize) t.originalPosSize = t.posSize;
+
+  if (closedSize >= t.originalPosSize) {
+    t.isOpen = false;
+    t.posSize = 0;
+    t.pnl = parseFloat(totalPnl.toFixed(2));
+    t.outcome = totalPnl > 0.01 ? 'win' : totalPnl < -0.01 ? 'loss' : 'be';
+    t.exitPrice = exitPrice;
+    t.exitDate = date;
+    showToast('✓ Pozisyon tamamen kapandı!');
+  } else {
+    t.posSize = parseFloat(remainingSize.toFixed(2));
+    t.pnl = parseFloat(totalPnl.toFixed(2));
+    showToast(`✓ Kısmi çıkış · Kalan: $${t.posSize.toLocaleString()} · Realize: ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`);
+  }
+
+  saveData();
+  document.getElementById('partial-close-modal').classList.remove('open');
+  activePartialCloseId = null;
+  renderTradeList();
+  updateStats();
+}
+
+function closePartialCloseModal(e) {
+  if (e.target === document.getElementById('partial-close-modal')) {
+    document.getElementById('partial-close-modal').classList.remove('open');
+    activePartialCloseId = null;
+  }
+}
+
+function openCloseModal(id) {
+  // Store ID globally FIRST - before anything else
+  window.CLOSE_ID = id;
+  activeCloseId = id;
+  cfOutcome = null;
+  cfPnl = null;
+  cfReview = { again: null, exit: null, plan: null };
+
+  ['again-yes','again-partial','again-no','exit-early','exit-right','exit-late','plan-yes','plan-partial','plan-no'].forEach(k => {
+    const el = document.getElementById('rq-' + k);
+    if (el) el.className = 't3-btn';
+  });
+
+  document.getElementById('cf-exit').value = '';
+  document.getElementById('cf-note').value = '';
+  document.getElementById('cf-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('close-calc-box').className = 'calc-box';
+  document.getElementById('close-calc-box').innerHTML = '<div class="calc-empty">Kapanış fiyatı gir → P&L ve sonuç otomatik hesaplanır</div>';
+
+  // Reset mistakes
+  selectedMistakes = [];
+  document.querySelectorAll('#mistake-list .mistake-item').forEach(m => m.classList.remove('selected'));
+
+  // Reset close screenshot
+  removeCloseScreenshot();
+
+  showDetail(id, true);
+  // Store ID globally - most reliable approach
+  window.CLOSE_ID = id;
+}
+
+function setReview(key, val) {
+  cfReview[key] = val;
+  const cls = { yes:'active-yes', no:'active-no', partial:'active-partial', early:'active-no', right:'active-yes', late:'active-partial' };
+  const groups = { again:['yes','partial','no'], exit:['early','right','late'], plan:['yes','partial','no'] };
+  groups[key].forEach(v => {
+    const el = document.getElementById(`rq-${key}-${v}`);
+    if (el) el.className = 't3-btn' + (v === val ? ' ' + cls[v] : '');
+  });
+}
+
+function recalcClose() {
+  const id = window.CLOSE_ID;
+  const t = trades.find(x => x.id === id || String(x.id) === String(id));
+  if (!t) return;
+  const exitPrice = parseFloat(document.getElementById('cf-exit').value);
+  const box = document.getElementById('close-calc-box');
+
+  if (!exitPrice || !t.entry) {
+    box.className = 'calc-box';
+    box.innerHTML = '<div class="calc-empty">Kapanış fiyatı gir → P&L ve sonuç otomatik hesaplanır</div>';
+    return;
+  }
+
+  // For LONG: profit if exit > entry. For SHORT: profit if exit < entry.
+  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
+  const remUsd = t.posSize ? t.posSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1) : 0;
+  // Toplam P&L = kısmi çıkışların realize P&L toplamı + kalan pozisyonun kapanış P&L'i
+  const partials = t.partialExits || [];
+  const realized = partials.reduce((s, p) => s + (p.pnl || 0), 0);
+  const usd = remUsd + realized;
+  const isProfit = partials.length ? usd >= 0 : priceDiff >= 0;
+
+  let outcome = 'be';
+  if (Math.abs(usd) > 0.01) outcome = usd > 0 ? 'win' : 'loss';
+
+  const rawMovePct = (exitPrice - t.entry) / t.entry * 100;
+  // Direction-aware: positive = profit for this direction
+  const dirMovePct = priceDiff / t.entry * 100;
+
+  box.className = 'calc-box has-data';
+  box.innerHTML = `
+    <div class="calc-row">
+      <span class="calc-key">Fiyat Hareketi</span>
+      <span class="calc-val ${rawMovePct>=0?'pos':'neg'}">${rawMovePct>=0?'+':''}${rawMovePct.toFixed(2)}%</span>
+    </div>
+    <div class="calc-row">
+      <span class="calc-key">Yön Bazlı Hareket</span>
+      <span class="calc-val ${dirMovePct>=0?'pos':'neg'}">${dirMovePct>=0?'+':''}${dirMovePct.toFixed(2)}% (${t.direction==='long'?'Long':'Short'})</span>
+    </div>
+    <div class="calc-row">
+      <span class="calc-key">Sonuç</span>
+      <span class="calc-val" style="font-weight:800;font-size:15px;color:${outcome==='win'?'var(--green)':outcome==='loss'?'var(--red)':'var(--muted)'}">
+        ${outcome==='win'?'✓ WIN':outcome==='loss'?'✗ LOSS':'= BE'}
+      </span>
+    </div>
+    ${partials.length ? `<div class="calc-row"><span class="calc-key">Kısmi Realize (${partials.length}×) + Kalan</span><span class="calc-val">${realized>=0?'+':''}$${realized.toFixed(2)} ${remUsd>=0?'+':'−'} $${Math.abs(remUsd).toFixed(2)}</span></div>` : ''}
+    <div class="calc-row">
+      <span class="calc-key">Gerçekleşen P&L</span>
+      <span class="calc-val ${isProfit?'pos':'neg'}">${isProfit?'+':''}$${usd.toFixed(2)}</span>
+    </div>
+    ${t.sl ? `<div class="calc-row"><span class="calc-key">SL'e Mesafe</span><span class="calc-val">${(Math.abs(exitPrice-t.sl)/Math.abs(t.entry-t.sl)*100).toFixed(0)}% kaldı</span></div>` : ''}
+  `;
+
+  cfOutcome = outcome;
+  cfPnl = usd;
+}
+
+function parsePnl(val) {
+  if (!val && val !== 0) return NaN;
+  // Replace comma with dot for locales that use comma as decimal separator
+  return parseFloat(String(val).replace(',', '.'));
+}
+
+function closeTrade() {
+  const id = window.CLOSE_ID;
+  const t = trades.find(x => x.id === id || String(x.id) === String(id));
+  if (!t) { showToast('⚠️ Modalı kapatıp tekrar aç. ID: ' + id, 'err'); return; }
+
+  const exitPrice = parseFloat(document.getElementById('cf-exit').value);
+  if (!exitPrice) {
+    showToast('⚠️ Kapanış fiyatı girin!', 'err');
+    return;
+  }
+
+  // Use auto-calculated values from recalcClose, or fallback if no entry
+  const finalOutcome = cfOutcome || 'be';
+  const finalPnl = cfPnl !== null ? cfPnl : 0;
+
+  Object.assign(t, {
+    isOpen: false,
+    outcome: finalOutcome,
+    pnl: parseFloat(finalPnl.toFixed(2)),
+    exitPrice,
+    exitDate: document.getElementById('cf-date').value,
+    closeNote: document.getElementById('cf-note').value.trim(),
+    mistakes: [...selectedMistakes],
+    closeScreenshot: closeScreenshotData,
+    review: { ...cfReview }
+  });
+
+  saveData();
+  document.getElementById('modal-overlay').classList.remove('open');
+  activeCloseId = null;
+  cfOutcome = null;
+  cfPnl = null;
+  renderTradeList();
+  updateStats();
+  showToast('✓ Pozisyon kapatıldı!');
+}
+
+// ── RENDER ──
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  renderTradeList();
+}
+
+function renderTradeList() {
+  const list = document.getElementById('trade-list');
+  const filtered = trades.filter(t => {
+    if (currentFilter === 'all') return true;
+    if (currentFilter === 'open') return t.isOpen;
+    if (currentFilter === 'closed') return !t.isOpen;
+    if (currentFilter === 'win') return t.outcome === 'win';
+    if (currentFilter === 'loss') return t.outcome === 'loss';
+    if (currentFilter === 'long') return t.direction === 'long';
+    if (currentFilter === 'short') return t.direction === 'short';
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">📋</div><h3>İşlem yok</h3><p>+ Ekle sekmesinden işlem kaydet</p></div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(t => {
+    const isOpen = t.isOpen;
+    const hasPnl = t.pnl !== null && t.pnl !== undefined;
+    const pnlCls = isOpen ? 'open-col' : !hasPnl ? '' : t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : '';
+    const pnlStr = isOpen ? 'AÇIK' : !hasPnl ? '—' : t.pnl >= 0 ? `+$${t.pnl.toFixed(2)}` : `-$${Math.abs(t.pnl).toFixed(2)}`;
+
+    let calcLine = '';
+    if (t.posSize) {
+      const parts = [`Poz: $${t.posSize.toLocaleString()}`];
+      if (t.entries && t.entries.length > 1) parts.push(`Ort. Giriş: ${t.entry}  ·  ${t.entries.length}× kademe`);
+      if (t.entry && t.sl) {
+        const risk = t.posSize * Math.abs((t.sl-t.entry)/t.entry);
+        parts.push(`Risk: $${risk.toFixed(0)}`);
+      }
+      if (t.rr) parts.push(`R:R 1:${t.rr}`);
+      calcLine = parts.join('  ·  ');
+    } else if (t.rr) {
+      calcLine = `R:R 1:${t.rr}`;
+    }
+
+    // Partial exits summary line
+    const partialLine = (t.partialExits && t.partialExits.length > 0)
+      ? `<div class="card-calc" style="color:var(--accent)">📤 ${t.partialExits.length} kısmi çıkış · Realize: ${t.partialExits.reduce((s,p)=>s+p.pnl,0)>=0?'+':''}$${t.partialExits.reduce((s,p)=>s+p.pnl,0).toFixed(2)}</div>`
+      : '';
+
+    return `<div class="trade-card ${isOpen?'open':t.outcome}" onclick="showDetail(${t.id}, false)">
+      <div class="card-top">
+        <div>
+          <div class="card-symbol">${t.symbol}${t.tradeNumber ? ` <span style="font-size:11px;color:var(--muted);font-weight:400">#${t.tradeNumber}</span>` : ''}</div>
+          <div class="card-meta">
+            <span class="badge badge-${t.direction}">${t.direction.toUpperCase()}</span>
+            <span class="badge badge-tf">${t.timeframe}</span>
+            ${(() => {
+              const strats = Array.isArray(t.strategies) ? t.strategies : t.strategy ? [t.strategy] : [];
+              return strats.length ? `<span class="badge badge-tf">${strats.join(' + ')}</span>` : '';
+            })()}
+            ${isOpen ? `<span class="badge badge-open">⏳ AÇIK</span>` : ''}
+          </div>
+        </div>
+        <div style="text-align:right">
+          <div class="card-pnl ${pnlCls}">${pnlStr}</div>
+          <div class="card-date">${t.date} ${t.time}</div>
+          <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:6px">
+            <button class="delete-btn" onclick="editTrade(event,${t.id})" style="position:static;padding:3px 6px">✏️</button>
+            <button class="delete-btn" onclick="deleteTrade(event,${t.id})" style="position:static;padding:3px 6px">🗑</button>
+          </div>
+        </div>
+      </div>
+      ${calcLine ? `<div class="card-calc">${calcLine}</div>` : ''}
+      ${partialLine}
+      ${t.note ? `<div class="card-note">${t.note.slice(0,90)}${t.note.length>90?'...':''}</div>` : ''}
+      ${isOpen ? `
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px">
+          <button class="btn-close-trade" style="margin-top:0;font-size:9px;padding:8px 4px" onclick="event.stopPropagation();openAddPositionModal(${t.id})">➕ KADEME</button>
+          <button class="btn-close-trade" style="margin-top:0;font-size:9px;padding:8px 4px;border-color:var(--accent);color:var(--accent)" onclick="event.stopPropagation();openPartialCloseModal(${t.id})">📤 KISMİ ÇIKIŞ</button>
+          <button class="btn-close-trade" style="margin-top:0;font-size:9px;padding:8px 4px" onclick="event.stopPropagation();openCloseModal(${t.id})">🔒 TAM KAPAT</button>
+        </div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function showDetail(id, openClose = false) {
+  if (openClose) window.CLOSE_ID = id;
+  const t = trades.find(x => x.id === id);
+  if (!t) return;
+  const eMap = ['','😰 Çok Kötü','😕 Kötü','😐 Normal','🙂 İyi','😎 Çok İyi'];
+  const rAgain = {yes:'Kesinlikle alırdım', partial:'Belki alırdım', no:'Almazdım'};
+  const rExit = {early:'Erken çıktım', right:'Doğru zamanlama', late:'Geç kaldım'};
+  const rPlan = {yes:'Tam uydum', partial:'Kısmen uydum', no:'Plansız girişti'};
+
+  const hasPnl = t.pnl !== null && t.pnl !== undefined;
+  const pnlStr = t.isOpen ? '—' : !hasPnl ? '—' : t.pnl >= 0 ? `+$${t.pnl.toFixed(2)}` : `-$${Math.abs(t.pnl).toFixed(2)}`;
+
+  // Calculated derived values
+  const dirCls = t.direction === 'long' ? 'pos' : 'neg';
+  const outcomeCls = t.isOpen ? 'open-col' : t.outcome === 'win' ? 'pos' : t.outcome === 'loss' ? 'neg' : '';
+  const outcomeLbl = t.isOpen ? '⏳ AÇIK' : t.outcome.toUpperCase();
+  const riskVal = (t.entry && t.sl && t.posSize) ? `-$${(t.posSize*Math.abs((t.sl-t.entry)/t.entry)).toFixed(2)}` : null;
+  const targetVal = (t.entry && t.tp && t.posSize) ? `+$${(t.posSize*Math.abs((t.tp-t.entry)/t.entry)).toFixed(2)}` : null;
+  const stratsArr = Array.isArray(t.strategies) ? t.strategies : t.strategy ? [t.strategy] : [];
+
+  // ROW GROUPS — each is a compact inline row
+  const groups = [];
+
+  // Status chips row: LONG · AÇIK · #1 · H4
+  const chips = [
+    `<span class="${dirCls}" style="font-weight:800">${t.direction.toUpperCase()}</span>`,
+    `<span class="${outcomeCls}" style="font-weight:800">${outcomeLbl}</span>`,
+    t.tradeNumber ? `<span style="color:var(--muted)">#${t.tradeNumber}</span>` : null,
+    t.timeframe ? `<span style="color:var(--muted)">${t.timeframe}</span>` : null,
+  ].filter(Boolean);
+  groups.push({ type: 'chips', content: chips.join(' <span style="color:var(--border)">·</span> ') });
+
+  // Poz + R:R pair
+  const pair1 = [];
+  if (t.posSize) pair1.push({ k: 'Poz', v: `$${t.posSize.toLocaleString()}` });
+  if (t.rr) pair1.push({ k: 'R:R', v: `1 : ${t.rr}` });
+  if (pair1.length) groups.push({ type: 'row', fields: pair1 });
+
+  // Risk + Hedef pair
+  const pair2 = [];
+  if (riskVal) pair2.push({ k: 'Risk', v: riskVal, cls: 'neg' });
+  if (targetVal) pair2.push({ k: 'Hedef', v: targetVal, cls: 'pos' });
+  if (pair2.length) groups.push({ type: 'row', fields: pair2 });
+
+  // P&L standalone (closed)
+  if (!t.isOpen && hasPnl) {
+    groups.push({ type: 'row', fields: [{ k: 'P&L', v: pnlStr, cls: t.pnl >= 0 ? 'pos' : 'neg', big: true }] });
+  }
+
+  // Giriş + SL + TP triple
+  const priceFields = [];
+  if (t.entry) {
+    const entryDisp = t.entries && t.entries.length > 1
+      ? `${t.entry} <span style="color:var(--muted);font-size:10px">(${t.entries.length}×)</span>`
+      : String(t.entry);
+    priceFields.push({ k: 'Giriş', v: entryDisp });
+  }
+  if (t.sl) priceFields.push({ k: 'SL', v: String(t.sl) });
+  if (t.tp) priceFields.push({ k: 'TP', v: String(t.tp) });
+  if (priceFields.length) groups.push({ type: 'row', fields: priceFields });
+
+  // Exit info (closed)
+  const exitFields = [];
+  if (t.exitPrice) exitFields.push({ k: 'Çıkış', v: String(t.exitPrice) });
+  if (t.exitDate || t.exitTime) exitFields.push({ k: 'Çıkış T.', v: t.exitDate || t.exitTime });
+  if (exitFields.length) groups.push({ type: 'row', fields: exitFields });
+
+  // Setup + Plan + Duygu
+  const meta = [];
+  if (t.setupQuality) meta.push({ k: 'Setup', v: t.setupQuality });
+  if (t.planFollowed) meta.push({ k: 'Plan', v: t.planFollowed === 'yes' ? '✓ Dahili' : '✗ Plansız' });
+  if (t.emotion) meta.push({ k: 'Duygu', v: t.emotion });
+  if (meta.length) groups.push({ type: 'row', fields: meta });
+
+  // Strateji (full)
+  if (stratsArr.length) groups.push({ type: 'full', k: 'Strateji', v: stratsArr.join(' + ') });
+
+  // Not (full)
+  if (t.note) groups.push({ type: 'full', k: 'Giriş Notu', v: t.note });
+
+  // Kademe / Kısmi çıkış detayları
+  if (t.entries && t.entries.length > 1) {
+    groups.push({ type: 'sep', label: '── Kademeler', color: 'var(--accent)' });
+    t.entries.forEach((e, i) => groups.push({ type: 'full', k: `Kademe ${i+1}`, v: `${e.price}  ·  $${e.size?.toLocaleString()}  ·  ${e.date}` }));
+  }
+  if (t.partialExits && t.partialExits.length > 0) {
+    groups.push({ type: 'sep', label: '── Kısmi Çıkışlar', color: 'var(--accent)' });
+    t.partialExits.forEach((p, i) => {
+      groups.push({ type: 'full', k: `Kısmi ${i+1}`, v: `${p.price}  ·  $${p.size?.toLocaleString()}  ·  <span class="${p.pnl>=0?'pos':'neg'}">${p.pnl>=0?'+':''}$${p.pnl.toFixed(2)}</span>${p.note?' · '+p.note:''}` });
+    });
+    const totalRealized = t.partialExits.reduce((s,p)=>s+p.pnl, 0);
+    groups.push({ type: 'row', fields: [{ k: 'Toplam Realize', v: `${totalRealized>=0?'+':''}$${totalRealized.toFixed(2)}`, cls: totalRealized >= 0 ? 'pos' : 'neg' }] });
+  }
+  // Review + mistakes
+  if (!t.isOpen && t.review && (t.review.again || t.review.exit || t.review.plan || t.closeNote)) {
+    groups.push({ type: 'sep', label: '── Kapanış Değerlendirmesi', color: 'var(--accent)' });
+    if (t.review.again) groups.push({ type: 'full', k: 'Tekrar alır mıydın?', v: rAgain[t.review.again]||t.review.again });
+    if (t.review.exit) groups.push({ type: 'full', k: 'Çıkış zamanlaması', v: rExit[t.review.exit]||t.review.exit });
+    if (t.review.plan) groups.push({ type: 'full', k: 'Plan uyumu (çıkış)', v: rPlan[t.review.plan]||t.review.plan });
+    if (t.closeNote) groups.push({ type: 'full', k: 'Kapanış Notu', v: t.closeNote });
+  }
+  if (!t.isOpen && t.mistakes && t.mistakes.length > 0) {
+    groups.push({ type: 'sep', label: '── Hatalar', color: 'var(--red)' });
+    groups.push({ type: 'full', k: 'Yapılan Hatalar', v: t.mistakes.join(', ') });
+  }
+
+  document.getElementById('modal-title').textContent = `${t.symbol}${t.market ? ' · ' + t.market : ''} — ${t.date}`;
+
+  // Render groups
+  let bodyHtml = '';
+  groups.forEach(g => {
+    if (g.type === 'chips') {
+      bodyHtml += `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-family:'Space Mono',monospace;font-size:13px;letter-spacing:0.5px">${g.content}</div>`;
+    } else if (g.type === 'sep') {
+      bodyHtml += `<div class="section-sep" style="color:${g.color};margin:10px 0 4px">${g.label}</div>`;
+    } else if (g.type === 'full') {
+      bodyHtml += `<div style="padding:7px 0;border-bottom:1px solid var(--border)"><div style="font-size:10px;color:#b0b0c8;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px">${g.k}</div><div style="font-family:'Space Mono',monospace;font-size:13px;font-weight:700;word-break:break-word">${g.v}</div></div>`;
+    } else if (g.type === 'row') {
+      const n = g.fields.length;
+      const gridCols = n === 1 ? '1fr' : n === 2 ? '1fr 1fr' : n === 3 ? '1.2fr 1fr 1fr' : 'repeat(' + n + ', 1fr)';
+      bodyHtml += `<div style="display:grid;grid-template-columns:${gridCols};gap:0 12px;padding:7px 0;border-bottom:1px solid var(--border)">`;
+      g.fields.forEach(f => {
+        const valStyle = `font-family:'Space Mono',monospace;font-size:${f.big?'16px':'13px'};font-weight:700;word-break:break-word`;
+        const valClass = f.cls ? ` class="${f.cls}"` : '';
+        bodyHtml += `<div style="min-width:0"><div style="font-size:10px;color:#b0b0c8;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:2px">${f.k}</div><div${valClass} style="${valStyle}">${f.v}</div></div>`;
+      });
+      bodyHtml += '</div>';
+    }
+  });
+
+  if (t.screenshot || t.closeScreenshot) {
+    bodyHtml += `<div style="margin-top:14px"><div class="section-sep" style="color:var(--muted);margin-bottom:8px">── Görseller</div>`;
+    if (t.screenshot) bodyHtml += `<div style="margin-bottom:8px"><div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.8px">Giriş</div><img src="${t.screenshot}" style="width:100%;border-radius:10px;border:1px solid var(--border)" alt="Giriş Screenshot"></div>`;
+    if (t.closeScreenshot) bodyHtml += `<div><div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.8px">Kapanış</div><img src="${t.closeScreenshot}" style="width:100%;border-radius:10px;border:1px solid var(--border)" alt="Kapanış Screenshot"></div>`;
+    bodyHtml += `</div>`;
+  }
+
+  document.getElementById('modal-body').innerHTML = bodyHtml;
+
+  document.getElementById('close-form').style.display = (t.isOpen || openClose) ? 'block' : 'none';
+  // Set CLOSE_ID whenever close form is shown (open trade or explicit close)
+  if (t.isOpen || openClose) {
+    window.CLOSE_ID = id;
+    activeCloseId = id;
+    const idStr = String(id);
+    document.getElementById('close-trade-id').value = idStr;
+    document.getElementById('btn-confirm-close').dataset.closeId = idStr;
+    document.getElementById('cf-exit').dataset.tradeId = idStr;
+  }
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modal-overlay') && e.type === 'click') {
+    document.getElementById('modal-overlay').classList.remove('open');
+    activeCloseId = null;
+  }
+}
+
+// Touch-safe modal close — only close if tap started AND ended on overlay (not scroll)
+(function() {
+  let touchStartTarget = null;
+  const overlay = document.getElementById('modal-overlay');
+  overlay.addEventListener('touchstart', e => { touchStartTarget = e.target; }, { passive: true });
+  overlay.addEventListener('touchend', e => {
+    if (touchStartTarget === overlay && e.target === overlay) {
+      overlay.classList.remove('open');
+      activeCloseId = null;
+    }
+    touchStartTarget = null;
+  });
+  // Also handle mouse click for desktop
+  overlay.addEventListener('click', e => {
+    if (e.target === overlay) {
+      overlay.classList.remove('open');
+      activeCloseId = null;
+    }
+  });
+})();
+
+function editTrade(e, id) {
+  e.stopPropagation();
+  const t = trades.find(x => x.id === id);
+  if (!t) return;
+
+  // Switch to add page
+  switchPage('add', document.querySelector('.tab'));
+  
+  // Fill form
+  editingTradeId = t.id;
+  document.getElementById('f-date').value = t.date || '';
+  document.getElementById('f-trade-number').value = t.tradeNumber || '';
+  document.getElementById('f-entry').value = t.entry || '';
+  document.getElementById('f-sl').value = t.sl || '';
+  document.getElementById('f-tp').value = t.tp || '';
+  document.getElementById('f-possize').value = t.posSize || '';
+  document.getElementById('f-note').value = t.note || '';
+
+  // Market + Symbol restore
+  document.getElementById('f-market').value = t.market || 'Kripto';
+  onMarketChange();
+  const sel = document.getElementById('f-symbol-select');
+  const preset = SYMBOL_PRESETS[t.market || 'Kripto'];
+  if (preset && preset.includes(t.symbol)) {
+    sel.value = t.symbol;
+    document.getElementById('f-symbol').value = t.symbol;
+    document.getElementById('symbol-custom-wrap').style.display = 'none';
+  } else if (t.symbol) {
+    if (preset) sel.value = '__other__';
+    document.getElementById('symbol-custom-wrap').style.display = '';
+    document.getElementById('f-symbol').value = t.symbol;
+  }
+  if (t.timeframe) document.getElementById('f-tf').value = t.timeframe;
+  
+  setSelectedStrategies(t.strategies || t.strategy || []);
+  setDir(t.direction || 'long');
+  if (t.emotion) document.getElementById('f-emotion').value = t.emotion;
+  if (t.planFollowed) setPlan(t.planFollowed);
+  if (t.setupQuality) setSetupQuality(t.setupQuality);
+  // Restore mistakes
+  selectedMistakes = t.mistakes ? [...t.mistakes] : [];
+  document.querySelectorAll('.mistake-item').forEach(m => {
+    m.classList.toggle('selected', selectedMistakes.includes(m.dataset.val));
+  });
+  // Restore screenshot
+  if (t.screenshot) {
+    screenshotData = t.screenshot;
+    document.getElementById('screenshot-img').src = t.screenshot;
+    document.getElementById('screenshot-preview').style.display = 'block';
+    document.getElementById('screenshot-placeholder').style.display = 'none';
+    document.getElementById('screenshot-remove-btn').style.display = 'block';
+    document.getElementById('screenshot-drop-area').style.borderColor = 'var(--accent)';
+  }
+  
+  if (t.isOpen) {
+    setTradeStatus('open');
+  } else {
+    setTradeStatus('closed');
+    document.getElementById('f-exit').value = t.exitPrice || '';
+    document.getElementById('f-exit-date').value = t.exitDate || t.exitTime || '';
+    recalcEntry();
+    // Restore inline close review data for closed trades
+    if (t.review) {
+      inlineReview = { again: t.review.again || null, exit: t.review.exit || null, plan: t.review.plan || null };
+      if (t.review.again) setInlineReview('again', t.review.again);
+      if (t.review.exit) setInlineReview('exit', t.review.exit);
+      if (t.review.plan) setInlineReview('plan', t.review.plan);
+    }
+    if (t.mistakes && t.mistakes.length) {
+      inlineMistakes = [...t.mistakes];
+      document.querySelectorAll('#inline-mistake-list .mistake-item').forEach(m => {
+        m.classList.toggle('selected', inlineMistakes.includes(m.dataset.val));
+      });
+    }
+    if (t.closeNote) {
+      const noteEl = document.getElementById('icf-note');
+      if (noteEl) noteEl.value = t.closeNote;
+    }
+    if (t.closeScreenshot) {
+      inlineCloseScreenshotData = t.closeScreenshot;
+      document.getElementById('inline-close-screenshot-img').src = t.closeScreenshot;
+      document.getElementById('inline-close-screenshot-preview').style.display = 'block';
+      document.getElementById('inline-close-screenshot-placeholder').style.display = 'none';
+      document.getElementById('inline-close-screenshot-remove').style.display = 'block';
+      document.getElementById('inline-close-screenshot-drop').style.borderColor = 'var(--accent)';
+    }
+  }
+
+  recalc();
+  window.scrollTo(0, 0);
+  showToast('✏️ Düzenleme modunda');
+}
+
+function deleteTrade(e, id) {
+  e.stopPropagation();
+  if (confirm('Bu işlemi silmek istiyor musun?')) {
+    trades = trades.filter(t => t.id !== id);
+    saveData(); renderTradeList(); updateStats();
+    showToast('Silindi');
+  }
+}
+
+// ── STATS ──
+function updateStats() {
+  const closed = trades.filter(t => !t.isOpen);
+  const wins = closed.filter(t => t.outcome === 'win').length;
+  const openCount = trades.filter(t => t.isOpen).length;
+  const netPnl = closed.reduce((s,t) => s+(t.pnl||0), 0);
+  const wr = closed.length > 0 ? Math.round(wins/closed.length*100) : null;
+
+  document.getElementById('stat-total').textContent = trades.length + (openCount > 0 ? ` (${openCount}⏳)` : '');
+  document.getElementById('stat-wr').textContent = wr !== null ? `${wr}%` : '—';
+  document.getElementById('stat-wr').className = `stat-val ${wr >= 50 ? 'pos' : wr !== null ? 'neg' : ''}`;
+  document.getElementById('stat-pnl').textContent = `${netPnl>=0?'+':''}$${netPnl.toFixed(0)}`;
+  document.getElementById('stat-pnl').className = `stat-val ${netPnl>0?'pos':netPnl<0?'neg':''}`;
+}
+
+// ── ANALYTICS ──
+function updateAnalytics() {
+  // Render new sections regardless
+  renderEquityCurve();
+  renderQualityBreakdown();
+  renderEmotionBreakdown();
+
+  const closed = trades.filter(t => !t.isOpen);
+  const openCount = trades.filter(t => t.isOpen).length;
+
+  document.getElementById('a-total').textContent = trades.length;
+  document.getElementById('a-open-count').textContent = openCount > 0 ? `${openCount} açık pozisyon` : 'tümü kapalı';
+
+  if (closed.length === 0) return;
+  const wins = closed.filter(t => t.outcome === 'win');
+  const losses = closed.filter(t => t.outcome === 'loss');
+  const wr = ((wins.length/closed.length)*100).toFixed(1);
+  const netPnl = closed.reduce((s,t) => s+(t.pnl||0), 0);
+  const pnlList = closed.map(t=>t.pnl||0).filter(p=>p!==0);
+  const best = pnlList.length ? Math.max(...pnlList) : 0;
+  const worst = pnlList.length ? Math.min(...pnlList) : 0;
+
+  document.getElementById('a-wr').textContent = `${wr}%`;
+  document.getElementById('a-wl-text').textContent = `${wins.length}W / ${losses.length}L`;
+  document.getElementById('a-wl-bar').style.width = `${wr}%`;
+  document.getElementById('a-wins').textContent = `${wins.length} kazanç`;
+  document.getElementById('a-losses').textContent = `${losses.length} kayıp`;
+
+  const pnlEl = document.getElementById('a-pnl');
+  pnlEl.textContent = `${netPnl>=0?'+':''}$${netPnl.toFixed(2)}`;
+  pnlEl.className = `a-val ${netPnl>=0?'pos':'neg'}`;
+
+  const avgW = wins.length ? wins.reduce((s,t)=>s+(t.pnl||0),0)/wins.length : 0;
+  const avgL = losses.length ? Math.abs(losses.reduce((s,t)=>s+(t.pnl||0),0)/losses.length) : 0;
+  document.getElementById('a-rr').textContent = avgL > 0 ? `1:${(avgW/avgL).toFixed(2)}` : '—';
+
+  document.getElementById('a-best').textContent = pnlList.length ? `+$${best.toFixed(2)}` : '—';
+  document.getElementById('a-best-sym').textContent = closed.find(t=>t.pnl===best)?.symbol || '';
+  document.getElementById('a-worst').textContent = pnlList.length ? `-$${Math.abs(worst).toFixed(2)}` : '—';
+  document.getElementById('a-worst-sym').textContent = closed.find(t=>t.pnl===worst)?.symbol || '';
+
+  // Strategy
+  const strats = {};
+  closed.forEach(t => {
+    if (!t.strategy) return;
+    if (!strats[t.strategy]) strats[t.strategy] = {total:0,wins:0};
+    strats[t.strategy].total++;
+    if (t.outcome === 'win') strats[t.strategy].wins++;
+  });
+  document.getElementById('strategy-breakdown').innerHTML = Object.keys(strats).length === 0
+    ? '<span style="color:var(--muted);font-size:13px">Strateji verisi yok</span>'
+    : Object.entries(strats).sort((a,b)=>b[1].total-a[1].total).map(([name,s]) => {
+        const wr = Math.round(s.wins/s.total*100);
+        return `<div class="symbol-row"><span class="symbol-name">${name}</span><div class="symbol-meta"><div class="${wr>=50?'pos':'neg'}" style="font-weight:700;font-family:'Space Mono',monospace">${wr}%</div><div class="symbol-trades">${s.total} işlem</div></div></div>`;
+      }).join('');
+
+  // Symbols
+  const syms = {};
+  closed.forEach(t => {
+    if (!syms[t.symbol]) syms[t.symbol] = {total:0,pnl:0};
+    syms[t.symbol].total++; syms[t.symbol].pnl += (t.pnl||0);
+  });
+  document.getElementById('symbol-breakdown').innerHTML = Object.entries(syms)
+    .sort((a,b)=>b[1].total-a[1].total)
+    .map(([sym,s]) => `<div class="symbol-row"><span class="symbol-name">${sym}</span><div class="symbol-meta"><div class="${s.pnl>=0?'pos':'neg'}" style="font-weight:700;font-family:'Space Mono',monospace">${s.pnl>=0?'+':''}$${s.pnl.toFixed(2)}</div><div class="symbol-trades">${s.total} işlem</div></div></div>`).join('')
+    || '<span style="color:var(--muted);font-size:13px">Veri yok</span>';
+}
+
+// ── EXCEL ──
+function exportToExcel() {
+  if (trades.length === 0) { showToast('⚠️ İşlem yok!'); return; }
+  const eMap = {1:'Çok Kötü',2:'Kötü',3:'Normal',4:'İyi',5:'Çok İyi'};
+  const rAgain = {yes:'Kesinlikle alırdım',partial:'Belki',no:'Almazdım'};
+  const rExit = {early:'Erken çıktım',right:'Doğru zamanlama',late:'Geç kaldım'};
+  const rPlan = {yes:'Tam uydum',partial:'Kısmen',no:'Plansız girişti'};
+
+  const data = trades.map(t => {
+    const risk = (t.entry&&t.sl&&t.posSize) ? (t.posSize*Math.abs((t.sl-t.entry)/t.entry)).toFixed(2) : '';
+    const tpUsd = (t.entry&&t.tp&&t.posSize) ? (t.posSize*Math.abs((t.tp-t.entry)/t.entry)).toFixed(2) : '';
+    const strats = Array.isArray(t.strategies) ? t.strategies.join(' + ') : t.strategy || '';
+    return {
+      'Giriş Tarihi':t.date, 'Giriş Saati':t.time, 
+      'Gün İçi Sıra':t.tradeNumber||'',
+      'Sembol':t.symbol, 'Piyasa':t.market,
+      'Yön':t.direction==='long'?'Long':'Short', 'Zaman Dilimi':t.timeframe,
+      'Strateji':strats,
+      'Setup Kalitesi':t.setupQuality||'',
+      'Giriş':t.entry||'', 'SL':t.sl||'', 'TP':t.tp||'',
+      'Çıkış Fiyatı':t.exitPrice||'', 'Çıkış Tarihi':t.exitDate||t.exitTime||'',
+      'Pozisyon ($)':t.posSize||'', 'Risk ($)':risk, 'Hedef Kâr ($)':tpUsd, 'R:R':t.rr?`1:${t.rr}`:'',
+      'Sonuç':t.isOpen?'Açık':t.outcome==='win'?'Kazanç':t.outcome==='loss'?'Kayıp':'Başabaş',
+      'P&L ($)':t.pnl!==null?t.pnl:'',
+      'Duygu':t.emotion||'',
+      'Yapılan Hatalar':t.mistakes&&t.mistakes.length?t.mistakes.join(', '):'',
+      'Plan Uyumu (Giriş)':t.planFollowed==='yes'?'Evet':t.planFollowed==='no'?'Hayır':'',
+      'Giriş Notu':t.note||'',
+      'Tekrar Alır Mıydın?':t.review?.again?rAgain[t.review.again]:'',
+      'Çıkış Zamanlaması':t.review?.exit?rExit[t.review.exit]:'',
+      'Kapanış Plan Uyumu':t.review?.plan?rPlan[t.review.plan]:'',
+      'Kapanış Notu':t.closeNote||'',
+      'Screenshot':t.screenshot?'Var':'',
+    };
+  });
+
+  const closed = trades.filter(t=>!t.isOpen);
+  const wins = closed.filter(t=>t.outcome==='win');
+  const losses = closed.filter(t=>t.outcome==='loss');
+  const netPnl = closed.reduce((s,t)=>s+(t.pnl||0),0);
+  const summary = [
+    {İstatistik:'Toplam İşlem', Değer:trades.length},
+    {İstatistik:'Açık Pozisyon', Değer:trades.filter(t=>t.isOpen).length},
+    {İstatistik:'Win Rate', Değer:closed.length?((wins.length/closed.length)*100).toFixed(1)+'%':'—'},
+    {İstatistik:'Net P&L ($)', Değer:netPnl.toFixed(2)},
+    {İstatistik:'Ort. Kazanç ($)', Değer:wins.length?(wins.reduce((s,t)=>s+(t.pnl||0),0)/wins.length).toFixed(2):'—'},
+    {İstatistik:'Ort. Kayıp ($)', Değer:losses.length?(losses.reduce((s,t)=>s+(t.pnl||0),0)/losses.length).toFixed(2):'—'},
+    {İstatistik:'Export', Değer:new Date().toLocaleDateString('tr-TR')},
+  ];
+
+  const wb = XLSX.utils.book_new();
+  const ws1 = XLSX.utils.json_to_sheet(data);
+  const ws2 = XLSX.utils.json_to_sheet(summary);
+  ws1['!cols'] = Array(24).fill({wch:16});
+  XLSX.utils.book_append_sheet(wb, ws1, 'İşlemler');
+  XLSX.utils.book_append_sheet(wb, ws2, 'Özet');
+  XLSX.writeFile(wb, `TradeJournal_${new Date().toISOString().slice(0,10)}.xlsx`);
+  showToast('✓ Excel indirildi!');
+}
+
+function resetAllData() {
+  const cloudWarn = (typeof cloud !== 'undefined' && cloud.user) ? '\n\n⚠️ Bulut hesabındaki veriler de silinir — tüm cihazlardan kaybolur!' : '';
+  if (confirm('Tüm işlemleri silmek istediğine emin misin? Bu işlem geri alınamaz.' + cloudWarn)) {
+    trades = [];
+    saveData();
+    // Also clear legacy localStorage
+    try { localStorage.removeItem('tradelog_v3'); localStorage.removeItem('tradelog_v3_backup'); } catch(e) {}
+    renderTradeList();
+    updateStats();
+    showToast('✓ Tüm veriler silindi');
+  }
+}
+
+// Fire-and-forget save: writes to IndexedDB in background.
+// localStorage used as small backup (first 50 trades without screenshots) for safety.
+let _pendingSaves = 0;
+function saveData() {
+  _pendingSaves++;
+  dbSaveTrades(trades).then(() => {
+    // Optional lightweight localStorage backup (trade metadata only, no screenshots)
+    try {
+      const slim = trades.slice(0, 100).map(t => {
+        const { screenshot, closeScreenshot, ...rest } = t;
+        return rest;
+      });
+      localStorage.setItem('tradelog_v3_backup', JSON.stringify(slim));
+    } catch(e) { /* ignore - backup is optional */ }
+  }).catch(err => {
+    console.error('[saveData] IndexedDB failed:', err);
+    showToast(`⚠️ Kaydedilemedi: ${err.name || err.message || 'Hata'}`, 'err');
+  }).finally(() => _pendingSaves--);
+  if (typeof cloudSchedulePush === 'function') cloudSchedulePush();
+  return { ok: true }; // Optimistic - IndexedDB rarely fails
+}
+
+function showToast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.background = type === 'err' ? 'rgba(255,61,110,0.95)' : 'rgba(0,229,255,0.95)';
+  t.classList.add('show');
+  clearTimeout(t._hideTimer);
+  t._hideTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ── MODAL HANDLE & SWIPE TO CLOSE ──
+function closeAnyModal() {
+  const overlays = ['modal-overlay', 'add-position-modal', 'partial-close-modal', 'checklist-modal'];
+  overlays.forEach(id => {
+    const el = document.getElementById(id);
+    if (el && el.classList.contains('open')) {
+      el.classList.remove('open');
+    }
+  });
+  activeCloseId = null;
+  activeAddPositionId = null;
+  activePartialCloseId = null;
+  window.CLOSE_ID = null;
+}
+
+function attachHandleListeners() {
+  document.querySelectorAll('.modal-handle').forEach(handle => {
+    if (handle.dataset.attached) return;
+    handle.dataset.attached = '1';
+    // Tap to close
+    handle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeAnyModal();
+    });
+    // Swipe down to close
+    let startY = null;
+    const modal = handle.closest('.modal');
+    handle.addEventListener('touchstart', (e) => {
+      startY = e.touches[0].clientY;
+    }, { passive: true });
+    handle.addEventListener('touchmove', (e) => {
+      if (startY === null) return;
+      const dy = e.touches[0].clientY - startY;
+      if (dy > 0 && modal) modal.style.transform = `translateY(${Math.min(dy, 200)}px)`;
+    }, { passive: true });
+    handle.addEventListener('touchend', (e) => {
+      if (startY === null) return;
+      const dy = (e.changedTouches[0].clientY) - startY;
+      if (modal) modal.style.transform = '';
+      if (dy > 60) closeAnyModal();
+      startY = null;
+    });
+  });
+}
+
+// ── PRE-TRADE CHECKLIST ──
+function showChecklist() {
+  // Reset checks
+  document.querySelectorAll('#checklist-items .mistake-item').forEach(el => el.classList.remove('selected'));
+  document.getElementById('checklist-warning').style.display = 'none';
+  document.getElementById('checklist-modal').classList.add('open');
+}
+
+function closeChecklist(e) {
+  if (e && e.target.id !== 'checklist-modal') return;
+  document.getElementById('checklist-modal').classList.remove('open');
+}
+
+function toggleCheck(el) {
+  el.classList.toggle('selected');
+  const all = document.querySelectorAll('#checklist-items .mistake-item');
+  const allChecked = Array.from(all).every(x => x.classList.contains('selected'));
+  const warn = document.getElementById('checklist-warning');
+  if (!allChecked) {
+    const missing = Array.from(all).filter(x => !x.classList.contains('selected'))
+      .map(x => x.querySelector('.mistake-name').textContent).join(' • ');
+    warn.textContent = '⚠️ Eksik: ' + missing + '. Hepsini onaylamadan kayıt zorlaşır.';
+    warn.style.display = 'block';
+  } else {
+    warn.style.display = 'none';
+  }
+}
+
+function confirmChecklist() {
+  const all = document.querySelectorAll('#checklist-items .mistake-item');
+  const allChecked = Array.from(all).every(x => x.classList.contains('selected'));
+  if (!allChecked) {
+    if (!confirm('⚠️ Tüm kontroller işaretlenmedi. Yine de kaydetmek istiyor musun?')) return;
+  }
+  document.getElementById('checklist-modal').classList.remove('open');
+  doSaveTrade();
+}
+
+// ── DISCIPLINE WARNINGS ──
+function updateDisciplineWarnings() {
+  const container = document.getElementById('discipline-warnings');
+  if (!container) return;
+  const warnings = [];
+
+  const today = new Date().toISOString().slice(0,10);
+  const todaysTrades = trades.filter(t => t.date === today);
+  if (todaysTrades.length >= 3) {
+    warnings.push({ icon: '🚨', text: `Bugün ${todaysTrades.length} trade açtın. Overtrading riski.`, color: 'red' });
+  }
+
+  // Last 3 trades win streak
+  const closed = trades.filter(t => !t.isOpen).slice(-3);
+  if (closed.length === 3 && closed.every(t => t.outcome === 'win')) {
+    warnings.push({ icon: '⚡', text: 'Son 3 trade kazanç. Overconfidence — kurallarına sıkı sıkı bağlı kal.', color: 'orange' });
+  }
+
+  // Last trade was loss → revenge risk
+  const lastClosed = trades.filter(t => !t.isOpen).slice(-1)[0];
+  if (lastClosed && lastClosed.outcome === 'loss') {
+    const lastDate = lastClosed.date + ' ' + (lastClosed.time || '00:00');
+    const lastTime = new Date(lastDate).getTime();
+    const hoursSince = (Date.now() - lastTime) / 3600000;
+    if (hoursSince < 2) {
+      warnings.push({ icon: '🛑', text: 'Son trade kayıptı (< 2 saat önce). İntikam tradesinden kaçın.', color: 'red' });
+    }
+  }
+
+  // Today's loss streak
+  const todaysLosses = todaysTrades.filter(t => t.outcome === 'loss').length;
+  if (todaysLosses >= 2) {
+    warnings.push({ icon: '⛔', text: `Bugün ${todaysLosses} kayıp aldın. Bugün durmayı düşün.`, color: 'red' });
+  }
+
+  if (warnings.length === 0) {
+    container.style.display = 'none';
+    return;
+  }
+
+  container.style.display = 'block';
+  container.innerHTML = warnings.map(w => {
+    const bg = w.color === 'red' ? 'rgba(255,61,110,0.1)' : 'rgba(255,149,0,0.1)';
+    const border = w.color === 'red' ? 'var(--red)' : 'var(--orange)';
+    const text = w.color === 'red' ? 'var(--red)' : 'var(--orange)';
+    return `<div style="background:${bg};border:1px solid ${border};color:${text};padding:11px 14px;border-radius:10px;font-size:12px;line-height:1.5;margin-bottom:8px;font-weight:600">${w.icon} ${w.text}</div>`;
+  }).join('');
+}
+
+// Live R:R + risk warnings tied to inputs
+function checkLiveRiskWarnings() {
+  const entry = parseFloat(document.getElementById('f-entry').value);
+  const sl = parseFloat(document.getElementById('f-sl').value);
+  const tp = parseFloat(document.getElementById('f-tp').value);
+  const pos = parseFloat(document.getElementById('f-possize').value);
+
+  let liveWarn = '';
+  if (entry && sl && tp) {
+    const risk = Math.abs((sl - entry) / entry);
+    const reward = Math.abs((tp - entry) / entry);
+    if (risk > 0) {
+      const rr = reward / risk;
+      if (rr < 1.5) liveWarn += `<div style="background:rgba(255,149,0,0.1);border:1px solid var(--orange);color:var(--orange);padding:8px 12px;border-radius:8px;font-size:11px;margin-top:8px">⚠️ R:R ${rr.toFixed(2)} — 1:1.5 altında. Beklenen değer düşük.</div>`;
+    }
+  }
+  if (entry && sl && pos) {
+    const riskUsd = pos * Math.abs((sl - entry) / entry);
+    // Assume $5000 baseline, warn if risk > $200 (4%)
+    if (riskUsd > 200) liveWarn += `<div style="background:rgba(255,61,110,0.1);border:1px solid var(--red);color:var(--red);padding:8px 12px;border-radius:8px;font-size:11px;margin-top:8px">🚨 Risk: $${riskUsd.toFixed(0)}. Yüksek risk — pozisyonu küçült.</div>`;
+  }
+
+  // Append to discipline warnings live
+  let liveBox = document.getElementById('live-risk-warnings');
+  if (!liveBox) {
+    liveBox = document.createElement('div');
+    liveBox.id = 'live-risk-warnings';
+    const calcBox = document.getElementById('calc-box');
+    if (calcBox) calcBox.parentNode.insertBefore(liveBox, calcBox.nextSibling);
+  }
+  liveBox.innerHTML = liveWarn;
+}
+
+// ── EQUITY CURVE ──
+function renderEquityCurve() {
+  const el = document.getElementById('equity-curve');
+  if (!el) return;
+  const closed = trades.filter(t => !t.isOpen && t.pnl != null)
+    .sort((a,b) => new Date(a.date + ' ' + (a.time||'00:00')) - new Date(b.date + ' ' + (b.time||'00:00')));
+  if (closed.length === 0) { el.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:10px 0">Kapanmış trade yok</div>'; return; }
+
+  let cum = 0;
+  const points = closed.map(t => { cum += t.pnl; return cum; });
+  const max = Math.max(0, ...points);
+  const min = Math.min(0, ...points);
+  const range = max - min || 1;
+  const w = 340, h = 140, pad = 4;
+  const xStep = points.length > 1 ? (w - pad*2) / (points.length - 1) : 0;
+  const yMap = v => h - pad - ((v - min) / range) * (h - pad*2);
+
+  const pathD = points.map((p,i) => `${i === 0 ? 'M' : 'L'} ${pad + i*xStep} ${yMap(p)}`).join(' ');
+  const zeroY = yMap(0);
+  const lastVal = points[points.length-1];
+  const color = lastVal >= 0 ? 'var(--green)' : 'var(--red)';
+
+  // Drawdown calc
+  let peak = 0, maxDD = 0;
+  points.forEach(p => { if (p > peak) peak = p; const dd = peak - p; if (dd > maxDD) maxDD = dd; });
+
+  el.innerHTML = `
+    <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block">
+      <line x1="${pad}" y1="${zeroY}" x2="${w-pad}" y2="${zeroY}" stroke="var(--border)" stroke-dasharray="3,3"/>
+      <path d="${pathD}" stroke="${color}" stroke-width="2" fill="none" stroke-linejoin="round"/>
+      ${points.map((p,i) => `<circle cx="${pad + i*xStep}" cy="${yMap(p)}" r="2.5" fill="${p >= 0 ? 'var(--green)' : 'var(--red)'}"/>`).join('')}
+    </svg>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:8px;font-family:'Space Mono',monospace">
+      <span>Toplam: <span style="color:${lastVal>=0?'var(--green)':'var(--red)'};font-weight:700">$${lastVal.toFixed(0)}</span></span>
+      <span>Max DD: <span style="color:var(--red);font-weight:700">-$${maxDD.toFixed(0)}</span></span>
+      <span>${closed.length} trade</span>
+    </div>
+  `;
+}
+
+// ── SETUP QUALITY × OUTCOME ──
+function renderQualityBreakdown() {
+  const el = document.getElementById('quality-breakdown');
+  if (!el) return;
+  const closed = trades.filter(t => !t.isOpen && t.outcome);
+  if (closed.length === 0) { el.innerHTML = '<div style="color:var(--muted);font-size:12px">Veri yok</div>'; return; }
+
+  const buckets = { 'A+': [], 'A': [], 'B': [], 'C': [], '?': [] };
+  closed.forEach(t => {
+    const q = t.setupQuality || '?';
+    if (buckets[q]) buckets[q].push(t);
+    else buckets['?'].push(t);
+  });
+
+  let html = '';
+  Object.entries(buckets).forEach(([q, list]) => {
+    if (list.length === 0) return;
+    const wins = list.filter(t => t.outcome === 'win').length;
+    const wr = (wins / list.length * 100).toFixed(0);
+    const totalPnl = list.reduce((s,t) => s + (t.pnl||0), 0);
+    const colors = { 'A+': 'var(--green)', 'A': 'var(--accent)', 'B': 'var(--orange)', 'C': 'var(--red)', '?': 'var(--muted)' };
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-family:'Space Mono',monospace;font-weight:700;color:${colors[q]};min-width:24px">${q}</span>
+        <span style="color:var(--muted);font-size:11px">${list.length} trade</span>
+      </div>
+      <div style="text-align:right">
+        <div style="font-family:'Space Mono',monospace;font-weight:700;font-size:13px">${wr}% WR</div>
+        <div style="font-family:'Space Mono',monospace;font-size:11px;color:${totalPnl>=0?'var(--green)':'var(--red)'}">${totalPnl>=0?'+':''}$${totalPnl.toFixed(0)}</div>
+      </div>
+    </div>`;
+  });
+  el.innerHTML = html || '<div style="color:var(--muted);font-size:12px">Veri yok</div>';
+}
+
+// ── EMOTION × OUTCOME ──
+function renderEmotionBreakdown() {
+  const el = document.getElementById('emotion-breakdown');
+  if (!el) return;
+  const closed = trades.filter(t => !t.isOpen && t.outcome && t.emotion);
+  if (closed.length === 0) { el.innerHTML = '<div style="color:var(--muted);font-size:12px">Veri yok</div>'; return; }
+
+  const groups = {};
+  closed.forEach(t => {
+    if (!groups[t.emotion]) groups[t.emotion] = [];
+    groups[t.emotion].push(t);
+  });
+
+  const sorted = Object.entries(groups).sort((a,b) => b[1].length - a[1].length);
+  let html = '';
+  sorted.forEach(([emo, list]) => {
+    const wins = list.filter(t => t.outcome === 'win').length;
+    const wr = (wins / list.length * 100).toFixed(0);
+    const totalPnl = list.reduce((s,t) => s + (t.pnl||0), 0);
+    html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span style="font-weight:700;min-width:90px">${emo}</span>
+        <span style="color:var(--muted);font-size:11px">${list.length}x</span>
+      </div>
+      <div style="text-align:right">
+        <div style="font-family:'Space Mono',monospace;font-weight:700;font-size:13px">${wr}% WR</div>
+        <div style="font-family:'Space Mono',monospace;font-size:11px;color:${totalPnl>=0?'var(--green)':'var(--red)'}">${totalPnl>=0?'+':''}$${totalPnl.toFixed(0)}</div>
+      </div>
+    </div>`;
+  });
+  el.innerHTML = html;
+}
+
+// ── COMPACT VIEW ──
+function toggleCompact(btn) {
+  const on = !document.body.classList.contains('compact');
+  document.body.classList.toggle('compact', on);
+  btn.classList.toggle('active', on);
+  localStorage.setItem('tradelog_compact', on ? '1' : '0');
+}
+
+function loadCompactPref() {
+  if (localStorage.getItem('tradelog_compact') === '1') {
+    document.body.classList.add('compact');
+    const btn = document.getElementById('compact-toggle');
+    if (btn) btn.classList.add('active');
+  }
+}
+
+// ── WEEKLY/MONTHLY/ALL REVIEW ──
+let reviewPeriod = 7;
+
+function setReviewPeriod(btn, days) {
+  reviewPeriod = days;
+  document.querySelectorAll('#review-period-tabs .filter-chip').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderReview();
+}
+
+function renderReview() {
+  const el = document.getElementById('review-content');
+  if (!el) return;
+
+  const now = Date.now();
+  const isAll = reviewPeriod === 'all';
+  const cutoff = isAll ? 0 : now - reviewPeriod * 24 * 3600 * 1000;
+  const periodTrades = trades.filter(t => {
+    if (isAll) return true;
+    const ts = new Date((t.date || '') + ' ' + (t.time || '00:00')).getTime();
+    return ts >= cutoff;
+  });
+  const closed = periodTrades.filter(t => !t.isOpen);
+
+  const periodLabel = isAll ? 'Tüm Zamanlar' : reviewPeriod === 7 ? 'Son 7 Gün' : `Son ${reviewPeriod} Gün`;
+  const reportLabel = isAll ? 'Genel Rapor' : reviewPeriod === 7 ? 'Haftalık Rapor' : 'Aylık Rapor';
+
+  if (periodTrades.length === 0) {
+    el.innerHTML = `<div class="empty-state"><div class="icon">📊</div><h3>${periodLabel} için veri yok</h3><p>Trade kaydetmeye başla, özet burada belirir.</p></div>`;
+    return;
+  }
+
+  const wins = closed.filter(t => t.outcome === 'win').length;
+  const losses = closed.filter(t => t.outcome === 'loss').length;
+  const wr = closed.length > 0 ? (wins / closed.length * 100).toFixed(0) : 0;
+  const pnl = closed.reduce((s,t) => s + (t.pnl||0), 0);
+
+  // Most common mistake
+  const mistakeCount = {};
+  closed.forEach(t => (t.mistakes||[]).forEach(m => { if (m !== 'Hatasız') mistakeCount[m] = (mistakeCount[m]||0) + 1; }));
+  const topMistake = Object.entries(mistakeCount).sort((a,b) => b[1]-a[1])[0];
+
+  // Best setup
+  const setupPnl = {};
+  closed.forEach(t => {
+    const strats = Array.isArray(t.strategies) ? t.strategies : (t.strategy ? [t.strategy] : []);
+    strats.forEach(s => { setupPnl[s] = (setupPnl[s]||0) + (t.pnl||0); });
+  });
+  const bestSetup = Object.entries(setupPnl).sort((a,b) => b[1]-a[1])[0];
+  const worstSetup = Object.entries(setupPnl).sort((a,b) => a[1]-b[1])[0];
+
+  // Worst emotion
+  const emoPnl = {};
+  closed.forEach(t => { if (t.emotion) emoPnl[t.emotion] = (emoPnl[t.emotion]||0) + (t.pnl||0); });
+  const worstEmo = Object.entries(emoPnl).sort((a,b) => a[1]-b[1])[0];
+
+  // Plan compliance
+  const planFollowed = closed.filter(t => t.planCompliance === true).length;
+  const planRate = closed.length > 0 ? (planFollowed / closed.length * 100).toFixed(0) : 0;
+
+  // Daily distribution
+  const byDay = {};
+  periodTrades.forEach(t => { byDay[t.date] = (byDay[t.date]||0) + 1; });
+  const days = Object.entries(byDay).sort();
+
+  // Compute period days for overtrading check
+  const periodDays = isAll ? Math.max(1, days.length) : reviewPeriod;
+  const avgPerDay = periodTrades.length / periodDays;
+
+  el.innerHTML = `
+    <div style="margin-bottom:14px">
+      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1.5px;font-weight:700;margin-bottom:4px">${reportLabel}</div>
+      <div style="font-size:18px;font-weight:800">${periodLabel}</div>
+    </div>
+
+    <div class="analytics-grid">
+      <div class="analytics-card">
+        <div class="a-label">Trade Sayısı</div>
+        <div class="a-val">${periodTrades.length}</div>
+        <div class="a-sub">${closed.length} kapalı / ${periodTrades.length - closed.length} açık</div>
+      </div>
+      <div class="analytics-card">
+        <div class="a-label">Win Rate</div>
+        <div class="a-val ${wr >= 50 ? 'pos' : 'neg'}">${wr}%</div>
+        <div class="a-sub">${wins}W / ${losses}L</div>
+      </div>
+      <div class="analytics-card full">
+        <div class="a-label">Net P&L</div>
+        <div class="a-val ${pnl >= 0 ? 'pos' : 'neg'}">${pnl>=0?'+':''}$${pnl.toFixed(2)}</div>
+        <div class="a-sub">Plan uyumu: ${planRate}%</div>
+      </div>
+    </div>
+
+    ${topMistake ? `
+    <div class="analytics-card" style="margin-top:12px;border-color:var(--red)">
+      <div class="a-label" style="color:var(--red)">⚠️ En Sık Yapılan Hata</div>
+      <div style="font-size:18px;font-weight:700;margin-top:6px">${topMistake[0]}</div>
+      <div class="a-sub">${topMistake[1]} kez işaretledin — gelecek dönem için hedefin ne?</div>
+    </div>` : ''}
+
+    ${bestSetup ? `
+    <div class="analytics-card" style="margin-top:10px">
+      <div class="a-label" style="color:var(--green)">🏆 En Kârlı Setup</div>
+      <div style="font-size:16px;font-weight:700;margin-top:6px">${bestSetup[0]}</div>
+      <div class="a-sub" style="color:var(--green)">+$${bestSetup[1].toFixed(0)}</div>
+    </div>` : ''}
+
+    ${worstSetup && worstSetup[1] < 0 ? `
+    <div class="analytics-card" style="margin-top:10px">
+      <div class="a-label" style="color:var(--red)">🩸 En Zararlı Setup</div>
+      <div style="font-size:16px;font-weight:700;margin-top:6px">${worstSetup[0]}</div>
+      <div class="a-sub" style="color:var(--red)">$${worstSetup[1].toFixed(0)}</div>
+    </div>` : ''}
+
+    ${worstEmo && worstEmo[1] < 0 ? `
+    <div class="analytics-card" style="margin-top:10px">
+      <div class="a-label">🚨 Riskli Duygu Durumu</div>
+      <div style="font-size:16px;font-weight:700;margin-top:6px">${worstEmo[0]}</div>
+      <div class="a-sub" style="color:var(--red)">$${worstEmo[1].toFixed(0)} bu duygu durumunda</div>
+    </div>` : ''}
+
+    <div class="analytics-card full" style="margin-top:12px">
+      <div class="a-label">Günlük Aktivite</div>
+      <div style="margin-top:8px;max-height:240px;overflow-y:auto">
+        ${days.map(([d, n]) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="font-family:'Space Mono',monospace">${d}</span><span style="color:${n >= 3 ? 'var(--red)' : 'var(--muted)'}">${n} trade${n >= 3 ? ' ⚠️' : ''}</span></div>`).join('')}
+      </div>
+    </div>
+
+    <div class="analytics-card full" style="margin-top:12px;background:rgba(0,229,255,0.04);border-color:var(--accent)">
+      <div class="a-label" style="color:var(--accent)">💭 Dönem Çıkarımları</div>
+      <div style="margin-top:10px;font-size:13px;line-height:1.7;color:var(--text)">
+        ${pnl >= 0 ? '✓ Dönem pozitif kapandı.' : '✗ Dönem negatif kapandı — hatalarına bak.'}<br>
+        ${wr >= 50 ? '✓ Win rate ≥ %50.' : '✗ Win rate düşük — setup kalitesini sorgula.'}<br>
+        ${planRate >= 80 ? '✓ Plan uyumu yüksek.' : '✗ Plan uyumu düşük — disiplin sorunu.'}<br>
+        ${avgPerDay > 3 ? `✗ Günlük ${avgPerDay.toFixed(1)} trade ortalaması — overtrading.` : `✓ Trade sayısı makul (günlük ort. ${avgPerDay.toFixed(1)}).`}
+      </div>
+    </div>
+  `;
+}
+
+
+// Close any open modal when user presses back instead of leaving the page
+(function() {
+  let modalOpenInHistory = false;
+
+  // Override modal open functions to push history state
+  function pushModalState() {
+    if (!modalOpenInHistory) {
+      history.pushState({ modal: true }, '');
+      modalOpenInHistory = true;
+    }
+  }
+
+  function popModalState() {
+    if (modalOpenInHistory) {
+      modalOpenInHistory = false;
+      // Don't call history.back() here - already happening
+    }
+  }
+
+  // Watch for modal class changes
+  const overlays = ['modal-overlay', 'add-position-modal', 'partial-close-modal', 'checklist-modal'];
+  const observers = overlays.map(id => {
+    const el = document.getElementById(id);
+    if (!el) return null;
+    return new MutationObserver(() => {
+      if (el.classList.contains('open')) {
+        pushModalState();
+      }
+    });
+  });
+  observers.forEach((obs, i) => {
+    if (obs) {
+      const el = document.getElementById(overlays[i]);
+      obs.observe(el, { attributes: true, attributeFilter: ['class'] });
+    }
+  });
+
+  // Watch crop modal too
+  const cropModal = document.getElementById('crop-modal');
+  if (cropModal) {
+    new MutationObserver(() => {
+      if (cropModal.style.display !== 'none' && cropModal.style.display !== '') {
+        pushModalState();
+      }
+    }).observe(cropModal, { attributes: true, attributeFilter: ['style'] });
+  }
+
+  window.addEventListener('popstate', () => {
+    // Close all open modals
+    let closed = false;
+    overlays.forEach(id => {
+      const el = document.getElementById(id);
+      if (el && el.classList.contains('open')) {
+        el.classList.remove('open');
+        closed = true;
+      }
+    });
+    if (cropModal && cropModal.style.display === 'flex') {
+      cropModal.style.display = 'none';
+      if (typeof cropperInstance !== 'undefined' && cropperInstance) {
+        cropperInstance.destroy();
+        cropperInstance = null;
+      }
+      closed = true;
+    }
+    if (closed) {
+      activeCloseId = null;
+      activeAddPositionId = null;
+      activePartialCloseId = null;
+      window.CLOSE_ID = null;
+    }
+    modalOpenInHistory = false;
+  });
+})();
+
+init();
+</script>
+</body>
+</html>
