@@ -7,12 +7,14 @@
 //    src/legacy/expose-globals.js bunları window'a açar.
 // Kart 4, adım 1: paylaşılan üst düzey değişkenler (trades, cloud, form/kapanış/görsel/pozisyon
 // durumu) src/state/store.js'e taşındı; buradaki yeniden atamalar setX(...) çağrısına çevrildi.
-// Kalan modüllere bölme Kart 4'ün sonraki adımlarında.
+// Adım 2: typeof cloud / cloudSchedulePush / checkLiveRiskWarnings / cropperInstance korumaları
+// kaldırıldı (bulut push'u sync/push-hook.js kaydıyla). Kalan bölme sonraki adımlarda.
 
 import {
   trades, cloud, selectedDir, selectedTradeStatus, entryOutcome, entryPnl, selectedPlan, selectedSetupQuality, selectedMistakes, screenshotData, editingTradeId, inlineReview, inlineMistakes, inlineCloseScreenshotData, cropperInstance, closeScreenshotData, activeAddPositionId, activePartialCloseId,
   setTrades, setSelectedDir, setSelectedTradeStatus, setEntryOutcome, setEntryPnl, setSelectedOutcome, setSelectedPlan, setSelectedSetupQuality, setSelectedMistakes, setScreenshotData, setEditingTradeId, setActiveCloseId, setInlineReviewState, setInlineMistakes, setInlineCloseScreenshotData, setCropperInstance, setCloseScreenshotData, setActiveAddPositionId, setActivePartialCloseId,
 } from '../state/store.js';
+import { registerCloudPush, requestCloudPush } from '../sync/push-hook.js';
 
 // ════════════════════════ (eski satır içi script #1: bulut) ════════════════════════
 // ══════════════════════════════════════════════════════════════
@@ -266,6 +268,8 @@ function cloudSchedulePush() {
   clearTimeout(cloud.pushTimer);
   cloud.pushTimer = setTimeout(cloudPush, 1200);
 }
+// saveData() bunu requestCloudPush() ile çağırır (bkz. sync/push-hook.js).
+registerCloudPush(cloudSchedulePush);
 
 function cloudSyncNow() {
   if (!cloud.user) return;
@@ -1189,7 +1193,7 @@ function recalc() {
 
   box.className = 'calc-box has-data';
   box.innerHTML = rows.map(r => `<div class="calc-row"><span class="calc-key">${r.k}</span><span class="calc-val ${r.c||''}">${r.v}</span></div>`).join('');
-  if (typeof checkLiveRiskWarnings === 'function') checkLiveRiskWarnings();
+  checkLiveRiskWarnings();
 }
 
 // ── SAVE ──
@@ -2236,7 +2240,7 @@ function exportToExcel() {
 }
 
 function resetAllData() {
-  const cloudWarn = (typeof cloud !== 'undefined' && cloud.user) ? '\n\n⚠️ Bulut hesabındaki veriler de silinir — tüm cihazlardan kaybolur!' : '';
+  const cloudWarn = cloud.user ? '\n\n⚠️ Bulut hesabındaki veriler de silinir — tüm cihazlardan kaybolur!' : '';
   if (confirm('Tüm işlemleri silmek istediğine emin misin? Bu işlem geri alınamaz.' + cloudWarn)) {
     setTrades([]);
     saveData();
@@ -2266,7 +2270,7 @@ function saveData() {
     console.error('[saveData] IndexedDB failed:', err);
     showToast(`⚠️ Kaydedilemedi: ${err.name || err.message || 'Hata'}`, 'err');
   }).finally(() => _pendingSaves--);
-  if (typeof cloudSchedulePush === 'function') cloudSchedulePush();
+  requestCloudPush();
   return { ok: true }; // Optimistic - IndexedDB rarely fails
 }
 
@@ -2768,7 +2772,7 @@ function renderReview() {
     });
     if (cropModal && cropModal.style.display === 'flex') {
       cropModal.style.display = 'none';
-      if (typeof cropperInstance !== 'undefined' && cropperInstance) {
+      if (cropperInstance) {
         cropperInstance.destroy();
         setCropperInstance(null);
       }
