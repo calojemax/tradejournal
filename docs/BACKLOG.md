@@ -36,8 +36,8 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-01 | Vite iskeleti (package.json, vite.config, `base` ikili yapı), mevcut index.html'i değişmeden derleyip aynı çıktıyı almak — dist/ kaynakla bayt bayt aynı, 52/52 (Kart 2) | MW | 0,5 | A1-06 | ✅ |
 | A2-02 | Playwright altyapısı + Firebase taklidi + P0 duman testleri — 52 test yeşil (Kart 1, c0e557b); kalan: taklit bulutlu Dalga 2 (TR-191..198) | TK | 1,5 | A1-04 | ✅ |
 | A2-03 | CSS'i `src/styles/` altına ayırma + tek legacy modül ve window köprüsü (Kart 3; JS/CSS dist/index.html'e gömülü, 52/52) | MW | 0,5 | A2-01 | ✅ |
-| A2-22 | `tests/hotfix/*` betiklerini Playwright takımına taşıma (Kart 3 sonrası derlenmemiş index.html ile çalışmıyorlar) + taklit bulutlu Dalga 2 (TR-191..198) + çıkışta gönderilmemiş veri uyarısı testi | TK | 1 | A2-03 | 🟦 |
-| A2-04 | JS'i modüllere bölme (state, storage, trades, images, review, analytics, export, ui) — inline `onclick` için geçici `window` köprüsü | MW | 3 | A2-03 | 🟦 |
+| A2-22 | Acil düzeltme testleri Playwright takımına taşındı + Dalga 2 (TR-191..198); takım 83 test | TK | 1 | A2-03 | ✅ |
+| A2-04 | JS'i modüllere bölme — 43 modül, durum deposu (src/state/store.js), döngüsel import yok, 4 ölü fonksiyon silindi (Kart 4) | MW | 3 | A2-03 | ✅ |
 | A2-05 | CDN kütüphanelerini npm'e alma: Cropper 1.6.1, SheetJS (resmi tarball), fontlar (@fontsource); xlsx/cropper lazy-load | MW | 1 | A2-04 | ⬜ |
 | A2-06 | Firebase'i npm paketine alma (önce compat, sonra modüler — ayrı commit) | MW + KV | 1,5 | A2-04 | ⬜ |
 | A2-07 | Service worker'ı derlemeye uyarlama (önbellek adı sürümü, eski `tradelog-v2` temizliği) | MW | 0,5 | A2-05 | ⬜ |
@@ -54,7 +54,10 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-18 | Firestore kalıcı önbellek + artımlı senkron (her açılışta tüm koleksiyon iniyor, kota riski) | KV | 1 | A2-06 | ⬜ |
 | A2-19 | manifest `start_url`/`scope` düzeltmesi, eksik `screenshots/` | MW | 0,25 | A2-01 | ⬜ |
 | A2-20 | Pages kaynağını "branch"ten Actions'a çevirme hazırlığı (CEO onayı + repo ayarı gerekir, main'e dokunur) | MW + CEO | 0,5 | A2-09 | ⛔ |
-| A2-23 | [Önceden var olan sorun] "Build TradeLog APK": kök neden setup-android@v3'ün artık sunulmayan 'tools' paketini istemesi. Onarım apk-inceleme dalında (fb87e6e, rapor 20192e5); CI koşusu 51284410058 başarılı, TradeLog-APK oluştu. main'e alınması CEO onayı bekliyor | MOB | 0,5 | — | ✅ |
+| A2-23 | [Önceden var olan sorun] "Build TradeLog APK": kök neden setup-android@v3'ün artık sunulmayan 'tools' paketini istemesi. Onarım apk-inceleme dalında (fb87e6e) ve app-store'da (c5b3a0d); CI koşusu 51284410058 başarılı, TradeLog-APK oluştu. main'e alınması CEO onayı bekliyor | MOB | 0,5 | — | ✅ |
+| A2-24 | Aday hata (G-37): çevrimdışıyken yapılacak iş yoksa cloudPush durumu "✓ Senkronize" gösteriyor (TR-198 dalgalanmasının kökü) | KV | 0,25 | A2-04 | ⬜ |
+| A2-25 | Kod temizliği: `activeCloseId`/`window.CLOSE_ID` çift kaynağı; ölü değişkenler (selectedOutcome, selectedEmotion, dbReady, dirMovePct, eMap); saveData yorum düzeltmesi | MW | 0,25 | A2-04 | ⬜ |
+| A2-26 | Test altyapısı: paralel worktree'lerde port çakışması — her koşuya ayrı PORT, yerelde reuseExistingServer kapatma | TK | 0,1 | — | ⬜ |
 | A2-13 | Aşama 2 raporu, CEO onayı | Patron | 0,25 | A2-12, A2-14..A2-19 | ⬜ |
 
 ## Aşama 3 — Capacitor ve Android
