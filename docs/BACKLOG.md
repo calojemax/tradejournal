@@ -44,23 +44,24 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-08 | localStorage/IndexedDB anahtar uyumluluk testi (eski veriyle açılış) | TK | 0,5 | A2-04 | ⬜ |
 | A2-09 | GitHub Actions: build + test + Pages önizleme (main'e dokunmadan) | MW | 0,5 | A2-01 | 🟦 |
 | A2-10 | Firestore/Storage kurallarını repoya ekleme (`firestore.rules`, `firebase.json`) — konsoldaki mevcut kuralla karşılaştırma | KV | 0,5 | A1-05, CEO girdisi | ⬜ |
-| A2-11 | Görsel boyut sınırı/sıkıştırma sertleştirmesi (1 MiB riskine ara önlem) | KV | 0,5 | A2-04 | ⬜ |
+| A2-11 | Görsel boyut sınırı/sıkıştırma sertleştirmesi (1 MiB riskine ara önlem) | KV | 0,5 | A2-04 | ✅ |
 | A2-12 | Tam regresyon koşusu ve Aşama 2 test raporu | TK | 1 | A2-03..A2-11, A2-14..A2-19 | ⬜ |
 | A2-14 | Hesap değiştirmede veri sızıntısı (G-19 / Firebase P0) — acil düzeltme `hotfix-p0` (83a7cd3); main'e alındı 2026-12-23 (8e2fdd9, CEO onayıyla), Pages dağıtımı başarılı | KV | 1 | — | 🟦 |
-| A2-15 | P&L hataları G-01/G-03/G-04/G-05 — acil düzeltme `hotfix-p0` (bda35a7..db4d7cc); kalanlar: G-02, giriş/büyüklük değişiminde yeniden hesap, TR-066 | MW + TK | 1,5 | — | 🟦 |
+| A2-15 | P&L hataları G-01/03/04/05 (acil düzeltme, main'de) + G-02 ve giriş/büyüklük değişiminde yeniden hesap (Kart 6) | MW + TK | 1,5 | — | ✅ |
 | A2-21 | Eski bozuk kayıtlar için "P&L'i yeniden hesapla" aracı (önizlemeli, onaylı) + sızan kayıt tespit önerisi | MW + KV | 1 | A2-15 | ⬜ |
-| A2-16 | Yerel görsel orijinalinin bulut küçültmesiyle ezilmesi (G-17) | KV | 0,5 | A2-04 | ⬜ |
-| A2-17 | XSS: kaçışsız `innerHTML` (G-13), bozuk `tradelog_v3` ile açılmama (G-15), IndexedDB boşken eski veri dönmesi (G-14) | MW | 1 | A2-04 | ⬜ |
+| A2-16 | Yerel görsel orijinalinin bulut küçültmesiyle ezilmesi (G-17) — düzeltildi; yeni anahtar `tradelog_fit_{uid}` (Kart 6) | KV | 0,5 | A2-04 | ✅ |
+| A2-17 | XSS (G-13), bozuk `tradelog_v3` ile açılmama (G-15), IndexedDB boşken eski veri dönmesi (G-14) — düzeltildi (Kart 6) | MW | 1 | A2-04 | ✅ |
 | A2-18 | Firestore kalıcı önbellek + artımlı senkron (her açılışta tüm koleksiyon iniyor, kota riski) | KV | 1 | A2-06 | ⬜ |
 | A2-19 | manifest `start_url`/`scope` düzeltmesi, eksik `screenshots/` | MW | 0,25 | A2-01 | ⬜ |
 | A2-20 | Pages kaynağını "branch"ten Actions'a çevirme hazırlığı (CEO onayı + repo ayarı gerekir, main'e dokunur) | MW + CEO | 0,5 | A2-09 | ⛔ |
 | A2-23 | [Önceden var olan sorun] "Build TradeLog APK": kök neden setup-android@v3'ün artık sunulmayan 'tools' paketini istemesi. Onarım apk-inceleme dalında (fb87e6e) ve app-store'da (c5b3a0d); CI koşusu 51284410058 başarılı, TradeLog-APK oluştu. main'e alınması CEO onayı bekliyor | MOB | 0,5 | — | ✅ |
-| A2-24 | Aday hata (G-37): çevrimdışıyken yapılacak iş yoksa cloudPush durumu "✓ Senkronize" gösteriyor (TR-198 dalgalanmasının kökü) | KV | 0,25 | A2-04 | ⬜ |
+| A2-24 | Aday hata (G-37): çevrimdışıyken yapılacak iş yoksa cloudPush durumu "✓ Senkronize" gösteriyor (TR-198 dalgalanmasının kökü) | KV | 0,25 | A2-04 | ✅ |
 | A2-25 | Kod temizliği: `activeCloseId`/`window.CLOSE_ID` çift kaynağı; ölü değişkenler (selectedOutcome, selectedEmotion, dbReady, dirMovePct, eMap); saveData yorum düzeltmesi | MW | 0,25 | A2-04 | ⬜ |
 | A2-26 | Test altyapısı: paralel worktree'lerde port çakışması — her koşuya ayrı PORT, yerelde reuseExistingServer kapatma | TK | 0,1 | — | ⬜ |
-| A2-27 | TR-066 ürün kararı (CEO, 2026-12-23): kalandan büyük kısmi çıkış → uyar ve engelle, soru sorma; birim ($/lot) teyidi CEO'da | KV | 0,25 | A2-04 | 🟦 |
-| A2-28 | G-20 / TR-157 ürün kararı (CEO, 2026-12-23): girişsiz kullanıcıya JSON yedek (aynı biçim, geri yüklenebilir) | KV | 0,25 | A2-04 | 🟦 |
+| A2-27 | TR-066 ürün kararı (CEO, 2026-12-23): kalandan büyük kısmi çıkış → uyar ve engelle, soru sorma; birim ($/lot) teyidi CEO'da | KV | 0,25 | A2-04 | ✅ |
+| A2-28 | G-20 / TR-157 ürün kararı (CEO, 2026-12-23): girişsiz kullanıcıya JSON yedek (aynı biçim, geri yüklenebilir) | KV | 0,25 | A2-04 | ✅ |
 | A2-29 | SheetJS 0.18.5 bilinen açıklar (CVE-2023-30533, CVE-2024-22363; uygulama yalnızca yazıyor, risk düşük): resmi tarball ile yükseltme kararı — cdn.sheetjs.com bu ortamdan erişilemiyor | MW + CEO | 0,5 | A2-05 | ⬜ |
+| A2-30 | Ürün kararı gerekli: kısmi çıkışlı işlemde giriş fiyatı düzenlenince eski kısmi P&L'ler eski girişe göre kalıyor | CEO | — | — | ⬜ |
 | A2-13 | Aşama 2 raporu, CEO onayı | Patron | 0,25 | A2-12, A2-14..A2-19 | ⬜ |
 
 ## Aşama 3 — Capacitor ve Android
