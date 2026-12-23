@@ -26,12 +26,53 @@ export ADB ANDROID_PAKET="$PAKET"
 
 test -f "$APK" || { echo "::error::APK yok: $APK"; exit 1; }
 
-"$ADB" wait-for-device
-for _ in $(seq 1 90); do
-  [ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break
-  sleep 2
-done
-[ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = "1" ] || { echo "::error::emülatör açılmadı"; exit 1; }
+# ── Cihaz hazırlığı (Kart 3.8, 2. CI koşusu: kurulumda "adb: failed to run abb_exec. Error: device offline") ──
+# Emülatör eylemi "booted" dedikten sonra adb bağlantısı kısa süre "offline"a düşebiliyor (ilk koşuda geçti,
+# ikincide düştü: yarış). Her adb adımından önce cihazın gerçekten hazır olduğu yoklanır; offline'da
+# `adb reconnect offline` ile bağlantı yenilenir; kurulum sınırlı sayıda yeniden denenir.
+# Zaman aşımları (gerekçe): açılış zaten eylemde tamamlandı (~40-50 s); burada yalnızca bağlantı kopmasının
+# toparlanması beklenir. wait-for-device 60 s (yeniden bağlanma normalde birkaç saniye), boot_completed ve
+# paket yöneticisi 120 s (sistem sunucusu yeniden başlarsa), kararlılık 3 ardışık başarılı yoklama,
+# kurulum denemesi başına 180 s (APK ~birkaç MB; ilk koşuda 3 s sürdü, dex2oat yavaşlığına pay), en fazla 3 deneme.
+adb_cevap() { timeout 15 "$ADB" shell "$@" 2>/dev/null | tr -d '\r'; }
+
+cihaz_hazir_bekle() {
+  local bitis=$(( $(date +%s) + 120 )) ardisik=0
+  if ! timeout 60 "$ADB" wait-for-device; then
+    echo "wait-for-device zaman aşımı; adb reconnect offline"
+    "$ADB" reconnect offline || true
+    timeout 60 "$ADB" wait-for-device || return 1
+  fi
+  while [ "$(date +%s)" -lt "$bitis" ]; do
+    if [ "$(adb_cevap getprop sys.boot_completed)" = "1" ] && [[ "$(adb_cevap pm path android)" == package:* ]]; then
+      ardisik=$(( ardisik + 1 ))
+      [ "$ardisik" -ge 3 ] && return 0
+    else
+      ardisik=0
+      if [[ "$("$ADB" get-state 2>&1 || true)" == *offline* ]]; then
+        echo "cihaz offline; adb reconnect offline"
+        "$ADB" reconnect offline || true
+        timeout 60 "$ADB" wait-for-device || true
+      fi
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+apk_kur() {
+  local deneme
+  for deneme in 1 2 3; do
+    cihaz_hazir_bekle || { echo "::warning::cihaz hazır değil (deneme $deneme)"; continue; }
+    if timeout 180 "$ADB" install -r -t "$APK"; then return 0; fi
+    echo "::warning::APK kurulumu başarısız (deneme $deneme/3); bağlantı yenileniyor"
+    "$ADB" reconnect offline || true
+    sleep 5
+  done
+  return 1
+}
+
+cihaz_hazir_bekle || { echo "::error::emülatör hazır değil (boot_completed / paket yöneticisi / adb bağlantısı)"; "$ADB" devices -l || true; exit 1; }
 
 # İnternet kapalı (uçak modu). Komut yoksa uyarı: testler istekleri yine de kaydeder ve A-05 denetler.
 "$ADB" shell cmd connectivity airplane-mode enable || echo "::warning::uçak modu açılamadı; ağ yalnızca gözlemleniyor"
@@ -43,14 +84,17 @@ done
   echo "Uçak modu: $("$ADB" shell settings get global airplane_mode_on | tr -d '\r')"
 } | tee "$OUT/cihaz.txt"
 
+# Uçak modu geçişi adb bağlantısını kısa süre etkileyebilir: kurulum apk_kur içinde hazır olma yoklamasından sonra.
+t0=$(date +%s)
+apk_kur || { echo "::error::APK 3 denemede kurulamadı"; "$ADB" devices -l || true; exit 1; }
+echo "Kurulum: $(( $(date +%s) - t0 )) s" | tee -a "$OUT/cihaz.txt"
+
+# logcat kurulumdan sonra başlar (bağlantı koparsa yarım kalan logcat süreci kurulumu etkilemesin)
+cihaz_hazir_bekle || { echo "::error::kurulumdan sonra cihaz hazır değil"; exit 1; }
 "$ADB" logcat -c || true
 "$ADB" logcat -v time > "$OUT/logcat.txt" 2>&1 &
 LOGCAT_PID=$!
 trap 'kill "$LOGCAT_PID" 2>/dev/null || true' EXIT
-
-t0=$(date +%s)
-"$ADB" install -r -t "$APK"
-echo "Kurulum: $(( $(date +%s) - t0 )) s" | tee -a "$OUT/cihaz.txt"
 
 t1=$(date +%s)
 set +e
