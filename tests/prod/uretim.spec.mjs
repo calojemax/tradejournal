@@ -133,8 +133,8 @@ test('GİRİŞ, Firebase sunucularına erişilemezken: hata bildirimi, çökme y
   await waitReady(page);
   await page.click('#sync-btn');
   // Popup/iframe için gereken Google betiği (apis.google.com) kesilir → SDK hata döner, uygulama toast gösterir.
-  // G-40: metin "⚠️ Giriş hatası: auth/internal-error" (anlaşılır değil); burada yalnızca çökme olmadığı doğrulanır.
-  await expect(page.locator('#toast')).toContainText('⚠️ Giriş hatası');
+  // G-40 (kapandı): önceden "⚠️ Giriş hatası: auth/internal-error"; şimdi anlaşılır Türkçe metin.
+  await expect(page.locator('#toast')).toHaveText('⚠️ Giriş sunucusuna ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.');
   expect(await page.evaluate(() => cloud.user)).toBeNull();
   await expect(page.locator('#sync-btn')).toHaveText('☁ GİRİŞ');
   await addOpenTrade(page, { symbol: 'XRP', entry: 2 });
@@ -146,6 +146,24 @@ test('GİRİŞ, Firebase sunucularına erişilemezken: hata bildirimi, çökme y
   expect(await rejections(page)).toEqual([]);
   // Konsoldaki hatalar yalnızca kesilen istek ve uygulamanın kendi [cloud] günlüğü
   expect(errors.console.filter(m => !/ERR_INTERNET_DISCONNECTED|^\[cloud\] sign-in/.test(m))).toEqual([]);
+});
+
+test('G-40 GİRİŞ, tarayıcı çevrimdışıyken (navigator.onLine false): "İnternet bağlantısı yok" mesajı, çökme yok', async ({ page, context, net, errors }) => {
+  await page.goto('./');
+  await waitReady(page);
+  await context.setOffline(true);
+  expect(await page.evaluate(() => navigator.onLine)).toBe(false);
+  await page.click('#sync-btn');
+  await expect(page.locator('#toast')).toHaveText('⚠️ İnternet bağlantısı yok. Bağlanınca tekrar dene.');
+  expect(await page.evaluate(() => cloud.user)).toBeNull();
+  await expect(page.locator('#sync-btn')).toHaveText('☁ GİRİŞ');
+  await addOpenTrade(page, { symbol: 'XRP', entry: 2 });
+  await expectToast(page, '⏳ Açık pozisyon kaydedildi!');
+  expect(hosts(net.blocked).every(h => /(^|\.)(google|googleapis|gstatic|firebaseapp)\.com$/.test(h)), hosts(net.blocked).join(',')).toBe(true);
+  expect(errors.page).toEqual([]);
+  expect(await rejections(page)).toEqual([]);
+  expect(errors.console.filter(m => !/ERR_INTERNET_DISCONNECTED|^\[cloud\] sign-in/.test(m))).toEqual([]);
+  await context.setOffline(false);
 });
 
 test('kalıcı (sahte) oturumla açılış, Firebase sunucuları kesik: SDK jeton yenilemeyi/Firestore bağlantısını dener, uygulama çökmez', async ({ page, net, errors }) => {

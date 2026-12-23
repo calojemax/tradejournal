@@ -161,9 +161,19 @@ export function cloudSignIn() {
       cloud.auth.signInWithRedirect(provider);
     } else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
       console.error('[cloud] sign-in', e);
-      showToast('⚠️ Giriş hatası: ' + (e.code || e.message), 'err');
+      showToast(signInErrorMessage(e), 'err');
     }
   });
+}
+
+// G-40: giriş hatasını anlaşılır Türkçe metne çevirir. İnternet yokken gerçek SDK 'auth/network-request-failed'
+// ya da (Google betiği yüklenemeyince) 'auth/internal-error' döner. Bilinmeyen hatalarda kod parantez içinde kalır.
+export function signInErrorMessage(e) {
+  const code = (e && (e.code || e.message)) || 'bilinmeyen hata';
+  if (!navigator.onLine || code === 'auth/network-request-failed') return '⚠️ İnternet bağlantısı yok. Bağlanınca tekrar dene.';
+  if (code === 'auth/internal-error') return '⚠️ Giriş sunucusuna ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.';
+  if (code === 'auth/too-many-requests') return '⚠️ Çok fazla giriş denemesi. Biraz bekleyip tekrar dene.';
+  return `⚠️ Giriş yapılamadı. Tekrar dene. (${code})`;
 }
 
 // Yerel görünümü boşalt (hesap verisi kendi bulutunda durur). Eski tradelog_v3 de silinir;
