@@ -15,7 +15,8 @@ const IMG_TARGETS = [
 ];
 let lastImageTarget = null;
 
-function feedImageToInput(inputId, blob) {
+// Kart 3.3: yerel kamera/galeri sonucu da (native-picker.js) bu yoldan kırpma akışına girer.
+export function feedImageToInput(inputId, blob) {
   const input = document.getElementById(inputId);
   if (!input || !blob) return;
   const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
