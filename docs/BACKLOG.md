@@ -87,7 +87,8 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A3-14 | İki istemci aynı buluta yazınca çakışma riskleri (Ç1–Ç8; `_u` gönderim anında konuyor, çevrimdışı düzenleme ezilebilir, silinen işlem geri gelebilir) — iyileştirme kartı açılsın mı (CEO), emülatörde iki istemci testi | KV + TK | 1,5 | A3-03 | ⬜ |
 | A3-15 | Firebase tembel yükleme: girişsiz ilk yük 221→35 KB gzip; Firestore yalnızca oturum açıkken; build uyarısız | KV | 0,5 | A3-03 | ✅ |
 | A3-16 | G-31 iOS/eski Safari tarih ayrıştırma + G-09 yerel "bugün" düzeltildi (src/lib/date.js); saklanan biçim aynı, göç yok | MW | 0,5 | — | ✅ |
-| A3-17 | Canlı görsel düzeltmesinin (hotfix-gorsel 214d790/cf94587) yeni yapıya portu: Cropper yoksa kırpmadan kaydetme yedek yolu + onerror mesajı (Cropper npm/SW kısmı Kart 5'te zaten var) | MW | 0,25 | — | ⬜ |
+| A3-17 | Canlı görsel düzeltmesinin (main cf94587: vendor Cropper, Cropper yoksa kırpmadan kaydetme yedek yolu, try/catch, onload src'den önce, "kırpılmadan eklendi" ve onerror mesajları) yeni yapıya portu (Cropper npm/SW kısmı Kart 5'te var) | MW | 0,25 | A3-18 | ⬜ |
+| A3-19 | Görsel açılamadığında (onerror) kırpma penceresini de kapat (canlıda ve yeni yapıda; canlı için CEO onayı) | MW | 0,1 | — | ⬜ |
 | A3-18 | Ayrıştırma: mağaza uygulamasını ayrı repoya (`calojemax/tradelog-app`, private) taşıma — CEO repoyu açıp erişim verecek; plan docs/raporlar/ayristirma-plani.md | Patron + CEO | 0,5 | — | ⛔ |
 | A3-12 | Aşama 3 raporu, CEO onayı | Patron | 0,25 | A3-10 | ⬜ |
 
