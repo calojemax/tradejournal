@@ -192,6 +192,12 @@
     letter-spacing: 0.4px; cursor: pointer; color: var(--muted); background: var(--surface2);
     border: none; font-family: 'Syne', sans-serif; text-transform: uppercase; line-height: 1.3;
   }
+  .five-toggle .ft-btns { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .five-toggle .t3-btn { font-size: 14px; padding: 9px 2px; }
+  .five-toggle .scale-legend { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 5px; font-size: 10px; line-height: 1.4; color: var(--muted); }
+  .five-toggle .scale-legend span { white-space: nowrap; }
+  .five-toggle .scale-legend b { color: var(--text); }
+  .five-toggle .scale-current { margin-top: 3px; font-size: 11px; color: var(--accent); min-height: 14px; }
   .t3-btn.active-yes { background: var(--green); color: var(--bg); }
   .t3-btn.active-no { background: var(--red); color: var(--text); }
   .t3-btn.active-partial { background: var(--orange); color: var(--bg); }
@@ -660,29 +666,17 @@
 
           <div class="form-group" style="margin-bottom:11px">
             <label>Aynı setup tekrar gelse alır mıydın?</label>
-            <div class="three-toggle">
-              <button type="button" class="t3-btn" id="irq-again-yes" onclick="setInlineReview('again','yes',true)">✓ Kesinlikle</button>
-              <button type="button" class="t3-btn" id="irq-again-partial" onclick="setInlineReview('again','partial',true)">~ Belki</button>
-              <button type="button" class="t3-btn" id="irq-again-no" onclick="setInlineReview('again','no',true)">✗ Hayır</button>
-            </div>
+            <div class="five-toggle" id="irq-again-group" data-prefix="irq" data-key="again" data-fn="setInlineReview"></div>
           </div>
 
           <div class="form-group" style="margin-bottom:11px">
             <label>Çıkış zamanlaması nasıldı?</label>
-            <div class="three-toggle">
-              <button type="button" class="t3-btn" id="irq-exit-early" onclick="setInlineReview('exit','early',true)">Erken çıktım</button>
-              <button type="button" class="t3-btn" id="irq-exit-right" onclick="setInlineReview('exit','right',true)">Doğru zamanlama</button>
-              <button type="button" class="t3-btn" id="irq-exit-late" onclick="setInlineReview('exit','late',true)">Geç kaldım</button>
-            </div>
+            <div class="five-toggle" id="irq-exit-group" data-prefix="irq" data-key="exit" data-fn="setInlineReview"></div>
           </div>
 
           <div class="form-group" style="margin-bottom:11px">
             <label>Planıma ne kadar uydum?</label>
-            <div class="three-toggle">
-              <button type="button" class="t3-btn" id="irq-plan-yes" onclick="setInlineReview('plan','yes',true)">✓ Tam uydum</button>
-              <button type="button" class="t3-btn" id="irq-plan-partial" onclick="setInlineReview('plan','partial',true)">~ Kısmen</button>
-              <button type="button" class="t3-btn" id="irq-plan-no" onclick="setInlineReview('plan','no',true)">✗ Plansız</button>
-            </div>
+            <div class="five-toggle" id="irq-plan-group" data-prefix="irq" data-key="plan" data-fn="setInlineReview"></div>
           </div>
 
           <div class="form-group" style="margin-bottom:11px">
@@ -894,29 +888,17 @@
 
       <div class="form-group" style="margin-bottom:11px">
         <label>Aynı setup tekrar gelse alır mıydın?</label>
-        <div class="three-toggle">
-          <button class="t3-btn" id="rq-again-yes" onclick="setReview('again','yes',true)">✓ Kesinlikle</button>
-          <button class="t3-btn" id="rq-again-partial" onclick="setReview('again','partial',true)">~ Belki</button>
-          <button class="t3-btn" id="rq-again-no" onclick="setReview('again','no',true)">✗ Hayır</button>
-        </div>
+        <div class="five-toggle" id="rq-again-group" data-prefix="rq" data-key="again" data-fn="setReview"></div>
       </div>
 
       <div class="form-group" style="margin-bottom:11px">
         <label>Çıkış zamanlaması nasıldı?</label>
-        <div class="three-toggle">
-          <button class="t3-btn" id="rq-exit-early" onclick="setReview('exit','early',true)">Erken çıktım</button>
-          <button class="t3-btn" id="rq-exit-right" onclick="setReview('exit','right',true)">Doğru zamanlama</button>
-          <button class="t3-btn" id="rq-exit-late" onclick="setReview('exit','late',true)">Geç kaldım</button>
-        </div>
+        <div class="five-toggle" id="rq-exit-group" data-prefix="rq" data-key="exit" data-fn="setReview"></div>
       </div>
 
       <div class="form-group" style="margin-bottom:11px">
         <label>Planıma ne kadar uydum?</label>
-        <div class="three-toggle">
-          <button class="t3-btn" id="rq-plan-yes" onclick="setReview('plan','yes',true)">✓ Tam uydum</button>
-          <button class="t3-btn" id="rq-plan-partial" onclick="setReview('plan','partial',true)">~ Kısmen</button>
-          <button class="t3-btn" id="rq-plan-no" onclick="setReview('plan','no',true)">✗ Plansız</button>
-        </div>
+        <div class="five-toggle" id="rq-plan-group" data-prefix="rq" data-key="plan" data-fn="setReview"></div>
       </div>
 
       <div class="form-group" style="margin-bottom:11px">
@@ -1648,15 +1630,61 @@ let inlineReview = { again: null, exit: null, plan: null };
 let inlineMistakes = [];
 let inlineCloseScreenshotData = null;
 
-function setInlineReview(key, val, fromUser) {
-  if (fromUser && inlineReview[key] === val) val = null; // tekrar dokununca seçim kalkar
-  inlineReview[key] = val;
-  const cls = { yes:'active-yes', no:'active-no', partial:'active-partial', early:'active-no', right:'active-yes', late:'active-partial' };
-  const groups = { again:['yes','partial','no'], exit:['early','right','late'], plan:['yes','partial','no'] };
-  groups[key].forEach(v => {
-    const el = document.getElementById(`irq-${key}-${v}`);
-    if (el) el.className = 't3-btn' + (v === val ? ' ' + cls[v] : '');
+// ── KAPANIŞ DEĞERLENDİRMESİ: 1–5 ölçek ──
+// Kayıt: aynı alanlara (review.again/exit/plan) sayı 1–5. Eski metin değerleri ('yes','early' …)
+// olduğu gibi okunur ve eski etiketiyle gösterilir; kullanıcı dokunmadıkça dönüştürülmez.
+const REVIEW_SCALES = {
+  again: { labels: ['', 'Kesinlikle almazdım', 'Muhtemelen almazdım', 'Kararsızım', 'Muhtemelen alırdım', 'Kesinlikle alırdım'],
+           legacy: { yes: 5, partial: 3, no: 1 }, legacyLabel: { yes: 'Kesinlikle alırdım', partial: 'Belki alırdım', no: 'Almazdım' } },
+  // Çıkış zamanlaması yön bilgisi taşır: 3 = ideal, 1-2 erken, 4-5 geç (iki uçlu ölçek)
+  exit:  { labels: ['', 'Çok erken', 'Biraz erken', 'Tam zamanında', 'Biraz geç', 'Çok geç'], bipolar: true,
+           legacy: { early: 2, right: 3, late: 4 }, legacyLabel: { early: 'Erken çıktım', right: 'Doğru zamanlama', late: 'Geç kaldım' } },
+  plan:  { labels: ['', 'Hiç uymadım', 'Az uydum', 'Kısmen uydum', 'Büyük ölçüde uydum', 'Tam uydum'],
+           legacy: { yes: 5, partial: 3, no: 1 }, legacyLabel: { yes: 'Tam uydum', partial: 'Kısmen uydum', no: 'Plansız girişti' } },
+};
+// Değeri 1–5 puana çevirir (sayı ya da eski metin); bilinmiyorsa null
+function reviewScore(key, val) {
+  const sc = REVIEW_SCALES[key];
+  if (!sc || val == null || val === '') return null;
+  const n = Number(val);
+  if (Number.isInteger(n) && n >= 1 && n <= 5) return n;
+  return sc.legacy[val] || null;
+}
+function reviewLabel(key, val) {
+  const sc = REVIEW_SCALES[key];
+  if (!sc || val == null || val === '') return '';
+  if (typeof val === 'string' && sc.legacyLabel[val]) return sc.legacyLabel[val];
+  const n = reviewScore(key, val);
+  return n ? `${n}/5 · ${sc.labels[n]}` : String(val);
+}
+function reviewClass(key, n) {
+  if (REVIEW_SCALES[key].bipolar) return n === 3 ? 'active-yes' : (n === 2 || n === 4) ? 'active-partial' : 'active-no';
+  return n >= 4 ? 'active-yes' : n === 3 ? 'active-partial' : 'active-no';
+}
+function renderReviewScales() {
+  document.querySelectorAll('.five-toggle').forEach(g => {
+    const { prefix, key, fn } = g.dataset;
+    const sc = REVIEW_SCALES[key];
+    g.innerHTML = `<div class="ft-btns">${[1, 2, 3, 4, 5].map(n =>
+      `<button type="button" class="t3-btn" id="${prefix}-${key}-${n}" title="${sc.labels[n]}" aria-label="${n}: ${sc.labels[n]}" onclick="${fn}('${key}',${n},true)">${n}</button>`).join('')}</div>
+      <div class="scale-legend">${[1, 2, 3, 4, 5].map(n => `<span><b>${n}</b> = ${sc.labels[n]}</span>`).join('')}</div>
+      <div class="scale-current" id="${prefix}-${key}-current"></div>`;
   });
+}
+function paintReview(prefix, key, val) {
+  const n = reviewScore(key, val);
+  for (let i = 1; i <= 5; i++) {
+    const el = document.getElementById(`${prefix}-${key}-${i}`);
+    if (el) el.className = 't3-btn' + (i === n ? ' ' + reviewClass(key, i) : '');
+  }
+  const cur = document.getElementById(`${prefix}-${key}-current`);
+  if (cur) cur.textContent = val == null ? '' : reviewLabel(key, val) + (typeof val === 'string' ? ' (eski kayıt)' : '');
+}
+
+function setInlineReview(key, val, fromUser) {
+  if (fromUser && reviewScore(key, inlineReview[key]) === val) val = null; // tekrar dokununca seçim kalkar
+  inlineReview[key] = val;
+  paintReview('irq', key, val);
 }
 
 function toggleInlineMistake(el) {
@@ -1726,10 +1754,7 @@ function removeInlineCloseScreenshot() {
 function resetInlineReview() {
   inlineReview = { again: null, exit: null, plan: null };
   inlineMistakes = [];
-  ['again-yes','again-partial','again-no','exit-early','exit-right','exit-late','plan-yes','plan-partial','plan-no'].forEach(k => {
-    const el = document.getElementById('irq-' + k);
-    if (el) el.className = 't3-btn';
-  });
+  ['again', 'exit', 'plan'].forEach(k => paintReview('irq', k, null));
   document.querySelectorAll('#inline-mistake-list .mistake-item').forEach(m => m.classList.remove('selected'));
   const noteEl = document.getElementById('icf-note');
   if (noteEl) noteEl.value = '';
@@ -1847,6 +1872,7 @@ function attachDraftListeners() {
 }
 
 async function init() {
+  renderReviewScales();
   const now = new Date();
   document.getElementById('f-date').value = now.toISOString().slice(0,10);
   // Load trades from IndexedDB (async). Falls back to localStorage if IndexedDB unavailable.
@@ -2937,10 +2963,7 @@ function openCloseModal(id) {
   cfPnl = null;
   cfReview = { again: null, exit: null, plan: null };
 
-  ['again-yes','again-partial','again-no','exit-early','exit-right','exit-late','plan-yes','plan-partial','plan-no'].forEach(k => {
-    const el = document.getElementById('rq-' + k);
-    if (el) el.className = 't3-btn';
-  });
+  ['again', 'exit', 'plan'].forEach(k => paintReview('rq', k, null));
 
   document.getElementById('cf-exit').value = '';
   document.getElementById('cf-note').value = '';
@@ -2961,14 +2984,9 @@ function openCloseModal(id) {
 }
 
 function setReview(key, val, fromUser) {
-  if (fromUser && cfReview[key] === val) val = null; // tekrar dokununca seçim kalkar
+  if (fromUser && reviewScore(key, cfReview[key]) === val) val = null; // tekrar dokununca seçim kalkar
   cfReview[key] = val;
-  const cls = { yes:'active-yes', no:'active-no', partial:'active-partial', early:'active-no', right:'active-yes', late:'active-partial' };
-  const groups = { again:['yes','partial','no'], exit:['early','right','late'], plan:['yes','partial','no'] };
-  groups[key].forEach(v => {
-    const el = document.getElementById(`rq-${key}-${v}`);
-    if (el) el.className = 't3-btn' + (v === val ? ' ' + cls[v] : '');
-  });
+  paintReview('rq', key, val);
 }
 
 function recalcClose() {
@@ -3192,9 +3210,6 @@ function showDetail(id, openClose = false) {
   const t = trades.find(x => x.id === id);
   if (!t) return;
   const eMap = ['','😰 Çok Kötü','😕 Kötü','😐 Normal','🙂 İyi','😎 Çok İyi'];
-  const rAgain = {yes:'Kesinlikle alırdım', partial:'Belki alırdım', no:'Almazdım'};
-  const rExit = {early:'Erken çıktım', right:'Doğru zamanlama', late:'Geç kaldım'};
-  const rPlan = {yes:'Tam uydum', partial:'Kısmen uydum', no:'Plansız girişti'};
 
   const hasPnl = t.pnl !== null && t.pnl !== undefined;
   const pnlStr = t.isOpen ? '—' : !hasPnl ? '—' : t.pnl >= 0 ? `+$${t.pnl.toFixed(2)}` : `-$${Math.abs(t.pnl).toFixed(2)}`;
@@ -3288,9 +3303,9 @@ function showDetail(id, openClose = false) {
   // Review + mistakes
   if (!t.isOpen && t.review && (t.review.again || t.review.exit || t.review.plan || t.closeNote)) {
     groups.push({ type: 'sep', label: '── Kapanış Değerlendirmesi', color: 'var(--accent)' });
-    if (t.review.again) groups.push({ type: 'full', k: 'Tekrar alır mıydın?', v: rAgain[t.review.again]||t.review.again });
-    if (t.review.exit) groups.push({ type: 'full', k: 'Çıkış zamanlaması', v: rExit[t.review.exit]||t.review.exit });
-    if (t.review.plan) groups.push({ type: 'full', k: 'Plan uyumu (çıkış)', v: rPlan[t.review.plan]||t.review.plan });
+    if (t.review.again) groups.push({ type: 'full', k: 'Tekrar alır mıydın?', v: esc(reviewLabel('again', t.review.again)) });
+    if (t.review.exit) groups.push({ type: 'full', k: 'Çıkış zamanlaması', v: esc(reviewLabel('exit', t.review.exit)) });
+    if (t.review.plan) groups.push({ type: 'full', k: 'Plan uyumu (çıkış)', v: esc(reviewLabel('plan', t.review.plan)) });
     if (t.closeNote) groups.push({ type: 'full', k: 'Kapanış Notu', v: t.closeNote });
   }
   if (!t.isOpen && t.mistakes && t.mistakes.length > 0) {
@@ -3563,9 +3578,6 @@ function updateAnalytics() {
 function exportToExcel() {
   if (trades.length === 0) { showToast('⚠️ İşlem yok!'); return; }
   const eMap = {1:'Çok Kötü',2:'Kötü',3:'Normal',4:'İyi',5:'Çok İyi'};
-  const rAgain = {yes:'Kesinlikle alırdım',partial:'Belki',no:'Almazdım'};
-  const rExit = {early:'Erken çıktım',right:'Doğru zamanlama',late:'Geç kaldım'};
-  const rPlan = {yes:'Tam uydum',partial:'Kısmen',no:'Plansız girişti'};
 
   const data = trades.map(t => {
     const risk = (t.entry&&t.sl&&t.posSize) ? (t.posSize*Math.abs((t.sl-t.entry)/t.entry)).toFixed(2) : '';
@@ -3587,9 +3599,9 @@ function exportToExcel() {
       'Yapılan Hatalar':t.mistakes&&t.mistakes.length?t.mistakes.join(', '):'',
       'Plan Uyumu (Giriş)':t.planFollowed==='yes'?'Evet':t.planFollowed==='no'?'Hayır':'',
       'Giriş Notu':t.note||'',
-      'Tekrar Alır Mıydın?':t.review?.again?rAgain[t.review.again]:'',
-      'Çıkış Zamanlaması':t.review?.exit?rExit[t.review.exit]:'',
-      'Kapanış Plan Uyumu':t.review?.plan?rPlan[t.review.plan]:'',
+      'Tekrar Alır Mıydın?':t.review?.again?reviewLabel('again', t.review.again):'',
+      'Çıkış Zamanlaması':t.review?.exit?reviewLabel('exit', t.review.exit):'',
+      'Kapanış Plan Uyumu':t.review?.plan?reviewLabel('plan', t.review.plan):'',
       'Kapanış Notu':t.closeNote||'',
       'Screenshot':t.screenshot?'Var':'',
     };
