@@ -1,0 +1,31 @@
+# Madde 1 — kısmi çıkış (test edilen: /tmp/tl-cf94587-1IMDNX, eski veri: f4c0e58)
+FAIL  K1-CEO         CEO verisi birebir benzeri: 3 kademe, ort. 43746.666667, 2 kısmi (+87.30), posSize 2000, originalPosSize=Σçıkış → kalan $2,000, 1000$ çıkış kapatmaz
+        → özet="Ort. Giriş: 43746.666667 · Kalan Poz: $0Önceki çıkışlar: 2× · Realize: +$87.30" önhesap="Kısmi P&L+$28.65 Kalan Pozisyon$0 ⚠️ Pozisyon tamamen kapanır" → isOpen=false posSize=0 orig=1000
+FAIL  K2-G02         G-02: 1000 → kısmi 500 → 2. çıkış ön hesabı 110/200 → "Kalan Pozisyon $300", uyarı yok
+        → "Kısmi P&L+$20.00 Kalan Pozisyon$0 ⚠️ Pozisyon tamamen kapanır"
+FAIL  K3-TR066       Kalandan büyük çıkış kaydedilmez, satır içi uyarı; düzeltince kalkar; kalana eşit çıkış kapatır
+        → HATA: page.textContent: Timeout 4000ms exceeded.
+FAIL  K4-a1          (a) eski kodla kısmi çıkış sonrası 2 kademe (posSize 2000, originalPosSize 1000) → kalan $2,000; 1000$ çıkış kapatmaz
+        → eski veri: posSize=2000 orig=1000; yeni özet="Ort. Giriş: 43745 · Kalan Poz: $500Önceki çıkışlar: 1× · Realize: +$5.81" → isOpen=false posSize=0 orig=1000
+FAIL  K4-a1-geri     (a) Geri al: yedek iner, onay sorulur, çıkış silinir, tutarı açık pozisyona eklenir
+        → HATA: page.evaluate: ReferenceError: openPartialEditModal is not defined
+FAIL  K4-a2          (a) eski kodda 2. çıkış işlemi yanlışlıkla kapatmış → Geri al yeniden açar; Açık pozisyonu düzelt 1500 → 1000$ çıkış kapatmaz
+        → HATA: page.evaluate: ReferenceError: openPartialEditModal is not defined
+FAIL  K5-b1          (b) eski kodla kısmi çıkış sonrası formdan Poz 2000 yapılmış → kalan $2,000; 1000$ çıkış kapatmaz; Geri al çalışır
+        → HATA: page.evaluate: ReferenceError: openPartialEditModal is not defined
+FAIL  K5-b2          (b) doğru kapanmış işlem formdan AÇIK + Poz 2000 ile yeniden açılmış (CEO ekranı: Kalan $0, 2×) → kalan $2,000; 1000$ kapatmaz
+        → HATA: page.evaluate: ReferenceError: openPartialEditModal is not defined
+FAIL  K6-c1          (c) posSize boş: kalan bilinmiyor → çıkış engellenir ve "Açık pozisyonu düzelt" yolu gösterilir; düzeltince 1000$ çıkış kapatmaz
+        → HATA: page.textContent: Timeout 4000ms exceeded.
+FAIL  K6-c0          (c) posSize boşken ilk çıkış işlemi kapatmış (eski kod) → Geri al: yedek, yeniden açık, posSize = çıkış tutarı
+        → HATA: page.evaluate: ReferenceError: openPartialEditModal is not defined
+FAIL  K7-iptal       Geri al onayında İptal: yedek iner ama işlem değişmez
+        → HATA: page.evaluate: ReferenceError: openPartialEditModal is not defined
+FAIL  K4-a3          (a) eski/main kodla kademe sonrası 2. çıkış posSize'ı bozmuş (200, gerçek 1700) → 1000$ engellenir; "Kalan yanlış mı?" → düzelt 1700 → 1000$ kapatmaz
+        → HATA: page.textContent: Timeout 4000ms exceeded.
+PASS  K8-yeni-akis   Yeni kodda: 3 kademe → 2 kısmi → 3. kademe → kısmi; kalan her adımda posSize ile aynı ve originalPosSize = Σçıkış + açık
+        → özet="Ort. Giriş: 100 · Kalan Poz: $2,000Önceki çıkışlar: 2× · Realize: +$260.00" → posSize=500 orig=3000 Σçıkış=2500
+FAIL  K9-kapali-orta TAM KAPAT ile kapanmış işlemde (kalan>0) işlemi kapatmayan bir çıkış geri alınamaz; veri değişmez
+        → HATA: page.evaluate: ReferenceError: openPartialEditModal is not defined
+
+Toplam: 1 PASS, 13 FAIL

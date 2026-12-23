@@ -1,0 +1,13 @@
+# Madde 2 — kapanmış işlem kartı özeti (/home/user/wt-canli)
+PASS  O1             Kısmi çıkışlarla kapanmış: ort. giriş, toplam poz, her çıkış fiyat/tutar/kâr-zarar, ort. çıkış, toplam P&L
+        → kart="TEST LONG 1H +$124.22 2026-12-01 ✏️ 🗑 R:R 1:4.00 Ort. giriş: 43746.67Toplam poz: $3,000 📤 1. 44000 · $1,000+$5.79📤 2. 45000 · $1,000+$28.65📤 3. 46000 · $1,000+$89.78 Ort. çıkış: 45000Toplam P&L: +$124.22"
+PASS  O2             Kısmi + TAM KAPAT: kalan kapanış da listelenir; ort. çıkış tutar ağırlıklı (400@110 + 600@120 = 116); toplam +$160
+        → çıkışlar=["📤 1. 110 · $400+$40.00","📤 Kapanış 120 · $600+$120.00"] kart="TEST LONG 1H +$160.00 2026-12-01 ✏️ 🗑 Poz: $600 · Risk: $30 · R:R 1:4.00 Giriş: 100Toplam poz: $1,000 📤 1. 110 · $400+$40.00📤 Kapanış 120 · $600+$120.00 Ort. çıkış: 116Toplam P&L: +$160.00" detay="LONG · WIN · 1HPoz$600R:R1 : 4.00Risk-$30.00Hedef+$120.00P&L+$160.00Giriş100SL95TP120Çıkış120Çıkış T.2026-12-03── Kısmi ÇıkışlarKısmi 1110 · $400 · +$40.00Toplam Realize+$40.00Toplam Poz$1,000Ort. Çık"
+PASS  O3             Kullanıcı kaynaklı alanlar kaçışlı: HTML içeren giriş/fiyat değeri öğe oluşturmaz, betik çalışmaz
+        → img=0 xss=undefined kart="Giriş: —Toplam poz: $1,000 📤 1. — · $400+$40.00📤 Kapanış 120 · $600+$120.00 Or" düzenle="1. <img src=x onerror="window.__xss=1"> · $400 · <img src=x onerror="window.__xs"
+PASS  O4             Mobil 320px: kart ve özet yatay taşmıyor (çok çıkışlı, uzun sayılar)
+        → {"cw":278,"sw":278,"ew":244,"ec":244,"doc":320,"vw":320}
+PASS  O5             Açık işlem kartı eskisi gibi tek satır "kısmi çıkış · Realize"
+        → TEST LONG 1H ⏳ AÇIK AÇIK 2026-12-01 ✏️ 🗑 Poz: $600 · Risk: $30 · R:R 1:4.00 📤 1 kısmi çıkış · Realize: +$40.00 ➕ KADEME 📤 KISMİ ÇIKIŞ 🔒 TAM KAPAT
+
+Toplam: 5 PASS, 0 FAIL

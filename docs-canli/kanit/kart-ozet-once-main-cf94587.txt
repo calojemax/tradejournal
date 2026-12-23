@@ -1,0 +1,13 @@
+# Madde 2 — kapanmış işlem kartı özeti (/tmp/tl-cf94587-1IMDNX)
+FAIL  O1             Kısmi çıkışlarla kapanmış: ort. giriş, toplam poz, her çıkış fiyat/tutar/kâr-zarar, ort. çıkış, toplam P&L
+        → kart="TEST LONG 1H +$124.22 2026-12-01 ✏️ 🗑 R:R 1:4.00 📤 3 kısmi çıkış · Realize: +$124.22"
+FAIL  O2             Kısmi + TAM KAPAT: kalan kapanış da listelenir; ort. çıkış tutar ağırlıklı (400@110 + 600@120 = 116); toplam +$160
+        → çıkışlar=[] kart="TEST LONG 1H +$160.00 2026-12-01 ✏️ 🗑 Poz: $600 · Risk: $30 · R:R 1:4.00 📤 1 kısmi çıkış · Realize: +$40.00" detay="LONG · WIN · 1HPoz$600R:R1 : 4.00Risk-$30.00Hedef+$120.00P&L+$160.00Giriş100SL95TP120Çıkış120Çıkış T.2026-12-03── Kısmi ÇıkışlarKısmi 1110 · $400 · +$40.00Toplam Realize+$40.00"
+FAIL  O3             Kullanıcı kaynaklı alanlar kaçışlı: HTML içeren giriş/fiyat değeri öğe oluşturmaz, betik çalışmaz
+        → HATA: page.evaluate: ReferenceError: openPartialEditModal is not defined
+FAIL  O4             Mobil 320px: kart ve özet yatay taşmıyor (çok çıkışlı, uzun sayılar)
+        → {"cw":278,"sw":278,"ew":-1,"ec":-1,"doc":320,"vw":320}
+PASS  O5             Açık işlem kartı eskisi gibi tek satır "kısmi çıkış · Realize"
+        → TEST LONG 1H ⏳ AÇIK AÇIK 2026-12-01 ✏️ 🗑 Poz: $600 · Risk: $30 · R:R 1:4.00 📤 1 kısmi çıkış · Realize: +$40.00 ➕ KADEME 📤 KISMİ ÇIKIŞ 🔒 TAM KAPAT
+
+Toplam: 1 PASS, 4 FAIL

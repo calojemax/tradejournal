@@ -1,0 +1,21 @@
+# Madde 5 — form taslağı (/home/user/wt-canli)
+PASS  S1-yeni-geri   Yeni işlem: alanlar + yön/plan/durum/değerlendirme doldurulur → sayfa yeniden açılır (geri tuşu) → DEVAM ET ile hepsi geri gelir
+        → banner="📝 Kaydedilmemiş taslak var (görsel taslağa kaydedilmez)DEVAM ETSİL" form={"symbol":"TASLAK1","entry":"100","sl":"95","pos":"1500","note":"giriş notu <b>","exit":"90","dir":"short","plan":"yes","status":"closed","again":4,"icf":"kapanış notu","editing":null}
+PASS  S2-sekme       Yeni işlem: sekme değiştirip geri gelince alanlar yerinde; taslak hemen yazılmış
+        → taslak=SEKME/42 form=SEKME/42
+PASS  S3-duzenle     Düzenleme: değişiklikler tradelog_edit_draft_{id} anahtarına yazılır; yeniden açınca "Yarım kalan düzenleme" → kaldığı yerden; kaydedince temizlenir
+        → anahtar=true yeniTaslak=null banner="✏️ Yarım kalan düzenleme: TEST 2026-12-01DEVAM ETSİL" form={"symbol":"TEST","entry":"101","sl":"95","pos":"1000","note":"yeni not","exit":"","dir":"long","plan":"no","status":"open","again":null,"icf":"","editing":1700000000000} kayıt entry=101 note=yeni not plan=no; sonra anahtar=null
+PASS  S4-iptal       Düzenleme iptal: taslak silinir, işlem değişmez; tekrar açınca orijinal değerler
+        → düğme=true anahtar=null değişmedi=true entry=100
+PASS  S5-ayri        Yeni işlem taslağı varken başka işlem düzenlenip kaydedilince yeni işlem taslağı (tradelog_draft) korunur
+        → yeni taslak=YARIM kayıt not=düzenleme
+PASS  S6-bayat       Düzenleme taslağından sonra kısmi çıkış yapıldıysa taslak sessizce uygulanmaz, uyarı çıkar (posSize ezilmez)
+        → banner="⚠️ Bu işlemin kaydedilmemiş düzenlemesi var ama işlem o sırada başka yoldan deği" pos=600 note=""
+PASS  S7-gorsel      Görsel taslağa yazılmaz (localStorage kotası): görselli formda taslak küçük ve görselsiz
+        → taslak uzunluk=429
+PASS  S8-kayit       Yeni işlem kaydedilince taslak temizlenir
+        → önce=true sonra=null
+PASS  S9-gizlenme    Uygulama arka plana geçince (visibilitychange) bekleyen taslak hemen yazılır
+        → taslak=ANINDA
+
+Toplam: 9 PASS, 0 FAIL

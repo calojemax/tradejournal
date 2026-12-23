@@ -1,0 +1,20 @@
+GEÇTİ  Ön koşul: A bulutunda AAA1 var
+GEÇTİ  S1: B bulutunda A işlemi YOK  — B bulutu=[]
+GEÇTİ  S1: B ekranında/yerelinde A işlemi YOK  — B yerel=[]
+GEÇTİ  S1: B kendi işlemini kendi bulutuna yazıyor
+GEÇTİ  S2: A geri dönünce AAA1 geri geliyor  — A yerel=["AAA1"]
+GEÇTİ  S2: A bulutu bozulmadı (AAA1 var, BBB1 yok)  — A bulutu=["AAA1"]
+GEÇTİ  S2: A ekranında B işlemi yok
+GEÇTİ  S4: yenileme sonrası A oturumu sürüyor
+GEÇTİ  S4: yerel veri çoğalmadı  — ["AAA1"]
+GEÇTİ  S4: bulut çoğalmadı  — ["AAA1"]
+GEÇTİ  S3: girişsiz işlem ilk girişte A bulutuna gidiyor  — ["YEREL1"]
+GEÇTİ  S3: yerelde de duruyor
+GEÇTİ  S5: eski durumda bile B bulutuna A işlemi (ESKI1) gitmiyor  — ["HESAPSIZ1"]
+GEÇTİ  S5: hesapsız işlem (HESAPSIZ1) B bulutuna taşınıyor
+GEÇTİ  S5: A bulutundaki ESKI1 silinmedi ve A dönünce geri geliyor  — ["ESKI1"]
+GEÇTİ  S6: uyarı gösterildi, iptal edilince oturum ve veri duruyor
+  [indirme] tradelog-yedek-2026-12-23.json
+GEÇTİ  S6: onaylanınca önce JSON yedeği indirildi, sonra çıkıldı
+
+Sonuç: 17/17 geçti

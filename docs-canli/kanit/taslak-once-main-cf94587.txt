@@ -1,0 +1,21 @@
+# Madde 5 — form taslağı (/tmp/tl-cf94587-1IMDNX)
+FAIL  S1-yeni-geri   Yeni işlem: alanlar + yön/plan/durum/değerlendirme doldurulur → sayfa yeniden açılır (geri tuşu) → DEVAM ET ile hepsi geri gelir
+        → HATA: page.click: Timeout 4000ms exceeded.
+PASS  S2-sekme       Yeni işlem: sekme değiştirip geri gelince alanlar yerinde; taslak hemen yazılmış
+        → taslak=SEKME/42 form=SEKME/42
+FAIL  S3-duzenle     Düzenleme: değişiklikler tradelog_edit_draft_{id} anahtarına yazılır; yeniden açınca "Yarım kalan düzenleme" → kaldığı yerden; kaydedince temizlenir
+        → HATA: page.textContent: Timeout 4000ms exceeded.
+FAIL  S4-iptal       Düzenleme iptal: taslak silinir, işlem değişmez; tekrar açınca orijinal değerler
+        → HATA: page.click: Timeout 4000ms exceeded.
+FAIL  S5-ayri        Yeni işlem taslağı varken başka işlem düzenlenip kaydedilince yeni işlem taslağı (tradelog_draft) korunur
+        → yeni taslak=undefined kayıt not=düzenleme
+FAIL  S6-bayat       Düzenleme taslağından sonra kısmi çıkış yapıldıysa taslak sessizce uygulanmaz, uyarı çıkar (posSize ezilmez)
+        → HATA: page.textContent: Timeout 4000ms exceeded.
+PASS  S7-gorsel      Görsel taslağa yazılmaz (localStorage kotası): görselli formda taslak küçük ve görselsiz
+        → taslak uzunluk=309
+FAIL  S8-kayit       Yeni işlem kaydedilince taslak temizlenir
+        → HATA: page.click: Timeout 4000ms exceeded.
+PASS  S9-gizlenme    Uygulama arka plana geçince (visibilitychange) bekleyen taslak hemen yazılır
+        → taslak=ANINDA
+
+Toplam: 3 PASS, 6 FAIL

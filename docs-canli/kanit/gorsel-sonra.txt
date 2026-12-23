@@ -1,0 +1,14 @@
+GEÇTİ A Cropper yerel vendor/den yüklendi
+GEÇTİ A kırpma örneği kuruldu
+GEÇTİ A Uygula: modal kapandı, görsel JPEG olarak kaydedildi
+GEÇTİ A yanlış "yüklenemedi" uyarısı yok
+GEÇTİ A2 iptal sonrası aynı görsel: kırpma yine kuruldu
+GEÇTİ B Cropper engellendi (hata senaryosu)
+GEÇTİ B Uygula: görsel kırpılmadan kaydedildi, önizleme görünüyor
+GEÇTİ B boyut ≤1280 px (1200,800)
+GEÇTİ B kullanıcıya bilgi verildi
+GEÇTİ B2 kapanış görseli de Cropper olmadan kaydedildi
+GEÇTİ C bozuk dosyada anlaşılır hata
+GEÇTİ C bozuk dosya kaydedilmedi
+GEÇTİ D çevrimdışı yeniden yüklemede Cropper önbellekten geldi (önbellek: tradelog-v5)
+Sonuç: 13 geçti, 0 kaldı

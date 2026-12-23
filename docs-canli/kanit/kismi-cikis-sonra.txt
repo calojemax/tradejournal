@@ -1,0 +1,31 @@
+# Madde 1 — kısmi çıkış (test edilen: /home/user/wt-canli, eski veri: f4c0e58)
+PASS  K1-CEO         CEO verisi birebir benzeri: 3 kademe, ort. 43746.666667, 2 kısmi (+87.30), posSize 2000, originalPosSize=Σçıkış → kalan $2,000, 1000$ çıkış kapatmaz
+        → özet="Ort. Giriş: 43746.666667 · Kalan Poz: $2,000Önceki çıkışlar: 2× · Realize: +$87.30Kalan yanlış mı? ✎ Kısmi çıkışları düzenle" önhesap="Kısmi P&L+$28.65 Kalan Pozisyon$1,000" → isOpen=true posSize=1000 orig=3000
+PASS  K2-G02         G-02: 1000 → kısmi 500 → 2. çıkış ön hesabı 110/200 → "Kalan Pozisyon $300", uyarı yok
+        → "Kısmi P&L+$20.00 Kalan Pozisyon$300"
+PASS  K3-TR066       Kalandan büyük çıkış kaydedilmez, satır içi uyarı; düzeltince kalkar; kalana eşit çıkış kapatır
+        → uyarı="Kalan pozisyon $500; en fazla $500 çıkış girebilirsin." görünür=true veri değişmedi=true soru yok=true; 300 → posSize=200; eşit 200 → isOpen=false pnl=120
+PASS  K4-a1          (a) eski kodla kısmi çıkış sonrası 2 kademe (posSize 2000, originalPosSize 1000) → kalan $2,000; 1000$ çıkış kapatmaz
+        → eski veri: posSize=2000 orig=1000; yeni özet="Ort. Giriş: 43745 · Kalan Poz: $2,000Önceki çıkışlar: 1× · Realize: +$5.81Kalan yanlış mı? ✎ Kısmi çıkışları düzenle" → isOpen=true posSize=1000 orig=2500
+PASS  K4-a1-geri     (a) Geri al: yedek iner, onay sorulur, çıkış silinir, tutarı açık pozisyona eklenir
+        → indirilen=tradelog-yedek-2026-12-23.json onay=1 → çıkış=0 posSize=2500 orig=2500
+PASS  K4-a2          (a) eski kodda 2. çıkış işlemi yanlışlıkla kapatmış → Geri al yeniden açar; Açık pozisyonu düzelt 1500 → 1000$ çıkış kapatmaz
+        → eski: isOpen=false posSize=0; geri al → isOpen=true exit=null outcome=open posSize=500 pnl=5.81; düzelt → posSize=1500 orig=2000; 1000 çıkış → isOpen=true posSize=500
+PASS  K5-b1          (b) eski kodla kısmi çıkış sonrası formdan Poz 2000 yapılmış → kalan $2,000; 1000$ çıkış kapatmaz; Geri al çalışır
+        → eski: posSize=2000 orig=1000; özet="Ort. Giriş: 43000 · Kalan Poz: $2,000Önceki çıkışlar: 1× · Realize: +$4.65Kalan yanlış mı? ✎ Kısmi çıkışları düzenle" → posSize=1000; geri al → posSize=2000
+PASS  K5-b2          (b) doğru kapanmış işlem formdan AÇIK + Poz 2000 ile yeniden açılmış (CEO ekranı: Kalan $0, 2×) → kalan $2,000; 1000$ kapatmaz
+        → eski: isOpen=true posSize=2000 orig=1000; özet="Ort. Giriş: 43000 · Kalan Poz: $2,000Önceki çıkışlar: 2× · Realize: +$17.44Kalan yanlış mı? ✎ Kısmi çıkışları düzenle" → posSize=1000; geri al → posSize=2000
+PASS  K6-c1          (c) posSize boş: kalan bilinmiyor → çıkış engellenir ve "Açık pozisyonu düzelt" yolu gösterilir; düzeltince 1000$ çıkış kapatmaz
+        → eski: posSize=null; özet="Ort. Giriş: 43000 · Kalan Poz: bilinmiyorÖnceki çıkışlar: 1× · Realize: +$3.49Kalan yanlış mı? ✎ Kısmi çıkışları düzenle" uyarı="Bu işlemde açık pozisyon kaydı yok, kalan hesaplanamıyor. Önce Kısmi çıkışları düzenle → Açık pozisyonu düzelt alanına gerçek açık pozisyonu gir." veri değişmedi=true; düzelt → posSize=1500 orig=1800; 1000 → isOpen=true posSize=500
+PASS  K6-c0          (c) posSize boşken ilk çıkış işlemi kapatmış (eski kod) → Geri al: yedek, yeniden açık, posSize = çıkış tutarı
+        → eski: isOpen=false posSize=0; geri al → isOpen=true posSize=300 pnl=0
+PASS  K7-iptal       Geri al onayında İptal: yedek iner ama işlem değişmez
+        → indirilen=1 değişmedi=true
+PASS  K4-a3          (a) eski/main kodla kademe sonrası 2. çıkış posSize'ı bozmuş (200, gerçek 1700) → 1000$ engellenir; "Kalan yanlış mı?" → düzelt 1700 → 1000$ kapatmaz
+        → eski: posSize=200; uyarı="Kalan pozisyon $200; en fazla $200 çıkış girebilirsin."; düzelt sonrası önhesap="Kısmi P&L+$28.69 Kalan Pozisyon$700" → posSize=700
+PASS  K8-yeni-akis   Yeni kodda: 3 kademe → 2 kısmi → 3. kademe → kısmi; kalan her adımda posSize ile aynı ve originalPosSize = Σçıkış + açık
+        → özet="Ort. Giriş: 100 · Kalan Poz: $2,000Önceki çıkışlar: 2× · Realize: +$260.00Kalan yanlış mı? ✎ Kısmi çıkışları düzenle" → posSize=500 orig=3000 Σçıkış=2500
+PASS  K9-kapali-orta TAM KAPAT ile kapanmış işlemde (kalan>0) işlemi kapatmayan bir çıkış geri alınamaz; veri değişmez
+        → pasif=true değişmedi=true
+
+Toplam: 14 PASS, 0 FAIL

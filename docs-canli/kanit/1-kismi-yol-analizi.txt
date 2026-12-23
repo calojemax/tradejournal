@@ -1,0 +1,45 @@
+
+## a1 eski: kısmi 500 → +1000 → +500 kademe
+   veri: isOpen=true posSize=2000 originalPosSize=1000 Σçıkış=500 çıkış=1
+   main cf94587: Kalan Poz=$500 | 1000$ çıkış → KAPANDI
+   yeni: Kalan Poz=$2,000 | 1000$ çıkış → açık, posSize=1000
+
+## a2 eski: a1 + 2. kısmi 500 (eski kod kapatır)
+   veri: isOpen=false posSize=0 originalPosSize=1000 Σçıkış=1000 çıkış=2
+   main cf94587: işlem kapalı (kısmi çıkış düğmesi yok)
+   yeni: işlem kapalı (kısmi çıkış düğmesi yok)
+
+## a3 eski: a1 + 2. kısmi 300 (posSize bozulur)
+   veri: isOpen=true posSize=200 originalPosSize=1000 Σçıkış=800 çıkış=2
+   main cf94587: Kalan Poz=$200 | 1000$ çıkış → KAPANDI [ön hesap: tamamen kapanır]
+   yeni: Kalan Poz=$200 | 1000$ çıkış → açık, posSize=200 (kaydedilmedi) [uyarı: Kalan pozisyon $200; en fazla $200 çıkış girebilirsin.]
+
+## b1 eski: kısmi 400 → formdan Poz 2000
+   veri: isOpen=true posSize=2000 originalPosSize=1000 Σçıkış=400 çıkış=1
+   main cf94587: Kalan Poz=$600 | 1000$ çıkış → KAPANDI
+   yeni: Kalan Poz=$2,000 | 1000$ çıkış → açık, posSize=1000
+
+## b2 eski: 500+500 kapandı → formdan AÇIK, Poz 2000
+   veri: isOpen=true posSize=2000 originalPosSize=1000 Σçıkış=1000 çıkış=2
+   main cf94587: Kalan Poz=$0 | 1000$ çıkış → KAPANDI [ön hesap: tamamen kapanır]
+   yeni: Kalan Poz=$2,000 | 1000$ çıkış → açık, posSize=1000
+
+## b3 eski: 500+500 kapandı → formdan AÇIK, Poz boş
+   veri: isOpen=true posSize=null originalPosSize=1000 Σçıkış=1000 çıkış=2
+   main cf94587: Kalan Poz=$0 | 1000$ çıkış → KAPANDI [ön hesap: tamamen kapanır]
+   yeni: Kalan Poz=bilinmiyor | 1000$ çıkış → açık, posSize=null (kaydedilmedi) [uyarı: Bu işlemde açık pozisyon kaydı yok, kalan hesaplanamıyor. Önce Kısmi çıkışları düzenle → Açık pozisyonu düzelt alanına gerçek açık pozisyonu gir.]
+
+## c0 eski: Poz boş → kısmi 300 (eski kod kapatır)
+   veri: isOpen=false posSize=0 originalPosSize=null Σçıkış=300 çıkış=1
+   main cf94587: işlem kapalı (kısmi çıkış düğmesi yok)
+   yeni: işlem kapalı (kısmi çıkış düğmesi yok)
+
+## c1 eski: c0 → formdan AÇIK, Poz boş
+   veri: isOpen=true posSize=null originalPosSize=null Σçıkış=300 çıkış=1
+   main cf94587: Kalan Poz=$0 | 1000$ çıkış → KAPANDI [ön hesap: tamamen kapanır]
+   yeni: Kalan Poz=bilinmiyor | 1000$ çıkış → açık, posSize=null (kaydedilmedi) [uyarı: Bu işlemde açık pozisyon kaydı yok, kalan hesaplanamıyor. Önce Kısmi çıkışları düzenle → Açık pozisyonu düzelt alanına gerçek açık pozisyonu gir.]
+
+## d1 küsurat: 300 → kısmi 100.1 + 199.9
+   veri: isOpen=false posSize=0 originalPosSize=300 Σçıkış=300 çıkış=2
+   main cf94587: işlem kapalı (kısmi çıkış düğmesi yok)
+   yeni: işlem kapalı (kısmi çıkış düğmesi yok)

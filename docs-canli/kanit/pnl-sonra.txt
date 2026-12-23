@@ -1,0 +1,50 @@
+PASS  G-01a/TR-076     Long 1000@100; kısmi 500@110 (+50) → tam kapat 110 → pnl +100 WIN
+        → pnl=100 outcome=win
+PASS  G-01b            Long 1000@100; kısmi 400@110 (+40) → tam kapat 120 (kalan 600: +120) → pnl +160 WIN
+        → pnl=160 outcome=win
+PASS  G-01c            Long 1000@100; kısmi 500@120 (+100) → tam kapat 95 (kalan: −25) → pnl +75 WIN (önce: −25 LOSS)
+        → pnl=75 outcome=win kutu="Fiyat Hareketi -5.00% Yön Bazlı Hareket -5.00% (Long) Sonuç ✓ WIN Kısmi Realize (1×) + Kalan+$100.00 − $25.00 Gerçekleşen P&L +$75.00 SL'e Mesafe0% kaldı"
+PASS  G-01d            Short 1000@100; kısmi 500@105 (−25) → tam kapat 90 (kalan: +50) → pnl +25 WIN
+        → pnl=25 outcome=win
+PASS  G-04a/TR-088     Kısmi 110/500 + 120/500 ile kapanmış (pnl 150 WIN) → düzenle → KAYDET → pnl 150 WIN
+        → kayıt öncesi pnl=150; sonrası pnl=150 outcome=win
+PASS  G-04b            Kısmi 110/500 → tam kapat 110 → düzenle → KAYDET → pnl +100 WIN
+        → pnl=100 outcome=win
+PASS  G-04c            Kısmi zarar: short 1000@100; 105/500 (−25) + 110/500 (−50) kapandı → düzenle → KAYDET → pnl −75 LOSS
+        → pnl=-75 outcome=loss
+PASS  G-05a/TR-037     Formda Long 100/1000 KAPALI çıkış 105 → SHORT → KAYDET → LOSS −50
+        → dir=short pnl=-50 outcome=loss kutu="Fiyat Hareketi +5.00% Sonuç ✗ LOSS P&L (Short · spot) $-50.00"
+PASS  G-05b            Formda Short 100/1000 KAPALI çıkış 105 → LONG → KAYDET → WIN +50
+        → dir=long pnl=50 outcome=win
+PASS  G-05c            Kapalı long işlem (çıkış 105, +50) düzenle → SHORT → KAYDET → LOSS −50
+        → dir=short pnl=-50 outcome=loss
+PASS  G-03a/TR-056     Long 1000@100; kısmi 500@110 → kademe +500@90 → açık poz 1000, ort. 95, önizleme $1,000
+        → posSize=1000 entry=95 originalPosSize=1500 önizleme="Eski Ort. Giriş100 Yeni Ort. Giriş95.0000 Toplam Pozisyon$1,000 Kademe Sayısı2×" kısmiÖzet="Ort. Giriş: 95 · Kalan Poz: $1,000Önceki çıkışlar: 1× · Realize: +$50.00Kalan yanlış mı? ✎ Kısmi çıkışları düzenle"
+PASS  G-03b            G-03a sonrası kısmi 500@100 → işlem AÇIK kalmalı, kalan 500; sonra tam kapat 100 → pnl ≈ 50+26.32+26.32 = 102.64 WIN
+        → ara: isOpen=true posSize=500; son: pnl=102.64 outcome=win
+PASS  G-03c            Kademe önce: 1000@100 + 1000@90 (ort 95, 2000) → kısmi 1000@105 (+105.26) → kademe 500@100 → poz 1500, ort 96.6667 → tam kapat 110 → pnl ≈ 312.16 WIN
+        → ara: posSize=1500 entry=96.666667; son: pnl=312.16 outcome=win
+PASS  R-1/TR-072       Basit long tam kapat 105 → +50 WIN
+        → pnl=50 outcome=win
+PASS  R-2/TR-071       Basit long zararlı kapat 97 → −30 LOSS
+        → pnl=-30 outcome=loss
+PASS  R-3/TR-035       Basit short kapat 95 → +50 WIN
+        → pnl=50 outcome=win
+PASS  R-4/TR-035       Basit short kapat 105 → −50 LOSS
+        → pnl=-50 outcome=loss
+PASS  R-5/TR-036       Başabaş kapat 100 → 0 BE
+        → pnl=0 outcome=be
+PASS  R-6/TR-077       posSize null açık işlemi kapat 110 → 0 BE
+        → pnl=0 outcome=be
+PASS  R-7/TR-052,055   Yalnızca kademe: 1000@100 + 1000@90 → entry 95, poz 2000, önizleme $2,000 → tam kapat 100 → +105.26 WIN
+        → entry=95 posSize=2000 pnl=105.26 outcome=win
+PASS  R-8/TR-034       Formda long 100/1000 KAPALI çıkış 105 (yön değişmeden) → +50 WIN
+        → pnl=50 outcome=win
+PASS  R-9/TR-036       Formda short 100/1000 KAPALI çıkış 100 → 0 BE
+        → pnl=0 outcome=be
+PASS  R-10/TR-061,063  Yalnızca kısmi çıkışlar: 110/500 (+50, açık, poz 500) + 120/500 → kapandı pnl 150 WIN
+        → ara: posSize=500 pnl=50; son: pnl=150 outcome=win
+PASS  R-11/TR-087      Kapalı basit işlemi (+50) düzenle → KAYDET → +50 WIN kalır
+        → pnl=50 outcome=win
+
+Toplam: 24 PASS, 0 FAIL

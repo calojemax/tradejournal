@@ -1,0 +1,15 @@
+# Madde 3 — tekli seçim düğmeleri (/home/user/wt-canli)
+PASS  T1-modal       Kapanış penceresi: "Hatasız / Mükemmel uygulama" iki kez → seçim kalkar, kayıtta hata listesi boş
+        → 1. dokunuş=true Hatasız; 2. dokunuş=false []; kayıt=[]
+PASS  T2-form        Formdaki satır içi kapanış: Hatasız iki kez → seçim kalkar, kayıtta boş
+        → 1=true 2=false kayıt=[]
+PASS  T3-kapsam      Kapanış penceresinde Hatasız → FOMO: penceredeki Hatasız seçimi görsel olarak da kalkar; form listesi etkilenmez
+        → pencere Hatasız=false form FOMO=true seçili=FOMO
+PASS  T4-plan        Plan Uyumu (PLAN DAHİLİ) iki kez → seçim kalkar, planFollowed null kaydedilir
+        → 1=true 2=false planFollowed=null
+PASS  T5-review      Kapanış değerlendirmesi düğmesi iki kez → seçim kalkar (pencere ve form)
+        → pencere: 1 → null; form: 1 → null (t3-btn)
+PASS  T6-fib         Fibonacci seviye düğmesi iki kez → seçim ve değer temizlenir
+        → 1=0.618/true 2=""/false
+
+Toplam: 6 PASS, 0 FAIL

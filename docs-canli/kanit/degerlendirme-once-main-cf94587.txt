@@ -1,0 +1,17 @@
+# Madde 4 — 1–5 değerlendirme (/tmp/tl-cf94587-1IMDNX)
+FAIL  D1-pencere     Kapanış penceresi: her soruda 1–5 düğme ve anlam etiketleri; seçim sayı olarak kaydedilir, detayda etiketle görünür
+        → HATA: page.textContent: Timeout 4000ms exceeded.
+FAIL  D2-form        Formdan kapalı yeni işlem: 1–5 seçimleri sayı olarak kaydedilir
+        → HATA: page.click: Timeout 4000ms exceeded.
+FAIL  D3-eski-oku    Eski kayıt (yes/early/partial): detayda eski etiketler; düzenlemede eşlenen düğme seçili (5/2/3); dokunmadan kaydedince değer aynen kalır
+        → HATA: page.textContent: Timeout 4000ms exceeded.
+FAIL  D4-eski-degis  Eski kayıtta yalnızca bir soru değiştirilir (again → 2): o alan sayı olur, diğerleri eski metin kalır
+        → HATA: page.click: Timeout 4000ms exceeded.
+PASS  D5-eski-surum  Eski sürüm (main cf94587) yeni sayısal veriyi açar: hata yok, detay sayıyı gösterir, düzenle-kaydet değeri korur
+        → detay="Kapanış DeğerlendirmesiTekrar alır mıydın?4Çıkış zamanlaması2Plan uyumu (çıkış)5Kapanış Notunot" kayıt={"again":4,"exit":2,"plan":5}
+PASS  D6-analiz      Analiz/Review ekranları sayısal ve eski değerlerle hatasız açılır
+        → review uzunluk=69
+FAIL  D7-mobil       320px: 1–5 düğmeler ve etiketler yatay taşmaz
+        → grup sığıyor= sayfa=true
+
+Toplam: 2 PASS, 5 FAIL

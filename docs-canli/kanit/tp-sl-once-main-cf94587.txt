@@ -1,0 +1,15 @@
+# Madde 6 — TP/SL düğmeleri (/tmp/tl-cf94587-1IMDNX)
+FAIL  P1-kapanis     Kapanış penceresi: TP → 120 yazılır, WIN +$200; SL → 95, LOSS −$50
+        → HATA: page.click: Timeout 4000ms exceeded.
+FAIL  P2-pasif       TP/SL girilmemiş işlemde düğmeler pasif ve alanı değiştirmez
+        → HATA: page.isDisabled: Timeout 4000ms exceeded.
+FAIL  P3-kismi       Kısmi çıkış: TP → pc-price 120; 500$ ile Kısmi P&L +$100
+        → HATA: page.click: Timeout 4000ms exceeded.
+FAIL  P4-form        Form (satır içi kapanış): TP alanı doluysa düğme etkin, basınca çıkışa yazılır ve sonuç hesaplanır; SL boşken pasif, yazılınca etkin
+        → HATA: page.isDisabled: Timeout 4000ms exceeded.
+FAIL  P5-duzenle     Kapalı işlemi düzenleme: düğmeler işlemin TP/SL değerini kullanır
+        → HATA: page.click: Timeout 4000ms exceeded.
+FAIL  P6-mobil       320px: etiket + düğmeler taşmıyor
+        → HATA: page.evaluate: TypeError: Cannot read properties of null (reading 'closest')
+
+Toplam: 0 PASS, 6 FAIL

@@ -1,0 +1,15 @@
+# Madde 3 — tekli seçim düğmeleri (/tmp/tl-cf94587-1IMDNX)
+FAIL  T1-modal       Kapanış penceresi: "Hatasız / Mükemmel uygulama" iki kez → seçim kalkar, kayıtta hata listesi boş
+        → 1. dokunuş=true Hatasız; 2. dokunuş=true [Hatasız]; kayıt=["Hatasız"]
+FAIL  T2-form        Formdaki satır içi kapanış: Hatasız iki kez → seçim kalkar, kayıtta boş
+        → 1=true 2=true kayıt=["Hatasız"]
+FAIL  T3-kapsam      Kapanış penceresinde Hatasız → FOMO: penceredeki Hatasız seçimi görsel olarak da kalkar; form listesi etkilenmez
+        → pencere Hatasız=true form FOMO=false seçili=FOMO
+FAIL  T4-plan        Plan Uyumu (PLAN DAHİLİ) iki kez → seçim kalkar, planFollowed null kaydedilir
+        → 1=true 2=true planFollowed=yes
+FAIL  T5-review      Kapanış değerlendirmesi düğmesi iki kez → seçim kalkar (pencere ve form)
+        → pencere: yes → yes; form: yes → yes (t3-btn active-yes)
+FAIL  T6-fib         Fibonacci seviye düğmesi iki kez → seçim ve değer temizlenir
+        → 1=0.618/true 2="0.618"/true
+
+Toplam: 0 PASS, 6 FAIL
