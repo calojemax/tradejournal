@@ -83,11 +83,6 @@ export function setDir(dir) {
   recalcEntry(); // çıkış girilmişse sonuç/P&L yeni yöne göre yeniden hesaplanır
 }
 
-function setEmotion(val) {
-  selectedEmotion = val;
-  document.querySelectorAll('.star').forEach((s,i) => s.classList.toggle('active', i < val));
-}
-
 export function setSetupQuality(q) {
   setSelectedSetupQuality(q || null);
   const sel = document.getElementById('f-quality');

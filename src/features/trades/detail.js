@@ -165,13 +165,6 @@ export function showDetail(id, openClose = false) {
   document.getElementById('modal-overlay').classList.add('open');
 }
 
-function closeModal(e) {
-  if (e.target === document.getElementById('modal-overlay') && e.type === 'click') {
-    document.getElementById('modal-overlay').classList.remove('open');
-    setActiveCloseId(null);
-  }
-}
-
 // Touch-safe modal close — only close if tap started AND ended on overlay (not scroll)
 (function() {
   let touchStartTarget = null;

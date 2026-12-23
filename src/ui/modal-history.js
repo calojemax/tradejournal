@@ -18,13 +18,6 @@ import {
     }
   }
 
-  function popModalState() {
-    if (modalOpenInHistory) {
-      modalOpenInHistory = false;
-      // Don't call history.back() here - already happening
-    }
-  }
-
   // Watch for modal class changes
   const overlays = ['modal-overlay', 'add-position-modal', 'partial-close-modal', 'checklist-modal'];
   const observers = overlays.map(id => {

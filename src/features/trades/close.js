@@ -113,12 +113,6 @@ export function recalcClose() {
   cfPnl = usd;
 }
 
-function parsePnl(val) {
-  if (!val && val !== 0) return NaN;
-  // Replace comma with dot for locales that use comma as decimal separator
-  return parseFloat(String(val).replace(',', '.'));
-}
-
 export function closeTrade() {
   const id = window.CLOSE_ID;
   const t = trades.find(x => x.id === id || String(x.id) === String(id));
