@@ -1083,6 +1083,7 @@
       <div class="form-group">
         <label>Kapatılan ($)</label>
         <input type="number" id="pc-size" placeholder="Örn: 500" step="any" oninput="recalcPartialClose()">
+        <div id="pc-size-warn" style="display:none;margin-top:6px;font-size:11px;line-height:1.5;color:var(--orange)"></div>
       </div>
     </div>
     <div class="calc-box" id="pc-calc" style="margin-bottom:16px">
@@ -1093,6 +1094,15 @@
       <input type="text" id="pc-note" placeholder="Örn: %50 TP1'de çıkıldı">
     </div>
     <button class="btn-confirm-close" onclick="confirmPartialClose()">KISMİ ÇIKIŞ KAYDET ✓</button>
+  </div>
+</div>
+
+<!-- PARTIAL EXITS EDIT MODAL (Kısmi çıkışları düzenle) -->
+<div class="modal-overlay" id="partial-edit-modal" onclick="closePartialEditModal(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">✎ Kısmi Çıkışları Düzenle</div>
+    <div id="partial-edit-body"></div>
   </div>
 </div>
 
@@ -2643,28 +2653,66 @@ function closeAddPositionModal(e) {
 // ── PARTIAL CLOSE (KISMİ ÇIKIŞ) ──
 let activePartialCloseId = null;
 
+// Kullanıcı kaynaklı metinleri HTML'e basmadan önce kaçışla
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function fmtUsd(n) { return '$' + (Math.round(Number(n) * 100) / 100).toLocaleString(); }
+
+const POS_TOL = 0.005; // yarım sent: kalan ≤ bu değer ise pozisyon kapanmış sayılır
+
+// Açık kalan pozisyonun tek kaynağı: posSize (sonlu sayı ise).
+// posSize yoksa eski formül yedek: originalPosSize − Σçıkış (değer > 0 değilse "bilinmiyor").
+function getOpenRemaining(t) {
+  const closed = (t.partialExits || []).reduce((s, p) => s + (Number(p.size) || 0), 0);
+  if (typeof t.posSize === 'number' && isFinite(t.posSize)) return { value: Math.max(0, t.posSize), known: true, closed };
+  if (typeof t.originalPosSize === 'number' && isFinite(t.originalPosSize) && t.originalPosSize - closed > POS_TOL) {
+    return { value: t.originalPosSize - closed, known: true, closed, fallback: true };
+  }
+  return { value: 0, known: false, closed };
+}
+
+function partialPnl(t, exitPrice, size) {
+  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
+  return size * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1);
+}
+
 function openPartialCloseModal(id) {
   activePartialCloseId = id;
   const t = trades.find(x => x.id === id);
   if (!t) return;
 
   const partials = t.partialExits || [];
-  const closedSize = partials.reduce((s, p) => s + (p.size || 0), 0);
-  const totalOriginal = t.originalPosSize || t.posSize + closedSize;
-  const remainingSize = totalOriginal - closedSize;
+  const rem = getOpenRemaining(t);
   const realizedPnl = partials.reduce((s, p) => s + (p.pnl || 0), 0);
 
   document.getElementById('partial-close-summary').innerHTML =
-    `Ort. Giriş: <span style="color:var(--accent)">${t.entry}</span>  ·  Kalan Poz: <span style="color:var(--accent)">$${remainingSize.toLocaleString()}</span>` +
-    (partials.length ? `<br>Önceki çıkışlar: <span style="color:var(--green)">${partials.length}× · Realize: ${realizedPnl >= 0 ? '+' : ''}$${realizedPnl.toFixed(2)}</span>` : '');
+    `Ort. Giriş: <span style="color:var(--accent)">${esc(t.entry)}</span>  ·  Kalan Poz: <span style="color:${rem.known ? 'var(--accent)' : 'var(--orange)'}">${rem.known ? fmtUsd(rem.value) : 'bilinmiyor'}</span>` +
+    (partials.length ? `<br>Önceki çıkışlar: <span style="color:var(--green)">${partials.length}× · Realize: ${realizedPnl >= 0 ? '+' : ''}$${realizedPnl.toFixed(2)}</span>` +
+      `<br><a href="#" id="pc-edit-link" style="color:var(--muted);font-size:11px" onclick="event.preventDefault();openPartialEditModal(${Number(t.id)})">Kalan yanlış mı? ✎ Kısmi çıkışları düzenle</a>` : '');
 
   document.getElementById('pc-price').value = '';
-  document.getElementById('pc-size').value = remainingSize > 0 ? '' : '';
+  document.getElementById('pc-size').value = '';
   document.getElementById('pc-date').value = new Date().toISOString().slice(0, 10);
   document.getElementById('pc-note').value = '';
   document.getElementById('pc-calc').className = 'calc-box';
   document.getElementById('pc-calc').innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → kısmi P&L hesaplanır</div>';
+  setPcWarn(rem.known ? '' : unknownRemainingMsg(t));
   document.getElementById('partial-close-modal').classList.add('open');
+}
+
+function unknownRemainingMsg(t) {
+  return (t.partialExits && t.partialExits.length)
+    ? `Bu işlemde açık pozisyon kaydı yok, kalan hesaplanamıyor. Önce <a href="#" class="pc-fix-link" style="color:var(--accent)" onclick="event.preventDefault();openPartialEditModal(${Number(t.id)})">Kısmi çıkışları düzenle → Açık pozisyonu düzelt</a> alanına gerçek açık pozisyonu gir.`
+    : 'Bu işlemde pozisyon büyüklüğü yok. Önce ✏️ ile Pozisyon ($) alanını doldur.';
+}
+function setPcWarn(html) {
+  const w = document.getElementById('pc-size-warn');
+  w.innerHTML = html || '';
+  w.style.display = html ? 'block' : 'none';
+}
+function overLimitMsg(rem) {
+  return `Kalan pozisyon ${fmtUsd(rem)}; en fazla ${fmtUsd(rem)} çıkış girebilirsin.`;
 }
 
 function recalcPartialClose() {
@@ -2673,6 +2721,10 @@ function recalcPartialClose() {
   const exitPrice = parseFloat(document.getElementById('pc-price').value);
   const closeSize = parseFloat(document.getElementById('pc-size').value);
   const box = document.getElementById('pc-calc');
+  const rem = getOpenRemaining(t);
+
+  if (!rem.known) setPcWarn(unknownRemainingMsg(t));
+  else setPcWarn(closeSize > rem.value + POS_TOL ? overLimitMsg(rem.value) : '');
 
   if (!exitPrice || !closeSize) {
     box.className = 'calc-box';
@@ -2680,19 +2732,17 @@ function recalcPartialClose() {
     return;
   }
 
-  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
-  const pnl = closeSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1);
+  const pnl = partialPnl(t, exitPrice, closeSize);
   const isProfit = pnl >= 0;
-
-  const partials = t.partialExits || [];
-  const closedSize = partials.reduce((s, p) => s + (p.size || 0), 0);
-  const remainingAfter = t.posSize - closedSize - closeSize;
+  const over = rem.known && closeSize > rem.value + POS_TOL;
+  const remainingAfter = rem.value - closeSize;
+  const closesAll = rem.known && !over && remainingAfter <= POS_TOL;
 
   box.className = 'calc-box has-data';
   box.innerHTML = `
     <div class="calc-row"><span class="calc-key">Kısmi P&L</span><span class="calc-val ${isProfit ? 'pos' : 'neg'}">${isProfit ? '+' : ''}$${pnl.toFixed(2)}</span></div>
-    <div class="calc-row"><span class="calc-key">Kalan Pozisyon</span><span class="calc-val ${remainingAfter <= 0 ? 'neg' : 'open-col'}">$${Math.max(0, remainingAfter).toLocaleString()}</span></div>
-    ${remainingAfter <= 0 ? '<div class="calc-row"><span class="calc-key" style="color:var(--orange)">⚠️ Pozisyon tamamen kapanır</span><span class="calc-val"></span></div>' : ''}
+    <div class="calc-row"><span class="calc-key">Kalan Pozisyon</span><span class="calc-val ${closesAll ? 'neg' : 'open-col'}">${!rem.known ? 'bilinmiyor' : over ? '—' : fmtUsd(Math.max(0, remainingAfter))}</span></div>
+    ${closesAll ? '<div class="calc-row"><span class="calc-key" style="color:var(--orange)">⚠️ Pozisyon tamamen kapanır</span><span class="calc-val"></span></div>' : ''}
   `;
 }
 
@@ -2706,21 +2756,22 @@ function confirmPartialClose() {
 
   if (!exitPrice || !closeSize) { showToast('⚠️ Fiyat ve miktar girin!', 'err'); return; }
 
-  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
-  const pnl = closeSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1);
+  const rem = getOpenRemaining(t);
+  if (!rem.known) { setPcWarn(unknownRemainingMsg(t)); return; }
+  // CEO kararı (TR-066): kalandan büyük çıkış kaydedilmez, soru sorulmaz
+  if (closeSize > rem.value + POS_TOL) { setPcWarn(overLimitMsg(rem.value)); return; }
 
+  const pnl = partialPnl(t, exitPrice, closeSize);
+  const prevOpen = rem.value;
   if (!t.partialExits) t.partialExits = [];
   t.partialExits.push({ price: exitPrice, size: closeSize, date, pnl: parseFloat(pnl.toFixed(2)), note });
 
-  // Check if fully closed
-  const closedSize = t.partialExits.reduce((s, p) => s + (p.size || 0), 0);
   const totalPnl = t.partialExits.reduce((s, p) => s + (p.pnl || 0), 0);
-  const remainingSize = (t.originalPosSize || t.posSize) - closedSize;
+  // Toplam açılan pozisyon = bu çıkıştan önceki çıkışlar + bu çıkıştan önceki açık pozisyon (tutarlı yazılır)
+  t.originalPosSize = parseFloat((rem.closed + prevOpen).toFixed(2));
+  const remainingSize = prevOpen - closeSize;
 
-  // Store original posSize first time
-  if (!t.originalPosSize) t.originalPosSize = t.posSize;
-
-  if (closedSize >= t.originalPosSize) {
+  if (remainingSize <= POS_TOL) {
     t.isOpen = false;
     t.posSize = 0;
     t.pnl = parseFloat(totalPnl.toFixed(2));
@@ -2739,6 +2790,123 @@ function confirmPartialClose() {
   activePartialCloseId = null;
   renderTradeList();
   updateStats();
+}
+
+// ── KISMİ ÇIKIŞLARI DÜZENLE (yanlış kapanmış/bozulmuş işlemler için elle, güvenli düzeltme) ──
+let activePartialEditId = null;
+
+// Bu çıkış işlemi kapatan son kısmi çıkış mı? (kapalı, kalan 0, çıkış fiyatı/tarihi bu çıkışla aynı)
+function isClosingPartial(t, idx) {
+  const p = (t.partialExits || [])[idx];
+  return !!p && !t.isOpen && idx === t.partialExits.length - 1 && !(t.posSize > 0) &&
+    Number(t.exitPrice) === Number(p.price) && (!t.exitDate || !p.date || t.exitDate === p.date);
+}
+
+function openPartialEditModal(id) {
+  const t = trades.find(x => x.id === id || String(x.id) === String(id));
+  if (!t) return;
+  activePartialEditId = t.id;
+  const partials = t.partialExits || [];
+  const rem = getOpenRemaining(t);
+  let html = '';
+  if (!partials.length) html += '<div class="calc-empty">Bu işlemde kısmi çıkış yok.</div>';
+  partials.forEach((p, i) => {
+    const closing = isClosingPartial(t, i);
+    const canUndo = t.isOpen || closing;
+    const pnl = Number(p.pnl) || 0;
+    html += `<div class="pe-row" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-bottom:1px solid var(--border);font-family:'Space Mono',monospace;font-size:12px">
+      <div style="flex:1 1 180px;min-width:0;word-break:break-word">
+        <b>${i + 1}.</b> ${esc(p.price)} · ${fmtUsd(p.size || 0)} · ${esc(p.date || '—')} · <span class="${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : '−'}$${Math.abs(pnl).toFixed(2)}</span>
+        ${closing ? '<span style="color:var(--orange)"> · işlemi kapatan çıkış</span>' : ''}
+        ${p.note ? `<div style="color:var(--muted);font-size:11px">${esc(p.note)}</div>` : ''}
+      </div>
+      <button type="button" class="pe-undo" data-idx="${i}" ${canUndo ? '' : 'disabled title="Kapalı işlemde yalnızca işlemi kapatan son çıkış geri alınabilir"'}
+        style="padding:6px 10px;border-radius:8px;border:1px solid var(--red);background:transparent;color:var(--red);font-size:11px;font-family:'Space Mono',monospace;cursor:pointer;${canUndo ? '' : 'opacity:0.4;cursor:not-allowed'}"
+        onclick="undoPartialExit(${Number(t.id)}, ${i})">↩ Geri al</button>
+    </div>`;
+  });
+  if (!t.isOpen && partials.length) {
+    html += '<div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5">Kapalı işlemde yalnızca işlemi kapatan son kısmi çıkış geri alınabilir; geri alınınca işlem yeniden açılır.</div>';
+  }
+  if (t.isOpen && partials.length) {
+    html += `<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+      <label for="pe-open-size">Açık pozisyonu düzelt ($)</label>
+      <div style="font-size:11px;color:var(--muted);margin:4px 0 8px;line-height:1.5">Şu an kayıtlı açık pozisyon: <b>${rem.known ? fmtUsd(rem.value) : 'bilinmiyor'}</b>. Borsadaki gerçek açık pozisyonu gir; kısmi çıkışlar değişmez.</div>
+      <div style="display:flex;gap:8px">
+        <input type="number" id="pe-open-size" step="any" min="0" placeholder="Örn: 2000" style="flex:1;min-width:0" value="${rem.known ? esc(rem.value) : ''}">
+        <button type="button" id="pe-open-save" class="btn-confirm-close" style="width:auto;margin:0;padding:8px 14px" onclick="fixOpenPosition(${Number(t.id)})">KAYDET</button>
+      </div>
+    </div>`;
+  }
+  html += '<div style="font-size:10px;color:var(--muted);margin-top:12px;line-height:1.5">Her değişiklikten önce tüm işlemlerin JSON yedeği indirilir.</div>';
+  document.getElementById('partial-edit-body').innerHTML = html;
+  document.getElementById('partial-edit-modal').classList.add('open');
+}
+
+function closePartialEditModal(e) {
+  if (!e || e.target === document.getElementById('partial-edit-modal')) {
+    document.getElementById('partial-edit-modal').classList.remove('open');
+    activePartialEditId = null;
+  }
+}
+
+function refreshAfterPartialEdit(t, keepEditOpen) {
+  saveData();
+  renderTradeList();
+  updateStats();
+  if (document.getElementById('modal-overlay').classList.contains('open')) showDetail(t.id, false);
+  if (keepEditOpen) openPartialEditModal(t.id);
+  else closePartialEditModal();
+  // Kısmi çıkış penceresi aynı işlem için açıksa özet ve ön hesap yenilenir (girilen değerler korunur)
+  if (document.getElementById('partial-close-modal').classList.contains('open') && String(activePartialCloseId) === String(t.id)) {
+    const keep = ['pc-price', 'pc-size', 'pc-date', 'pc-note'].map(k => [k, document.getElementById(k).value]);
+    openPartialCloseModal(t.id);
+    keep.forEach(([k, v]) => { document.getElementById(k).value = v; });
+    recalcPartialClose();
+  }
+}
+
+function undoPartialExit(id, idx) {
+  const t = trades.find(x => x.id === id || String(x.id) === String(id));
+  if (!t || !t.partialExits || !t.partialExits[idx]) return;
+  const p = t.partialExits[idx];
+  const closing = isClosingPartial(t, idx);
+  if (!t.isOpen && !closing) { showToast('⚠️ Kapalı işlemde yalnızca işlemi kapatan son çıkış geri alınabilir', 'err'); return; }
+  downloadJsonBackup();
+  const msg = `${idx + 1}. kısmi çıkış geri alınsın mı?\n${p.price} · $${p.size} · ${p.date || ''}\n\n` +
+    `Çıkış silinir, tutarı ($${p.size}) açık pozisyona eklenir.` + (closing ? '\nBu çıkış işlemi kapatmıştı: işlem yeniden AÇIK olur.' : '') +
+    '\n\n(Yedek az önce indirildi.)';
+  if (!confirm(msg)) return;
+
+  t.partialExits.splice(idx, 1);
+  const base = (typeof t.posSize === 'number' && isFinite(t.posSize)) ? t.posSize : 0;
+  t.posSize = parseFloat((base + (Number(p.size) || 0)).toFixed(2));
+  const realized = t.partialExits.reduce((s, x) => s + (x.pnl || 0), 0);
+  const closedSum = t.partialExits.reduce((s, x) => s + (Number(x.size) || 0), 0);
+  t.originalPosSize = parseFloat((closedSum + t.posSize).toFixed(2));
+  if (closing) {
+    t.isOpen = true;
+    t.exitPrice = null;
+    t.exitDate = null;
+    t.outcome = 'open';
+  }
+  if (t.isOpen) t.pnl = parseFloat(realized.toFixed(2));
+  refreshAfterPartialEdit(t, true);
+  showToast(closing ? '✓ Çıkış geri alındı · işlem yeniden açık — açık pozisyonu kontrol et' : '✓ Çıkış geri alındı');
+}
+
+function fixOpenPosition(id) {
+  const t = trades.find(x => x.id === id || String(x.id) === String(id));
+  if (!t || !t.isOpen) return;
+  const v = parseFloat(document.getElementById('pe-open-size').value);
+  if (!(v >= 0) || !isFinite(v)) { showToast('⚠️ Geçerli bir tutar gir', 'err'); return; }
+  downloadJsonBackup();
+  if (!confirm(`Açık pozisyon ${fmtUsd(v)} olarak kaydedilsin mi?\n(Yedek az önce indirildi.)`)) return;
+  const closedSum = (t.partialExits || []).reduce((s, x) => s + (Number(x.size) || 0), 0);
+  t.posSize = parseFloat(v.toFixed(2));
+  t.originalPosSize = parseFloat((closedSum + t.posSize).toFixed(2));
+  refreshAfterPartialEdit(t);
+  showToast('✓ Açık pozisyon güncellendi: ' + fmtUsd(t.posSize));
 }
 
 function closePartialCloseModal(e) {
@@ -3064,10 +3232,11 @@ function showDetail(id, openClose = false) {
   if (t.partialExits && t.partialExits.length > 0) {
     groups.push({ type: 'sep', label: '── Kısmi Çıkışlar', color: 'var(--accent)' });
     t.partialExits.forEach((p, i) => {
-      groups.push({ type: 'full', k: `Kısmi ${i+1}`, v: `${p.price}  ·  $${p.size?.toLocaleString()}  ·  <span class="${p.pnl>=0?'pos':'neg'}">${p.pnl>=0?'+':''}$${p.pnl.toFixed(2)}</span>${p.note?' · '+p.note:''}` });
+      groups.push({ type: 'full', k: `Kısmi ${i+1}`, v: `${p.price}  ·  $${p.size?.toLocaleString()}  ·  <span class="${p.pnl>=0?'pos':'neg'}">${p.pnl>=0?'+':''}$${p.pnl.toFixed(2)}</span>${p.note?' · '+esc(p.note):''}` });
     });
     const totalRealized = t.partialExits.reduce((s,p)=>s+p.pnl, 0);
     groups.push({ type: 'row', fields: [{ k: 'Toplam Realize', v: `${totalRealized>=0?'+':''}$${totalRealized.toFixed(2)}`, cls: totalRealized >= 0 ? 'pos' : 'neg' }] });
+    groups.push({ type: 'html', html: `<button type="button" id="btn-partial-edit" onclick="openPartialEditModal(${Number(t.id)})" style="width:100%;margin:8px 0 4px;padding:9px;border-radius:10px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:11px;font-family:'Space Mono',monospace;font-weight:700;cursor:pointer">✎ KISMİ ÇIKIŞLARI DÜZENLE</button>` });
   }
   // Review + mistakes
   if (!t.isOpen && t.review && (t.review.again || t.review.exit || t.review.plan || t.closeNote)) {
@@ -3089,6 +3258,8 @@ function showDetail(id, openClose = false) {
   groups.forEach(g => {
     if (g.type === 'chips') {
       bodyHtml += `<div style="padding:8px 0;border-bottom:1px solid var(--border);font-family:'Space Mono',monospace;font-size:13px;letter-spacing:0.5px">${g.content}</div>`;
+    } else if (g.type === 'html') {
+      bodyHtml += g.html;
     } else if (g.type === 'sep') {
       bodyHtml += `<div class="section-sep" style="color:${g.color};margin:10px 0 4px">${g.label}</div>`;
     } else if (g.type === 'full') {
@@ -3447,7 +3618,7 @@ function showToast(msg, type) {
 
 // ── MODAL HANDLE & SWIPE TO CLOSE ──
 function closeAnyModal() {
-  const overlays = ['modal-overlay', 'add-position-modal', 'partial-close-modal', 'checklist-modal'];
+  const overlays = ['modal-overlay', 'add-position-modal', 'partial-close-modal', 'partial-edit-modal', 'checklist-modal'];
   overlays.forEach(id => {
     const el = document.getElementById(id);
     if (el && el.classList.contains('open')) {
@@ -3895,7 +4066,7 @@ function renderReview() {
   }
 
   // Watch for modal class changes
-  const overlays = ['modal-overlay', 'add-position-modal', 'partial-close-modal', 'checklist-modal'];
+  const overlays = ['modal-overlay', 'add-position-modal', 'partial-close-modal', 'partial-edit-modal', 'checklist-modal'];
   const observers = overlays.map(id => {
     const el = document.getElementById(id);
     if (!el) return null;
