@@ -58,7 +58,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-24 | Aday hata (G-37): çevrimdışıyken yapılacak iş yoksa cloudPush durumu "✓ Senkronize" gösteriyor (TR-198 dalgalanmasının kökü) | KV | 0,25 | A2-04 | ✅ |
 | A2-25 | Kod temizliği: `activeCloseId`/`window.CLOSE_ID` çift kaynağı; ölü değişkenler (selectedOutcome, selectedEmotion, dbReady, dirMovePct, eMap); saveData yorum düzeltmesi | MW | 0,25 | A2-04 | 🟦 |
 | A2-26 | Test altyapısı: paralel worktree'lerde port çakışması — her koşuya ayrı PORT, yerelde reuseExistingServer kapatma | TK | 0,1 | — | 🟦 |
-| A2-27 | TR-066 ürün kararı (CEO, 2026-12-23): kalandan büyük kısmi çıkış → uyar ve engelle, soru sorma; birim ($/lot) teyidi CEO'da | KV | 0,25 | A2-04 | ✅ |
+| A2-27 | TR-066 ürün kararı (CEO, 2026-12-23): kalandan büyük kısmi çıkış → uyar ve engelle, soru sorma; birim $ olarak kaldı (CEO bilgilendirildi, itiraz yok) | KV | 0,25 | A2-04 | ✅ |
 | A2-28 | G-20 / TR-157 ürün kararı (CEO, 2026-12-23): girişsiz kullanıcıya JSON yedek (aynı biçim, geri yüklenebilir) | KV | 0,25 | A2-04 | ✅ |
 | A2-29 | SheetJS 0.18.5 bilinen açıklar (CVE-2023-30533, CVE-2024-22363; uygulama yalnızca yazıyor, risk düşük): resmi tarball ile yükseltme kararı — cdn.sheetjs.com bu ortamdan erişilemiyor | MW + CEO | 0,5 | A2-05 | ⬜ |
 | A2-30 | Ürün kararı gerekli: kısmi çıkışlı işlemde giriş fiyatı düzenlenince eski kısmi P&L'ler eski girişe göre kalıyor | CEO | — | — | ⬜ |
