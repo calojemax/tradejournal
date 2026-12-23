@@ -1,10 +1,12 @@
 // TradeLog — + Ekle formunda KAPALI seçiliyken satır içi kapanış incelemesi.
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
+// Kart 12 (A2-31): satır içi kapanış görseli encodeForStorage ile saklanır.
 
 import {
   inlineReview, inlineMistakes, setInlineReviewState, setInlineMistakes,
   setInlineCloseScreenshotData,
 } from '../../state/store.js';
+import { encodeForStorage } from '../images/encode.js';
 
 // ── INLINE CLOSE REVIEW STATE (for + Ekle form when KAPALI selected) ──
 
@@ -42,22 +44,10 @@ export function handleInlineCloseScreenshot(input) {
   if (!file) return;
   const reader = new FileReader();
   reader.onload = e => {
-    // Compress via canvas before storing to localStorage
+    // Kart 12 (A2-31): kırpma yolu ile aynı kodlama (uzun kenar ≤ 1600, WebP 0,8 / JPEG 0,75)
     const img = new Image();
     img.onload = () => {
-      const canvas = document.createElement('canvas');
-      let w = img.width, h = img.height;
-      const maxDim = 1280;
-      if (w > maxDim || h > maxDim) {
-        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
-        else { w = Math.round(w * maxDim / h); h = maxDim; }
-      }
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, 0, 0, w, h);
-      const compressed = canvas.toDataURL('image/jpeg', 0.75);
+      const compressed = encodeForStorage(img);
       setInlineCloseScreenshotData(compressed);
       document.getElementById('inline-close-screenshot-img').src = compressed;
       document.getElementById('inline-close-screenshot-preview').style.display = 'block';

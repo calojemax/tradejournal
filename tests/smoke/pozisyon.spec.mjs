@@ -173,7 +173,7 @@ test.describe('2.7 Tam kapatma', () => {
       isOpen: false, outcome: 'win', pnl: 50, exitPrice: 105, exitDate: TODAY,
       closeNote: 'plana uydum', mistakes: ['Hatasız'], review: { again: 'yes', exit: 'right', plan: 'yes' },
     });
-    expect(db[0].closeScreenshot).toMatch(/^data:image\/jpeg;base64,/);
+    expect(db[0].closeScreenshot).toMatch(/^data:image\/webp;base64,/); // Kart 12 (A2-31)
   });
 
   test('TR-073 kapanış fiyatı boş', async ({ page }) => {

@@ -31,7 +31,7 @@ test('A2-33 Türkçe klasördeki görsel seçilince kırpma modalı açılır, i
   await cropAndApply(page, '#f-screenshot', file);
   await expect(page.locator('#screenshot-preview')).toBeVisible();
   const data = await page.evaluate(() => screenshotData);
-  expect(data).toMatch(/^data:image\/jpeg;base64,/);
+  expect(data).toMatch(/^data:image\/webp;base64,/); // Kart 12 (A2-31)
   await fillTrade(page, { symbol: 'BTC', entry: 100 });
   await clickSave(page);
   await passChecklist(page);
@@ -48,7 +48,7 @@ test('A2-33 Türkçe klasördeki görsel tam kapatma formunda da kırpılır', a
   await expect(page.locator('#close-form')).toBeVisible();
   await cropAndApply(page, '#cf-screenshot', file);
   await expect(page.locator('#close-screenshot-preview')).toBeVisible();
-  expect(await page.evaluate(() => document.getElementById('close-screenshot-img').src)).toMatch(/^data:image\/jpeg;base64,/);
+  expect(await page.evaluate(() => document.getElementById('close-screenshot-img').src)).toMatch(/^data:image\/webp;base64,/); // Kart 12
 });
 
 test('A2-33 Türkçe klasördeki JSON yedeği girişsiz geri yüklenir', async ({ page }) => {
