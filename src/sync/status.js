@@ -8,6 +8,9 @@ export function setSyncStatus(s) {
   cloud.status = s;
   const btn = document.getElementById('sync-btn');
   if (!btn) return;
+  // G-20: girişsiz yedek düğmesi yalnızca oturum kapalıyken görünür
+  const backupBtn = document.getElementById('backup-btn');
+  if (backupBtn) backupBtn.style.display = cloud.user ? 'none' : '';
   const colors = { ok: 'var(--green)', syncing: 'var(--orange)', offline: 'var(--red)', error: 'var(--red)' };
   if (!cloud.user) {
     btn.innerHTML = '☁ GİRİŞ';

@@ -1,13 +1,14 @@
 // Regresyon — Aşama 2, Kart 6: kalan veri hataları (G-14, G-15, …).
 // Her test, düzeltmeden önce kalan ve sonra geçen davranışı sabitler.
 // Rapor: docs/raporlar/asama2-kart6-veri-hatalari.md
-import { test, expect } from '../helpers/fixtures.mjs';
+import fs from 'node:fs';
+import { test, expect, TODAY } from '../helpers/fixtures.mjs';
 import {
   openApp, loadFixture, pollIDB, getTrades, expectToast, answerDialogs, gotoTab, card, lsGet, waitReady,
   calcRows, fillTrade, clickSave, readIDB,
 } from '../helpers/app.mjs';
 
-import { USER_A, signInViaUi, settleCloud, openSyncMenu, cloudStatus, dumpCloud, syncedMap, cyrb53 } from '../helpers/cloud.mjs';
+import { USER_A, signInViaUi, settleCloud, openSyncMenu, cloudStatus, dumpCloud, syncedMap, cyrb53, cloudDoc, tradeHash } from '../helpers/cloud.mjs';
 
 const F1 = loadFixture('f1-basic.json');
 const F2 = loadFixture('f2-legacy.json');
@@ -416,5 +417,74 @@ test.describe('TR-066 kalandan büyük kısmi çıkış', () => {
     await expectToast(page, '✓ Kısmi çıkış · Kalan: $200 · Realize: +$30.00');
     await cardBtn(page, 'BTC', 'KISMİ ÇIKIŞ').click();
     await expect(page.locator(WARN)).toBeHidden();
+  });
+});
+
+// ── G-20 / TR-157 (CEO kararı, Kart 6): girişsiz JSON yedek ──
+test.describe('G-20 girişsiz kullanıcı JSON yedeği indirir ve geri yükler', () => {
+  const jpegOf = page => page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 48;
+    const g = c.getContext('2d'); g.fillStyle = '#a37'; g.fillRect(0, 0, 64, 48);
+    return c.toDataURL('image/jpeg', 0.75);
+  });
+  const withImages = jpeg => F1.map((t, i) => (i === 2 ? { ...t, screenshot: jpeg, closeScreenshot: jpeg } : i === 0 ? { ...t, screenshot: jpeg } : t));
+  const download = async (page, sel) => {
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click(sel)]);
+    return { name: dl.suggestedFilename(), path: await dl.path(), text: fs.readFileSync(await dl.path(), 'utf8') };
+  };
+
+  test('indir → SIFIRLA → geri yükle: işlemler görseller dahil birebir döner; düğme yalnızca girişsizken', async ({ page }) => {
+    await openApp(page);
+    const SET = withImages(await jpegOf(page));
+    await openApp(page, { idb: SET });
+    await expect(page.locator('#sync-btn')).toHaveText('☁ GİRİŞ');
+    await page.click('#backup-btn');
+    await expect(page.locator('#sync-menu')).toBeVisible();
+    // Yalnızca JSON düğmeleri; bulut öğeleri gizli
+    await expect(page.locator('#sync-menu button:has-text("Şimdi eşitle")')).toBeHidden();
+    await expect(page.locator('#sync-menu-auth')).toBeHidden();
+    const f = await download(page, '#sync-menu button:has-text("JSON yedek indir")');
+    expect(f.name).toBe(`tradelog-yedek-${TODAY}.json`);
+    await expectToast(page, `✓ Yedek indirildi (${SET.length} işlem)`);
+    expect(JSON.parse(f.text)).toEqual(SET);
+
+    answerDialogs(page, ['accept', 'accept']);
+    await page.click('button.btn-export:has-text("SIFIRLA")');
+    await expectToast(page, '✓ Tüm veriler silindi');
+    expect(await getTrades(page)).toEqual([]);
+
+    await page.click('#backup-btn');
+    await page.setInputFiles('#json-restore-input', f.path);
+    await expectToast(page, `✓ ${SET.length} eklendi, 0 güncellendi`);
+    expect(await getTrades(page)).toEqual(SET);
+    await pollIDB(page, d => d && d.length === SET.length, 'IndexedDB yazıldı');
+    expect(await readIDB(page)).toEqual(SET);
+    await expect(page.locator('#sync-menu')).toBeHidden();
+  });
+
+  test('girişsiz yedek dosyası girişli yedekle bayt bayt aynı; girişliyken ⇅ YEDEK gizli, bulut menüsü eskisi gibi', async ({ page }) => {
+    await openApp(page);
+    const SET = withImages(await jpegOf(page));
+    // Bulut ve senkron haritası yerelle aynı: girişte hiçbir şey gönderilmez, _u eklenmez → içerik aynı kalır
+    const docs = Object.fromEntries(SET.map(t => [String(t.id), cloudDoc(t, 1)]));
+    await openApp(page, { idb: SET, ls: { [`tradelog_sync_${USER_A.uid}`]: Object.fromEntries(SET.map(t => [t.id, tradeHash(t)])) } });
+    await page.evaluate(d => { for (const [id, doc] of Object.entries(d)) window.__fakeCloud.remoteSet('uid-A', id, doc.data, doc.u); }, docs);
+
+    await page.click('#backup-btn');
+    const local = await download(page, '#sync-menu button:has-text("JSON yedek indir")');
+    await page.mouse.click(5, 300); // dışarı tıkla → menü kapanır
+    await expect(page.locator('#sync-menu')).toBeHidden();
+
+    await signInViaUi(page);
+    await expect(page.locator('#backup-btn')).toBeHidden();
+    await openSyncMenu(page);
+    await expect(page.locator('#sync-menu button:has-text("Şimdi eşitle")')).toBeVisible();
+    await expect(page.locator('#sync-menu-auth')).toBeVisible();
+    await expect(page.locator('#sync-menu-status')).toBeVisible();
+    const cloudFile = await download(page, '#sync-menu button:has-text("JSON yedek indir")');
+    expect(cloudFile.name).toBe(local.name);
+    expect(cloudFile.text === local.text, 'iki dosya bayt bayt aynı').toBe(true);
+    const a = JSON.parse(local.text), b = JSON.parse(cloudFile.text);
+    a.forEach((t, i) => expect(Object.keys(t)).toEqual(Object.keys(b[i])));
   });
 });

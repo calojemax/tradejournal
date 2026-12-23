@@ -357,3 +357,6 @@
   .mistake-plus { font-size: 18px; color: var(--muted); font-weight: 300; flex: 0 0 auto; }
   .mistake-item.selected .mistake-plus { color: var(--red); transform: rotate(45deg); display: inline-block; }
   .mistake-item[data-val="Hatasız"].selected .mistake-plus { color: var(--green); }
+
+/* G-20 / TR-157 (Kart 6): girişsiz yedek menüsü — #sync-menu yalnızca JSON düğmeleriyle açılır */
+#sync-menu.local-only .cloud-only { display: none; }
