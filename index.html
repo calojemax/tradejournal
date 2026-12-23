@@ -596,8 +596,8 @@
       <div class="form-group">
         <label>Plan Uyumu</label>
         <div class="dir-toggle">
-          <button class="dir-btn long" id="plan-yes" onclick="setPlan('yes')" style="font-size:11px">✓ PLAN DAHİLİ</button>
-          <button class="dir-btn short" id="plan-no" onclick="setPlan('no')" style="font-size:11px">✗ PLANSIZ</button>
+          <button class="dir-btn long" id="plan-yes" onclick="setPlan('yes', true)" style="font-size:11px">✓ PLAN DAHİLİ</button>
+          <button class="dir-btn short" id="plan-no" onclick="setPlan('no', true)" style="font-size:11px">✗ PLANSIZ</button>
         </div>
       </div>
       <div class="form-group">
@@ -661,27 +661,27 @@
           <div class="form-group" style="margin-bottom:11px">
             <label>Aynı setup tekrar gelse alır mıydın?</label>
             <div class="three-toggle">
-              <button type="button" class="t3-btn" id="irq-again-yes" onclick="setInlineReview('again','yes')">✓ Kesinlikle</button>
-              <button type="button" class="t3-btn" id="irq-again-partial" onclick="setInlineReview('again','partial')">~ Belki</button>
-              <button type="button" class="t3-btn" id="irq-again-no" onclick="setInlineReview('again','no')">✗ Hayır</button>
+              <button type="button" class="t3-btn" id="irq-again-yes" onclick="setInlineReview('again','yes',true)">✓ Kesinlikle</button>
+              <button type="button" class="t3-btn" id="irq-again-partial" onclick="setInlineReview('again','partial',true)">~ Belki</button>
+              <button type="button" class="t3-btn" id="irq-again-no" onclick="setInlineReview('again','no',true)">✗ Hayır</button>
             </div>
           </div>
 
           <div class="form-group" style="margin-bottom:11px">
             <label>Çıkış zamanlaması nasıldı?</label>
             <div class="three-toggle">
-              <button type="button" class="t3-btn" id="irq-exit-early" onclick="setInlineReview('exit','early')">Erken çıktım</button>
-              <button type="button" class="t3-btn" id="irq-exit-right" onclick="setInlineReview('exit','right')">Doğru zamanlama</button>
-              <button type="button" class="t3-btn" id="irq-exit-late" onclick="setInlineReview('exit','late')">Geç kaldım</button>
+              <button type="button" class="t3-btn" id="irq-exit-early" onclick="setInlineReview('exit','early',true)">Erken çıktım</button>
+              <button type="button" class="t3-btn" id="irq-exit-right" onclick="setInlineReview('exit','right',true)">Doğru zamanlama</button>
+              <button type="button" class="t3-btn" id="irq-exit-late" onclick="setInlineReview('exit','late',true)">Geç kaldım</button>
             </div>
           </div>
 
           <div class="form-group" style="margin-bottom:11px">
             <label>Planıma ne kadar uydum?</label>
             <div class="three-toggle">
-              <button type="button" class="t3-btn" id="irq-plan-yes" onclick="setInlineReview('plan','yes')">✓ Tam uydum</button>
-              <button type="button" class="t3-btn" id="irq-plan-partial" onclick="setInlineReview('plan','partial')">~ Kısmen</button>
-              <button type="button" class="t3-btn" id="irq-plan-no" onclick="setInlineReview('plan','no')">✗ Plansız</button>
+              <button type="button" class="t3-btn" id="irq-plan-yes" onclick="setInlineReview('plan','yes',true)">✓ Tam uydum</button>
+              <button type="button" class="t3-btn" id="irq-plan-partial" onclick="setInlineReview('plan','partial',true)">~ Kısmen</button>
+              <button type="button" class="t3-btn" id="irq-plan-no" onclick="setInlineReview('plan','no',true)">✗ Plansız</button>
             </div>
           </div>
 
@@ -895,27 +895,27 @@
       <div class="form-group" style="margin-bottom:11px">
         <label>Aynı setup tekrar gelse alır mıydın?</label>
         <div class="three-toggle">
-          <button class="t3-btn" id="rq-again-yes" onclick="setReview('again','yes')">✓ Kesinlikle</button>
-          <button class="t3-btn" id="rq-again-partial" onclick="setReview('again','partial')">~ Belki</button>
-          <button class="t3-btn" id="rq-again-no" onclick="setReview('again','no')">✗ Hayır</button>
+          <button class="t3-btn" id="rq-again-yes" onclick="setReview('again','yes',true)">✓ Kesinlikle</button>
+          <button class="t3-btn" id="rq-again-partial" onclick="setReview('again','partial',true)">~ Belki</button>
+          <button class="t3-btn" id="rq-again-no" onclick="setReview('again','no',true)">✗ Hayır</button>
         </div>
       </div>
 
       <div class="form-group" style="margin-bottom:11px">
         <label>Çıkış zamanlaması nasıldı?</label>
         <div class="three-toggle">
-          <button class="t3-btn" id="rq-exit-early" onclick="setReview('exit','early')">Erken çıktım</button>
-          <button class="t3-btn" id="rq-exit-right" onclick="setReview('exit','right')">Doğru zamanlama</button>
-          <button class="t3-btn" id="rq-exit-late" onclick="setReview('exit','late')">Geç kaldım</button>
+          <button class="t3-btn" id="rq-exit-early" onclick="setReview('exit','early',true)">Erken çıktım</button>
+          <button class="t3-btn" id="rq-exit-right" onclick="setReview('exit','right',true)">Doğru zamanlama</button>
+          <button class="t3-btn" id="rq-exit-late" onclick="setReview('exit','late',true)">Geç kaldım</button>
         </div>
       </div>
 
       <div class="form-group" style="margin-bottom:11px">
         <label>Planıma ne kadar uydum?</label>
         <div class="three-toggle">
-          <button class="t3-btn" id="rq-plan-yes" onclick="setReview('plan','yes')">✓ Tam uydum</button>
-          <button class="t3-btn" id="rq-plan-partial" onclick="setReview('plan','partial')">~ Kısmen</button>
-          <button class="t3-btn" id="rq-plan-no" onclick="setReview('plan','no')">✗ Plansız</button>
+          <button class="t3-btn" id="rq-plan-yes" onclick="setReview('plan','yes',true)">✓ Tam uydum</button>
+          <button class="t3-btn" id="rq-plan-partial" onclick="setReview('plan','partial',true)">~ Kısmen</button>
+          <button class="t3-btn" id="rq-plan-no" onclick="setReview('plan','no',true)">✗ Plansız</button>
         </div>
       </div>
 
@@ -1648,7 +1648,8 @@ let inlineReview = { again: null, exit: null, plan: null };
 let inlineMistakes = [];
 let inlineCloseScreenshotData = null;
 
-function setInlineReview(key, val) {
+function setInlineReview(key, val, fromUser) {
+  if (fromUser && inlineReview[key] === val) val = null; // tekrar dokununca seçim kalkar
   inlineReview[key] = val;
   const cls = { yes:'active-yes', no:'active-no', partial:'active-partial', early:'active-no', right:'active-yes', late:'active-partial' };
   const groups = { again:['yes','partial','no'], exit:['early','right','late'], plan:['yes','partial','no'] };
@@ -1661,9 +1662,11 @@ function setInlineReview(key, val) {
 function toggleInlineMistake(el) {
   const val = el.dataset.val;
   if (val === 'Hatasız') {
+    // Tekrar dokununca seçim kalkar
+    const wasSelected = el.classList.contains('selected');
     document.querySelectorAll('#inline-mistake-list .mistake-item').forEach(m => m.classList.remove('selected'));
-    inlineMistakes = el.classList.toggle('selected') ? ['Hatasız'] : [];
-    if (!el.classList.contains('selected')) inlineMistakes = [];
+    if (!wasSelected) el.classList.add('selected');
+    inlineMistakes = wasSelected ? [] : ['Hatasız'];
     return;
   }
   const hatasizEl = document.querySelector('#inline-mistake-list .mistake-item[data-val="Hatasız"]');
@@ -1895,7 +1898,9 @@ function checkOtherStrategy() {
 }
 
 function selectFibLevel(btn, val) {
+  const wasActive = btn.classList.contains('active');
   document.querySelectorAll('.fib-btn').forEach(b => b.classList.remove('active'));
+  if (wasActive) { document.getElementById('fib-level-custom').value = ''; return; } // tekrar dokununca seçim kalkar
   btn.classList.add('active');
   document.getElementById('fib-level-custom').value = val;
 }
@@ -2043,15 +2048,17 @@ function setSetupQuality(q) {
 
 function toggleMistake(el) {
   const val = el.dataset.val;
+  const list = el.closest('#mistake-list') || document.getElementById('mistake-list');
   if (val === 'Hatasız') {
-    // Clear all others, toggle only Hatasız
-    document.querySelectorAll('.mistake-item').forEach(m => m.classList.remove('selected'));
-    selectedMistakes = el.classList.toggle('selected') ? ['Hatasız'] : [];
-    if (!el.classList.contains('selected')) selectedMistakes = [];
+    // Diğerlerini temizle; tekrar dokununca Hatasız seçimi de kalkar
+    const wasSelected = el.classList.contains('selected');
+    list.querySelectorAll('.mistake-item').forEach(m => m.classList.remove('selected'));
+    if (!wasSelected) el.classList.add('selected');
+    selectedMistakes = wasSelected ? [] : ['Hatasız'];
     return;
   }
   // Remove Hatasız if selecting an error
-  const hatasizEl = document.querySelector('.mistake-item[data-val="Hatasız"]');
+  const hatasizEl = list.querySelector('.mistake-item[data-val="Hatasız"]');
   if (hatasizEl) hatasizEl.classList.remove('selected');
   selectedMistakes = selectedMistakes.filter(m => m !== 'Hatasız');
 
@@ -2312,7 +2319,8 @@ function removeScreenshot() {
   document.getElementById('screenshot-drop-area').style.borderColor = 'var(--border)';
 }
 
-function setPlan(p) {
+function setPlan(p, fromUser) {
+  if (fromUser && selectedPlan === p) p = null; // tekrar dokununca seçim kalkar
   selectedPlan = p;
   document.getElementById('plan-yes').classList.toggle('active', p === 'yes');
   document.getElementById('plan-no').classList.toggle('active', p === 'no');
@@ -2952,7 +2960,8 @@ function openCloseModal(id) {
   window.CLOSE_ID = id;
 }
 
-function setReview(key, val) {
+function setReview(key, val, fromUser) {
+  if (fromUser && cfReview[key] === val) val = null; // tekrar dokununca seçim kalkar
   cfReview[key] = val;
   const cls = { yes:'active-yes', no:'active-no', partial:'active-partial', early:'active-no', right:'active-yes', late:'active-partial' };
   const groups = { again:['yes','partial','no'], exit:['early','right','late'], plan:['yes','partial','no'] };
