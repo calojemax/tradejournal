@@ -1,51 +1,29 @@
-// TradeLog — legacy uygulama modülü (Aşama 2, Kart 3 → Kart 4 geçişi).
+// TradeLog — legacy geçiş modülü (Aşama 2, Kart 4).
 //
-// index.html'deki iki satır içi <script> bloğunun birleşimi; fonksiyon gövdelerinin mantığı
-// değiştirilmedi. Dosya bir ES modülü (katı mod, kendi kapsamı):
-//  - en alttaki `init();` src/main.js'te çağrılır (köprü kurulduktan sonra),
-//  - satır içi işleyicilerin çağırdığı fonksiyonlar dosyanın sonunda export edilir;
-//    src/legacy/expose-globals.js bunları window'a açar.
-// Kart 4, adım 1: paylaşılan üst düzey değişkenler (trades, cloud, form/kapanış/görsel/pozisyon
-// durumu) src/state/store.js'e taşındı; buradaki yeniden atamalar setX(...) çağrısına çevrildi.
-// Adım 2: typeof cloud / cloudSchedulePush / checkLiveRiskWarnings / cropperInstance korumaları
-// kaldırıldı (bulut push'u sync/push-hook.js kaydıyla). Kalan bölme sonraki adımlarda.
+// Kart 3'te index.html'deki iki satır içi <script> bloğu burada birleşmişti. Kart 4'te kod
+// src/ altındaki modüllere taşınıyor (harita: docs/raporlar/asama2-kart4-moduller.md);
+// fonksiyon gövdelerinin mantığı değişmedi. Paylaşılan durum src/state/store.js'te.
+// Bu dosya, henüz taşınmamış kodu ve satır içi işleyicilerin çağırdığı fonksiyonların
+// dışa aktarımlarını (src/legacy/expose-globals.js bunları window'a açar) tutar.
 
 import {
-  trades, cloud, selectedDir, selectedTradeStatus, entryOutcome, entryPnl, selectedPlan, selectedSetupQuality, selectedMistakes, screenshotData, editingTradeId, inlineReview, inlineMistakes, inlineCloseScreenshotData, cropperInstance, closeScreenshotData, activeAddPositionId, activePartialCloseId,
-  setTrades, setSelectedDir, setSelectedTradeStatus, setEntryOutcome, setEntryPnl, setSelectedOutcome, setSelectedPlan, setSelectedSetupQuality, setSelectedMistakes, setScreenshotData, setEditingTradeId, setActiveCloseId, setInlineReviewState, setInlineMistakes, setInlineCloseScreenshotData, setCropperInstance, setCloseScreenshotData, setActiveAddPositionId, setActivePartialCloseId,
+  trades, cloud, selectedDir, selectedTradeStatus, entryOutcome, entryPnl, selectedPlan,
+  selectedSetupQuality, selectedMistakes, screenshotData, editingTradeId, inlineReview,
+  inlineMistakes, inlineCloseScreenshotData, cropperInstance, closeScreenshotData,
+  activeAddPositionId, activePartialCloseId, setTrades, setSelectedDir, setSelectedTradeStatus,
+  setEntryOutcome, setEntryPnl, setSelectedOutcome, setSelectedPlan, setSelectedSetupQuality,
+  setSelectedMistakes, setScreenshotData, setEditingTradeId, setActiveCloseId, setInlineReviewState,
+  setInlineMistakes, setInlineCloseScreenshotData, setCropperInstance, setCloseScreenshotData,
+  setActiveAddPositionId, setActivePartialCloseId,
 } from '../state/store.js';
 import { registerCloudPush, requestCloudPush } from '../sync/push-hook.js';
-
-// ════════════════════════ (eski satır içi script #1: bulut) ════════════════════════
-// ══════════════════════════════════════════════════════════════
-// ── BULUT SENKRONİZASYONU (Firebase Auth + Firestore) ──
-// Yapı: users/{uid}/trades/{tradeId} → { data: JSON string, u: updatedAt }
-// Yerel kopya (IndexedDB) her zaman kalır; bulut, cihazlar arası köprüdür.
-// ══════════════════════════════════════════════════════════════
-const firebaseConfig = {
-  apiKey: "AIzaSyCOFKGT6FlWuXUs__c1ryDWd8Otyh0yHj4",
-  authDomain: "tradejournal-ae527.firebaseapp.com",
-  projectId: "tradejournal-ae527",
-  storageBucket: "tradejournal-ae527.firebasestorage.app",
-  messagingSenderId: "299041283678",
-  appId: "1:299041283678:web:bc9c657a8d6743dd371ecf"
-};
+import { cyrb53, tradeHash } from '../lib/hash.js';
+import { firebaseConfig } from '../config/firebase-config.js';
+import { DB_NAME, DB_VERSION, STORE_NAME, DRAFT_KEY } from '../storage/keys.js';
+import { showToast } from '../ui/toast.js';
+import { shrinkImage } from '../features/images/compress.js';
 
 const CLOUD_MAX_BYTES = 950000; // Firestore doc limit is ~1 MiB
-
-// Fast 53-bit string hash (cyrb53)
-function cyrb53(str, seed = 0) {
-  let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
-  for (let i = 0, ch; i < str.length; i++) {
-    ch = str.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
-}
-const tradeHash = t => cyrb53(JSON.stringify(t));
 
 function cloudSyncedKey() { return 'tradelog_sync_' + cloud.user.uid; }
 function cloudLoadSynced() {
@@ -276,24 +254,6 @@ function cloudSyncNow() {
   setSyncStatus('syncing');
   cloudPush();
 }
-
-// Shrink screenshots of a trade until its JSON fits in one Firestore document
-function shrinkImage(dataUrl, maxDim, quality) {
-  return new Promise(resolve => {
-    const img = new Image();
-    img.onload = () => {
-      let w = img.width, h = img.height;
-      if (w > maxDim || h > maxDim) {
-        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; } else { w = Math.round(w * maxDim / h); h = maxDim; }
-      }
-      const c = document.createElement('canvas'); c.width = w; c.height = h;
-      c.getContext('2d').drawImage(img, 0, 0, w, h);
-      resolve(c.toDataURL('image/jpeg', quality));
-    };
-    img.onerror = () => resolve(dataUrl);
-    img.src = dataUrl;
-  });
-}
 async function fitTradeForCloud(t) {
   const steps = [[1280, 0.6], [1024, 0.55], [800, 0.5], [640, 0.45]];
   for (const [dim, q] of steps) {
@@ -383,15 +343,6 @@ function restoreJsonBackup(input) {
   };
   reader.readAsText(file);
 }
-
-// ════════════════════════ (eski satır içi script #2: uygulama) ════════════════════════
-// Trades stored in IndexedDB (unlimited capacity vs localStorage's 5-10MB limit)
-// localStorage used as legacy fallback and for migration
-
-// ── INDEXEDDB STORAGE LAYER ──
-const DB_NAME = 'tradelog_db';
-const DB_VERSION = 1;
-const STORE_NAME = 'trades';
 let dbInstance = null;
 let dbReady = false;
 
@@ -590,9 +541,6 @@ function resetInlineReview() {
   if (noteEl) noteEl.value = '';
   removeInlineCloseScreenshot();
 }
-
-// ── TASLAK OTOMATİK KAYIT ──
-const DRAFT_KEY = 'tradelog_draft';
 
 function saveDraft() {
   if (editingTradeId) return; // Düzenleme modunda taslak kaydetme
@@ -2274,15 +2222,6 @@ function saveData() {
   return { ok: true }; // Optimistic - IndexedDB rarely fails
 }
 
-function showToast(msg, type) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.style.background = type === 'err' ? 'rgba(255,61,110,0.95)' : 'rgba(0,229,255,0.95)';
-  t.classList.add('show');
-  clearTimeout(t._hideTimer);
-  t._hideTimer = setTimeout(() => t.classList.remove('show'), 2500);
-}
-
 // ── MODAL HANDLE & SWIPE TO CLOSE ──
 function closeAnyModal() {
   const overlays = ['modal-overlay', 'add-position-modal', 'partial-close-modal', 'checklist-modal'];
@@ -2712,7 +2651,6 @@ function renderReview() {
   `;
 }
 
-
 // Close any open modal when user presses back instead of leaving the page
 (function() {
   let modalOpenInHistory = false;
@@ -2788,21 +2726,19 @@ function renderReview() {
   });
 })();
 
-// init(); → src/main.js'e taşındı: window köprüsü (expose-globals.js) kurulduktan sonra çağrılır.
-
-// ── window köprüsü için dışa aktarımlar (bkz. expose-globals.js) ──
-// Satır içi işleyicilerin çağırdığı 58 fonksiyon:
+// ── window köprüsü için dışa aktarımlar (bkz. expose-globals.js): satır içi işleyicilerin çağırdığı 58 fonksiyon ──
 export {
-  applyDraft, cancelCrop, captureScreenTo, checkOtherStrategy, clearFibButtons, closeAddPositionModal,
-  closeChecklist, closePartialCloseModal, closeTrade, cloudSignOut, cloudSyncNow, confirmAddPosition,
-  confirmChecklist, confirmCrop, confirmPartialClose, deleteTrade, discardDraft, downloadJsonBackup,
-  editTrade, exportToExcel, handleCloseScreenshot, handleInlineCloseScreenshot, handleScreenshot, onMarketChange,
-  onSymbolPresetChange, openAddPositionModal, openCloseModal, openCropModal, openCropModalForClose, openPartialCloseModal,
+  applyDraft, cancelCrop, captureScreenTo, checkOtherStrategy, clearFibButtons,
+  closeAddPositionModal, closeChecklist, closePartialCloseModal, closeTrade, cloudSignOut,
+  cloudSyncNow, confirmAddPosition, confirmChecklist, confirmCrop, confirmPartialClose, deleteTrade,
+  discardDraft, downloadJsonBackup, editTrade, exportToExcel, handleCloseScreenshot,
+  handleInlineCloseScreenshot, handleScreenshot, onMarketChange, onSymbolPresetChange,
+  openAddPositionModal, openCloseModal, openCropModal, openCropModalForClose, openPartialCloseModal,
   pasteImageTo, recalc, recalcAddPosition, recalcClose, recalcEntry, recalcPartialClose,
-  removeCloseScreenshot, removeInlineCloseScreenshot, removeScreenshot, resetAllData, restoreJsonBackup, saveTrade,
-  selectFibLevel, setDir, setFilter, setInlineReview, setPlan, setReview,
-  setReviewPeriod, setSetupQuality, setTradeStatus, showDetail, switchPage, syncButtonClick,
-  toggleCheck, toggleCompact, toggleInlineMistake, toggleMistake,
+  removeCloseScreenshot, removeInlineCloseScreenshot, removeScreenshot, resetAllData,
+  restoreJsonBackup, saveTrade, selectFibLevel, setDir, setFilter, setInlineReview, setPlan,
+  setReview, setReviewPeriod, setSetupQuality, setTradeStatus, showDetail, switchPage,
+  syncButtonClick, toggleCheck, toggleCompact, toggleInlineMistake, toggleMistake,
 };
 // Başlatma (src/main.js çağırır):
 export { init };
