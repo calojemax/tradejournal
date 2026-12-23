@@ -3,6 +3,7 @@
 
 import { trades } from '../../state/store.js';
 import { renderEquityCurve, renderQualityBreakdown, renderEmotionBreakdown } from './charts.js';
+import { escapeHtml as esc } from '../../lib/escape.js';
 
 // ── ANALYTICS ──
 export function updateAnalytics() {
@@ -57,7 +58,7 @@ export function updateAnalytics() {
     ? '<span style="color:var(--muted);font-size:13px">Strateji verisi yok</span>'
     : Object.entries(strats).sort((a,b)=>b[1].total-a[1].total).map(([name,s]) => {
         const wr = Math.round(s.wins/s.total*100);
-        return `<div class="symbol-row"><span class="symbol-name">${name}</span><div class="symbol-meta"><div class="${wr>=50?'pos':'neg'}" style="font-weight:700;font-family:'Space Mono',monospace">${wr}%</div><div class="symbol-trades">${s.total} işlem</div></div></div>`;
+        return `<div class="symbol-row"><span class="symbol-name">${esc(name)}</span><div class="symbol-meta"><div class="${wr>=50?'pos':'neg'}" style="font-weight:700;font-family:'Space Mono',monospace">${wr}%</div><div class="symbol-trades">${s.total} işlem</div></div></div>`;
       }).join('');
 
   // Symbols
@@ -68,6 +69,6 @@ export function updateAnalytics() {
   });
   document.getElementById('symbol-breakdown').innerHTML = Object.entries(syms)
     .sort((a,b)=>b[1].total-a[1].total)
-    .map(([sym,s]) => `<div class="symbol-row"><span class="symbol-name">${sym}</span><div class="symbol-meta"><div class="${s.pnl>=0?'pos':'neg'}" style="font-weight:700;font-family:'Space Mono',monospace">${s.pnl>=0?'+':''}$${s.pnl.toFixed(2)}</div><div class="symbol-trades">${s.total} işlem</div></div></div>`).join('')
+    .map(([sym,s]) => `<div class="symbol-row"><span class="symbol-name">${esc(sym)}</span><div class="symbol-meta"><div class="${s.pnl>=0?'pos':'neg'}" style="font-weight:700;font-family:'Space Mono',monospace">${s.pnl>=0?'+':''}$${s.pnl.toFixed(2)}</div><div class="symbol-trades">${s.total} işlem</div></div></div>`).join('')
     || '<span style="color:var(--muted);font-size:13px">Veri yok</span>';
 }

@@ -5,7 +5,7 @@
 // Kart 4'ten beri kod src/ altındaki ES modüllerinde; adlar modül kapsamında kalır. app.js onları yeniden
 // dışa aktaran ince bir dosya; bu dosya gerekenleri window'a açar.
 //
-//  - FUNCTIONS: index.html'deki ve JS şablon dizelerindeki 144 işleyicinin çağırdığı 58 fonksiyon
+//  - FUNCTIONS: index.html'deki ve JS şablon dizelerindeki 144 işleyicinin çağırdığı 58 fonksiyon (+ Kart 6: backupButtonClick)
 //    (plan §1.7; TR-007 hepsinin window'da fonksiyon olduğunu denetler).
 //  - STATE: salt okunur getter'lar (Object.defineProperty). Değer her okumada src/state/store.js'teki
 //    canlı bağdan gelir; setTrades(…) gibi yeniden atamalar anında görünür. Hiçbir satır içi
@@ -19,7 +19,7 @@ import * as app from './app.js';
 import * as store from '../state/store.js';
 
 export const FUNCTIONS = [
-  'applyDraft', 'cancelCrop', 'captureScreenTo', 'checkOtherStrategy', 'clearFibButtons', 'closeAddPositionModal',
+  'applyDraft', 'backupButtonClick', 'cancelCrop', 'captureScreenTo', 'checkOtherStrategy', 'clearFibButtons', 'closeAddPositionModal',
   'closeChecklist', 'closePartialCloseModal', 'closeTrade', 'cloudSignOut', 'cloudSyncNow', 'confirmAddPosition',
   'confirmChecklist', 'confirmCrop', 'confirmPartialClose', 'deleteTrade', 'discardDraft', 'downloadJsonBackup',
   'editTrade', 'exportToExcel', 'handleCloseScreenshot', 'handleInlineCloseScreenshot', 'handleScreenshot',

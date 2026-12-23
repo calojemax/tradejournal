@@ -2,6 +2,7 @@
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
 
 import { trades } from '../../state/store.js';
+import { escapeHtml as esc } from '../../lib/escape.js';
 
 // ── EQUITY CURVE ──
 export function renderEquityCurve() {
@@ -99,7 +100,7 @@ export function renderEmotionBreakdown() {
     const totalPnl = list.reduce((s,t) => s + (t.pnl||0), 0);
     html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px">
       <div style="display:flex;align-items:center;gap:10px">
-        <span style="font-weight:700;min-width:90px">${emo}</span>
+        <span style="font-weight:700;min-width:90px">${esc(emo)}</span>
         <span style="color:var(--muted);font-size:11px">${list.length}x</span>
       </div>
       <div style="text-align:right">

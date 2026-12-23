@@ -137,7 +137,7 @@ Son güncelleme: 2026-12-21 · Hazırlayan: TK (Test ve Kalite) · BACKLOG: A1-0
 | TR-063 | Kısmi | Kısmi çıkışlarla tamamen kapanma | İkinci çıkış 120 / 500 | "✓ Pozisyon tamamen kapandı!" görünür. `isOpen:false`, `posSize:0`, `pnl:150`, `outcome:'win'`, `exitPrice:120` | P0 | PW | 2615-2622 |
 | TR-064 | Kısmi | Short tarafta kısmi zarar | Short 100; 105 / 500 | Kısmi P&L **−$25.00** | P1 | PW | 2601 |
 | TR-065 | Kısmi | İkinci kısmi çıkışın ön hesabı **[G-02]** | TR-061'den sonra 110 / 200 gir | "Kalan Pozisyon $300" görünmeli, uyarı çıkmamalı. Bugün kapanan miktar iki kez düşülüyor: $0 ve "⚠️ Pozisyon tamamen kapanır" | P1 | PW (`test.fail`) | `recalcPartialClose` 2581 |
-| TR-066 | Kısmi | Kalandan büyük miktar | Kalan 500 iken 800 gir | Doğrulama hatası beklenir (ürün kararı gerekli). Bugün kabul ediliyor ve işlem kapanıyor | P2 | PW | 2599 |
+| TR-066 | Kısmi | Kalandan büyük miktar | Kalan 500 iken 800 gir → KAYDET; sonra 300'e düzelt | **CEO kararı (2026-12-23, Kart 6):** kayıt yapılmaz, işlem verisi değişmez; `#pc-size` alanının hemen altında satır içi uyarı: "Kalan pozisyon $500; en fazla $500 çıkış girebilirsin." Soru/onay sorulmaz. Miktar kalana eşit ya da küçük olunca uyarı kalkar; eşit miktar işlemi eskisi gibi tamamen kapatır. Birim: uygulamanın `$` gösterimi (CEO metninde "lot"; koordinatör soruyor) | P2 | PW (`veri-hatalari.spec` TR-066 a–d) | `confirmPartialClose`, `recalcPartialClose` |
 | TR-067 | Kısmi | Eksik alan | Yalnızca fiyat gir | "⚠️ Fiyat ve miktar girin!" | P1 | PW | 2599 |
 
 ### 2.7 Tam kapatma
@@ -238,7 +238,7 @@ Son güncelleme: 2026-12-21 · Hazırlayan: TK (Test ve Kalite) · BACKLOG: A1-0
 | TR-154 | JSON | Geçersiz dosya | Bozuk JSON; `{}` nesnesi | Her ikisinde "⚠️ Geçersiz yedek dosyası", değişiklik yok | P1 | PW-mock | 1423-1424 |
 | TR-155 | JSON | Onay iptali | Geçerli dosya → confirm İptal | Değişiklik yok | P1 | PW-mock | 1425 |
 | TR-156 | JSON | Gidiş-dönüş bütünlüğü | F3 → indir → SIFIRLA → geri yükle | Geri yüklenen dizi ilk diziyle derin eşit (`_u` dahil) | P0 | PW-mock | 1408, 1417, 3291 |
-| TR-157 | JSON | Girişsiz erişim **[G-20]** | Giriş yapmadan yedek indirmeyi ara | Yedek her kullanıcıya açık olmalı (ürün kararı). Bugün menü yalnızca girişliyken açılıyor | P2 | PW | 1193-1197 |
+| TR-157 | JSON | Girişsiz erişim **[G-20]** | Giriş yapmadan başlıktaki **⇅ YEDEK** → JSON yedek indir → 🗑 SIFIRLA → ⇅ YEDEK → Yedekten geri yükle | **CEO kararı (2026-12-23, Kart 6):** yedek girişsiz kullanıcıya da açık. ⇅ YEDEK yalnızca oturum kapalıyken görünür ve aynı menüyü yalnızca iki JSON düğmesiyle açar. Dosya girişli yedekle bayt bayt aynı (`downloadJsonBackup`), geri yükleme aynı akış (`restoreJsonBackup`); işlemler görseller dahil birebir döner. Girişli kullanıcının menüsü değişmedi | P2 | PW (`veri-hatalari.spec` G-20) | `backupButtonClick`, `downloadJsonBackup`, `restoreJsonBackup` |
 | TR-160 | Sıfırla | Tüm veriyi silme | 🗑 SIFIRLA → İptal, sonra Tamam | İptal: değişiklik yok. Tamam: `trades=[]`, IndexedDB `[]`, `tradelog_v3` ve `tradelog_v3_backup` silinir, "✓ Tüm veriler silindi" görünür | P0 | PW | `resetAllData` 3291 |
 | TR-161 | Sıfırla | Girişliyken bulut da silinir | Taklit girişle SIFIRLA | confirm metninde "⚠️ Bulut hesabındaki veriler de silinir…" yazar. Onaydan sonra taklit Firestore'daki tüm dokümanlar silinir | P0 | PW-mock | 3292, `cloudPush` 1384 |
 

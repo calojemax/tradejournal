@@ -2,6 +2,7 @@
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
 
 import { trades } from '../../state/store.js';
+import { escapeHtml as esc } from '../../lib/escape.js';
 
 // ── WEEKLY/MONTHLY/ALL REVIEW ──
 let reviewPeriod = 7;
@@ -99,35 +100,35 @@ export function renderReview() {
     ${topMistake ? `
     <div class="analytics-card" style="margin-top:12px;border-color:var(--red)">
       <div class="a-label" style="color:var(--red)">⚠️ En Sık Yapılan Hata</div>
-      <div style="font-size:18px;font-weight:700;margin-top:6px">${topMistake[0]}</div>
+      <div style="font-size:18px;font-weight:700;margin-top:6px">${esc(topMistake[0])}</div>
       <div class="a-sub">${topMistake[1]} kez işaretledin — gelecek dönem için hedefin ne?</div>
     </div>` : ''}
 
     ${bestSetup ? `
     <div class="analytics-card" style="margin-top:10px">
       <div class="a-label" style="color:var(--green)">🏆 En Kârlı Setup</div>
-      <div style="font-size:16px;font-weight:700;margin-top:6px">${bestSetup[0]}</div>
+      <div style="font-size:16px;font-weight:700;margin-top:6px">${esc(bestSetup[0])}</div>
       <div class="a-sub" style="color:var(--green)">+$${bestSetup[1].toFixed(0)}</div>
     </div>` : ''}
 
     ${worstSetup && worstSetup[1] < 0 ? `
     <div class="analytics-card" style="margin-top:10px">
       <div class="a-label" style="color:var(--red)">🩸 En Zararlı Setup</div>
-      <div style="font-size:16px;font-weight:700;margin-top:6px">${worstSetup[0]}</div>
+      <div style="font-size:16px;font-weight:700;margin-top:6px">${esc(worstSetup[0])}</div>
       <div class="a-sub" style="color:var(--red)">$${worstSetup[1].toFixed(0)}</div>
     </div>` : ''}
 
     ${worstEmo && worstEmo[1] < 0 ? `
     <div class="analytics-card" style="margin-top:10px">
       <div class="a-label">🚨 Riskli Duygu Durumu</div>
-      <div style="font-size:16px;font-weight:700;margin-top:6px">${worstEmo[0]}</div>
+      <div style="font-size:16px;font-weight:700;margin-top:6px">${esc(worstEmo[0])}</div>
       <div class="a-sub" style="color:var(--red)">$${worstEmo[1].toFixed(0)} bu duygu durumunda</div>
     </div>` : ''}
 
     <div class="analytics-card full" style="margin-top:12px">
       <div class="a-label">Günlük Aktivite</div>
       <div style="margin-top:8px;max-height:240px;overflow-y:auto">
-        ${days.map(([d, n]) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="font-family:'Space Mono',monospace">${d}</span><span style="color:${n >= 3 ? 'var(--red)' : 'var(--muted)'}">${n} trade${n >= 3 ? ' ⚠️' : ''}</span></div>`).join('')}
+        ${days.map(([d, n]) => `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px"><span style="font-family:'Space Mono',monospace">${esc(d)}</span><span style="color:${n >= 3 ? 'var(--red)' : 'var(--muted)'}">${n} trade${n >= 3 ? ' ⚠️' : ''}</span></div>`).join('')}
       </div>
     </div>
 

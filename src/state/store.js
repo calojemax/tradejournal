@@ -9,8 +9,10 @@
 // Not: `inlineReview`'in setter'ı `setInlineReviewState`; `setInlineReview` adı zaten
 // satır içi işleyicinin (features/trades/inline-review.js).
 
+import { readLegacyTrades } from '../storage/legacy.js';
+
 // ── Veri: işlem listesi ve bulut durumu ──
-export let trades = JSON.parse(localStorage.getItem('tradelog_v3') || '[]'); // sync fallback, replaced by IndexedDB load in init()
+export let trades = readLegacyTrades(); // G-15: güvenli okuma. sync fallback, replaced by IndexedDB load in init()
 export const cloud = {
   auth: null, db: null, user: null, unsub: null,
   synced: {},            // tradeId -> hash of last version known to be in the cloud

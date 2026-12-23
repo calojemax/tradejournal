@@ -28,7 +28,42 @@ function cloudLoadSynced() {
 function cloudSaveSynced() {
   if (!cloud.user) return;
   try { localStorage.setItem(cloudSyncedKey(), JSON.stringify(cloud.synced)); } catch (e) {}
+  cloudSaveFit();
 }
+
+// ── G-17 (Kart 6): bulut için küçültülmüş kopya ──
+// Görseli büyük işlem buluta KÜÇÜLTÜLMÜŞ KOPYA olarak gider; yereldeki nesne (bellek + IndexedDB) orijinal
+// kalır. tradelog_sync_{uid} eskisi gibi bulut dokümanının hash'ini tutar: cyrb53(data) (TR-204; biçim ve
+// anlam aynı). Yerel nesnenin hash'i bu durumda farklı olacağı için ek, yeni bir harita tutulur:
+//   tradelog_fit_{uid} = { tradeId: { l: yerel nesnenin hash'i (gönderildiği an), c: gönderilen dokümanın hash'i } }
+// Bir işlem "bulutla eşit" sayılır: tradeHash(t) === synced[id]  YA DA  fit[id].c === synced[id] && fit[id].l === tradeHash(t).
+// Küçültme gerekmeyen işlemlerde fit kaydı yoktur, davranış bayt bayt eskisi gibidir. Anahtar 'tradelog_sync_'
+// önekiyle başlamaz; cloudDropForeign onu başka hesabın senkron haritası sanmaz. Eski sürüm bu anahtarı okumaz:
+// geri dönülürse büyük görselli işlemler bir kez daha (eskisi gibi yerinde küçültülerek) gönderilir.
+let cloudFit = {};
+function cloudFitKey(uid) { return 'tradelog_fit_' + uid; }
+function readFit(uid) {
+  try { const v = JSON.parse(localStorage.getItem(cloudFitKey(uid)) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; }
+}
+function cloudSaveFit() {
+  if (!cloud.user) return;
+  // Bayat kayıtları ayıkla: bulut hash'i artık senkron haritasındakiyle aynı değilse kayıt geçersizdir
+  Object.keys(cloudFit).forEach(id => { if (!cloudFit[id] || cloudFit[id].c !== cloud.synced[id]) delete cloudFit[id]; });
+  try {
+    if (Object.keys(cloudFit).length) localStorage.setItem(cloudFitKey(cloud.user.uid), JSON.stringify(cloudFit));
+    else localStorage.removeItem(cloudFitKey(cloud.user.uid));
+  } catch (e) {}
+}
+// t, senkron haritası `synced` ve fit haritası `fit` ile bulutta bilinen sürümle aynı mı?
+function matchesCloud(t, synced, fit, h = tradeHash(t)) {
+  const id = String(t.id);
+  const s = synced[id];
+  if (s === undefined) return false;
+  if (h === s) return true;
+  const f = fit && fit[id];
+  return !!f && f.c === s && f.l === h;
+}
+const isSynced = (t, h) => matchesCloud(t, cloud.synced, cloudFit, h);
 function tradesCol() {
   return cloud.db.collection('users').doc(cloud.user.uid).collection('trades');
 }
@@ -50,6 +85,7 @@ export function cloudInit() {
     if (user) {
       document.getElementById('sync-menu-user').textContent = user.email || user.displayName || '';
       cloudLoadSynced();
+      cloudFit = readFit(user.uid);
       cloudDropForeign(user.uid);
       cloudSubscribe();
     } else {
@@ -97,7 +133,7 @@ export async function cloudSignOut() {
     cloudPush();
     for (let i = 0; i < 80 && cloud.pushing; i++) await new Promise(r => setTimeout(r, 100));
   }
-  const unsent = trades.filter(t => tradeHash(t) !== cloud.synced[String(t.id)]).length;
+  const unsent = trades.filter(t => !isSynced(t)).length;
   if (unsent) {
     if (!confirm(`⚠️ ${unsent} işlem buluta henüz gönderilemedi (çevrimdışı olabilirsin).\nÇıkışta bu cihazdaki kopyaları temizlenir.\n\nTamam: önce JSON yedeği indir, sonra çıkış yap\nİptal: çıkışı iptal et`)) return;
     downloadJsonBackup();
@@ -107,6 +143,8 @@ export async function cloudSignOut() {
   cloud.user = null; cloud.initialSynced = false; clearTimeout(cloud.pushTimer);
   // Haritayı da sil: kalırsa aynı hesapla dönüşte bulut kayıtları "burada silinmiş" sanılıp buluttan silinir
   try { localStorage.removeItem('tradelog_sync_' + uid); } catch (e) {}
+  try { localStorage.removeItem(cloudFitKey(uid)); } catch (e) {}
+  cloudFit = {};
   cloudClearLocalView();
   showToast('Çıkış yapıldı');
 }
@@ -118,12 +156,12 @@ function cloudDropForeign(uid) {
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
     if (k && k.startsWith('tradelog_sync_') && k !== 'tradelog_sync_' + uid) {
-      try { maps.push({ k, m: JSON.parse(localStorage.getItem(k) || '{}') }); } catch (e) {}
+      try { maps.push({ k, m: JSON.parse(localStorage.getItem(k) || '{}'), f: readFit(k.slice('tradelog_sync_'.length)) }); } catch (e) {}
     }
   }
   const foreign = trades.filter(t => cloud.synced[String(t.id)] === undefined && maps.some(o => o.m[String(t.id)] !== undefined));
   if (!foreign.length) return;
-  const unsent = foreign.filter(t => !maps.some(o => o.m[String(t.id)] === tradeHash(t))).length;
+  const unsent = foreign.filter(t => !maps.some(o => matchesCloud(t, o.m, o.f))).length;
   if (unsent && confirm(`⚠️ Bu cihazda başka bir hesaba ait ${foreign.length} işlem var; ${unsent} tanesinde o hesaba gönderilmemiş değişiklik olabilir.\nBu hesaba yüklenmeyecek ve görünümden kaldırılacak (o hesapla girince geri gelir).\n\nKaldırmadan önce JSON yedeği indirilsin mi?`)) downloadJsonBackup();
   const ids = new Set(foreign.map(t => String(t.id)));
   // Sahip hesabın haritasından da çıkar: o hesapla dönüşte buluttan yeniden indirilsin, silinmesin
@@ -149,7 +187,7 @@ function cloudSubscribe() {
       const idx = trades.findIndex(t => String(t.id) === id);
 
       if (ch.type === 'removed') {
-        if (idx >= 0 && tradeHash(trades[idx]) === cloud.synced[id]) { trades.splice(idx, 1); changed = true; }
+        if (idx >= 0 && isSynced(trades[idx])) { trades.splice(idx, 1); changed = true; }
         delete cloud.synced[id];
         return;
       }
@@ -162,7 +200,9 @@ function cloudSubscribe() {
       if (idx >= 0) {
         const lh = tradeHash(trades[idx]);
         if (lh === rh) { cloud.synced[id] = rh; return; }
-        const localDirty = lh !== cloud.synced[id];
+        // G-17: bulutta bizim küçültülmüş kopyamız duruyor ve yerel orijinal o gönderimden beri değişmedi → yerel kalır
+        if (rh === cloud.synced[id] && isSynced(trades[idx], lh)) return;
+        const localDirty = !isSynced(trades[idx], lh);
         if (localDirty && (trades[idx]._u || 0) > (d.u || 0)) return; // local is newer; push will win
         trades[idx] = JSON.parse(d.data);
         cloud.synced[id] = rh; changed = true;
@@ -182,7 +222,7 @@ function cloudSubscribe() {
       for (let i = trades.length - 1; i >= 0; i--) {
         const id = String(trades[i].id);
         if (!remoteIds.has(id) && cloud.synced[id] !== undefined) {
-          if (tradeHash(trades[i]) === cloud.synced[id]) { trades.splice(i, 1); changed = true; }
+          if (isSynced(trades[i])) { trades.splice(i, 1); changed = true; }
           delete cloud.synced[id];
         }
       }
@@ -216,7 +256,7 @@ registerCloudPush(cloudSchedulePush);
 
 export function cloudSyncNow() {
   if (!cloud.user) return;
-  setSyncStatus('syncing');
+  setSyncStatus(navigator.onLine ? 'syncing' : 'offline'); // A2-24
   cloudPush();
 }
 async function fitTradeForCloud(t) {
@@ -243,13 +283,18 @@ async function cloudPush() {
     for (const t of trades) {
       const id = String(t.id);
       localIds.add(id);
-      if (tradeHash(t) === cloud.synced[id]) continue;
+      if (isSynced(t)) continue;
       jobs.push(async () => {
         t._u = Date.now(); localModified = true;
-        if (!(await fitTradeForCloud(t))) { console.warn('[cloud] trade too large, skipped', id); failed = true; return; }
-        const str = JSON.stringify(t);
-        await col.doc(id).set({ data: str, u: t._u });
-        cloud.synced[id] = cyrb53(str);
+        // G-17: küçültme yerel nesneye değil, buluta gidecek kopyaya uygulanır
+        const localStr = JSON.stringify(t);
+        const out = JSON.parse(localStr);
+        if (!(await fitTradeForCloud(out))) { console.warn('[cloud] trade too large, skipped', id); failed = true; return; }
+        const str = JSON.stringify(out);
+        await col.doc(id).set({ data: str, u: out._u });
+        const ch = cyrb53(str);
+        cloud.synced[id] = ch;
+        if (str !== localStr) cloudFit[id] = { l: cyrb53(localStr), c: ch }; else delete cloudFit[id];
         cloudSaveSynced();
       });
     }
@@ -269,7 +314,9 @@ async function cloudPush() {
       await Promise.all([worker(), worker(), worker(), worker()]);
     }
     if (localModified) await dbSaveTrades(trades).catch(() => {});
-    setSyncStatus(failed ? 'error' : 'ok');
+    // A2-24 / G-37 (Kart 6): çevrimdışıyken gönderilecek iş yoksa (ya da iş yalnızca yerel önbelleğe
+    // yazıldıysa) "✓ Senkronize" denmez; durum 'offline' kalır. Bağlanınca 'online' olayı yeniden gönderir.
+    setSyncStatus(failed ? 'error' : navigator.onLine ? 'ok' : 'offline');
   } finally {
     cloud.pushing = false;
     if (cloud.pushAgain) { cloud.pushAgain = false; cloudPush(); }
