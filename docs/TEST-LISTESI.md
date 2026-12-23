@@ -1,6 +1,6 @@
 # TradeLog — Regresyon Test Listesi
 
-Son güncelleme: 2026-12-21 · Hazırlayan: TK (Test ve Kalite) · BACKLOG: A1-04
+Son güncelleme: 2026-12-23 (A2-12: kapsam haritası §7, mobil projeler, üretim yoklaması, G-37 kaydı, G-38…G-41) · Hazırlayan: TK (Test ve Kalite) · BACKLOG: A1-04
 
 **Taban sürüm:** `index.html` (3843 satır, ~188 KB), `sw.js` (27 satır, önbellek adı `tradelog-v2`), `manifest.json`. Bütün satır numaraları bu sürüme göredir. Vite'a geçişte (Aşama 2) satırlar kayacak, fonksiyon adları kalacak; referans verirken önce fonksiyon adına bakın.
 
@@ -319,7 +319,7 @@ Son güncelleme: 2026-12-21 · Hazırlayan: TK (Test ve Kalite) · BACKLOG: A1-0
 | TR-232 | PWA | iOS "Ana Ekrana Ekle" | Safari → Paylaş → Ana Ekrana Ekle | apple-touch-icon görünür, standalone ve siyah-yarı saydam durum çubuğu | P1 | mobil-elle | index.html 6-7, 12 |
 | TR-233 | PWA | Kurulu uygulamada veri | Tarayıcıda işlem ekle → kurulu PWA'yı aç (Android) | Aynı origin, aynı IndexedDB: işlemler görünür | P2 | mobil-elle | — |
 | TR-234 | Android | TWA APK | `build-apk.yml` APK'sını kur ve aç | Canlı siteyi adres çubuğu olmadan açar (Digital Asset Links). Veri ve giriş çalışır | P1 | mobil-elle | build-apk.yml 127-147 |
-| TR-240 | Düzen | Mobil genişlik | 360px ve 430px görünüm | Yatay kaydırma yok. Sticky başlık ve sekmeler çalışır. Modal 92dvh içinde kayar | P2 | PW (ekran görüntüsü) | CSS 42-50, 319-330 |
+| TR-240 | Düzen | Mobil genişlik | 360px ve 430px görünüm | Yatay kaydırma yok. Sticky başlık ve sekmeler çalışır. Modal 92dvh içinde kayar | P2 | PW (ekran görüntüsü; A2-12: `mobil/yerlesim.spec`, 320/360/390 px; 320 px girişsiz başlık **[G-38]** `test.fail`) | CSS 42-50, 319-330 |
 | TR-241 | Mobil | Sayısal klavye ve ondalık ayırıcı | iOS/Android Türkçe klavyede "1,5" gir | Değer 1.5 olarak hesaplanır (input `type=number`) | P1 | mobil-elle | `recalc` 2213 |
 | TR-242 | iOS | Tarih ayrıştırma **[G-31]** | Eski iOS Safari'de Review ve Equity | "YYYY-MM-DD HH:MM" biçimi Invalid Date vermemeli; Review dönemi işlemleri göstermeli | P1 | mobil-elle + PW `webkit` | 3440, 3505, 3643 |
 | TR-243 | Capacitor | Android geri tuşu | Capacitor APK'da modal açıkken geri | Modal kapanır, uygulama kapanmaz (popstate köprüsü ya da `App.backButton`) | P0 | mobil-elle | 3766-3838 |
@@ -475,6 +475,11 @@ Satır numaraları taban `index.html` içindir. "Etki" sütunu regresyon açıs�
 | G-34 | 2543-2547, 3153 | Açık işlemdeki kısmi realize P&L (`t.pnl`) başlıkta, Analiz'de ve Review'da hiç görünmüyor (yalnızca kapalılar sayılıyor). Tasarım kararı olabilir, belgelenmeli | Bilgi |
 | G-35 | 1131-1138 | Firebase web yapılandırması (apiKey dahil) kaynakta. Firebase için olağan, ama güvenlik tamamen Firestore kurallarına dayanıyor ve kurallar repoda yok (TR-205) | Bilgi / güvenlik |
 | G-36 | 1234-1247 | Capacitor WebView'da `signInWithPopup` ve `signInWithRedirect` desteklenmiyor ya da güvenilir değil; Aşama 3'te native Google girişi gerekecek (TR-186) | Aşama 3 riski |
+| G-37 | `src/sync/firebase.js` `cloudPush` | Çevrimdışıyken yapılacak iş yoksa durum "✓ Senkronize"e dönüyordu (TR-198 dalgalanmasının kökü). **Düzeltildi** (Kart 6, A2-24, `6f11a7f`); `regression/veri-hatalari.spec` | Kapandı |
+| G-38 | `index.html` başlık, `#backup-btn` (Kart 6, G-20) | **A2-12 bulgusu.** Girişsizken başlıkta 4 düğme (☁ GİRİŞ, ⇅ YEDEK, 🗑 SIFIRLA, ↓ EXCEL) 320 px genişliğe sığmıyor: ↓ EXCEL 31 px taşıyor, sayfa yatay kayıyor. 360/390 px'te ve girişliyken (⇅ YEDEK gizli) sığıyor. Android'de büyük yazı tipi ayarında 360 px'te de taşabilir [Tahmin] | Düşük-orta (görsel; dar cihaz) — `mobil/yerlesim.spec` `test.fail` |
+| G-39 | `index.html` `#crop-modal` (görselin ebeveyninde `padding:10px`), Cropper 1.6.1 | **A2-12 bulgusu.** Dikey/dar ekranda kırpma tuvali ve kutusu kabın 20 px sağına taşıyor (Cropper kap genişliğini padding dahil alıyor): görselin sağ şeridi ve sağ tutamaçlar görünmüyor/tutulamıyor. Eski main'de de aynı işaretleme ve aynı Cropper sürümü (gerileme değil). Masaüstünde sorun yok | Orta (mobilde kırpma) — `mobil/yerlesim.spec` `test.fail` |
+| G-40 | `src/sync/firebase.js` `cloudSignIn` | **A2-12 bulgusu (üretim derlemesi).** İnternet yokken ☁ GİRİŞ'e basınca gerçek SDK `auth/internal-error` dönüyor; kullanıcı "⚠️ Giriş hatası: auth/internal-error" görüyor. Çökme yok, yerel mod çalışıyor; mesaj anlaşılır değil ("İnternet bağlantısı yok" olmalı) | Düşük (metin) — `prod/uretim.spec` çökme olmadığını doğrular |
+| G-41 | `src/sync/firebase.js`, `src/sync/status.js` | **A2-12 bulgusu (üretim derlemesi).** Oturum açıkken ağ "bağlı" görünüp sunuculara ulaşılamıyorsa (`navigator.onLine` true; kapalı portal, DNS/engelleme) durum "⟳ Senkronize ediliyor…" (turuncu) kalıyor (ölçüm: işlem eklendikten 45 sn sonra hâlâ; süresiz kaldığı [Tahmin]); "çevrimdışı/hata" göstergesine geçmiyor. Veri yerelde güvende, bağlanınca gönderilir | Düşük (gösterge) |
 
 ---
 
@@ -506,6 +511,7 @@ tests/
 ```
 
 ### 6.2 Projeler (playwright.config)
+**Gerçekleşen (A2-12):** `desktop-chromium` (tam takım), `mobil-pixel7` ve `mobil-iphone14` (P0 duman seti, §3; iPhone 14 WebKit kuruluysa WebKit'te, değilse Chromium + iPhone 14 viewport/UA — bu ortamda ve CI'de Chromium). Üretim derlemesi yoklaması ayrı yapılandırmada: `playwright.prod.config.mjs` (`npm run test:prod`, `tests/prod/`). Aşağıdaki maddeler ilk plandır.
 - `desktop-chromium`: varsayılan cihaz, `pointer: fine`. Tüm PW vakaları burada koşar.
 - `mobile-chrome` (Pixel 7) ve `mobile-webkit` (iPhone 14): duman seti, görsel araç çubuğu yokluğu (TR-111), dokunma ve kaydırma (TR-171) ve tarih ayrıştırma (TR-242).
 - Ortak: `timezoneId: 'Europe/Istanbul'`, `locale: 'tr-TR'`, `serviceWorkers: 'block'`. Yalnızca `pwa-offline.spec.ts` `'allow'` kullanır.
@@ -552,3 +558,223 @@ tests/
 - A2-02 bitti sayılır: Dalga 1 + Dalga 2 iki hedefte (legacy, vite) yeşil. `test.fail` vakaları her iki hedefte de "beklenen hata" olarak kalıyor.
 - Aşama 2 kapısı: tüm PW vakaları iki hedefte aynı sonuçta; TR-251 ve TR-252 geçiyor.
 - Aşama 3 kapısı: mobil-elle P0'lar (TR-172, 186, 187, 203, 243, 244, 245) geçti olarak imzalı.
+
+---
+
+## 7. Kapsam haritası (A2-12, 2026-12-23)
+
+Kaynak: bu listedeki her `TR-` satırı (Bölüm 2, 4.4, 4.5 = **192 vaka**) ile `tests/**/*.spec.mjs` içindeki test/describe başlıkları karşılaştırıldı. Bir vaka şu durumlarda "otomatik" sayıldı: test başlığında TR numarası geçiyor, ya da vakanın bilinen hatası (`[G-xx]`) başlığında geçen bir test var, ya da dosyada vakaya ayrılmış bir blok (`// ── G-xx / TR-xxx ──`) var. Elle düzeltmeler: TR-245 kısmen (JSON yedek göç yolu otomatik, gerçek origin değişimi cihazda), TR-240 `mobil/yerlesim.spec`, TR-205 kapsam dışı (Firestore kuralları repoda yok, emülatör kancası yok). Haritayı yeniden üretmek için aynı karşılaştırma yapılır; sayılar `--list` çıktısıyla da doğrulanabilir.
+
+| Öncelik | Vaka | Otomatik | Kısmen | Elle / mobil-elle | Kapsam dışı | Otomatik değil (PW uygun) |
+|---|---|---|---|---|---|---|
+| P0 | 74 | 67 | 1 | 5 | 1 | 0 |
+| P1 | 83 | 18 | 0 | 6 | 0 | 59 |
+| P2 | 35 | 5 | 0 | 2 | 0 | 28 |
+| **Toplam** | 192 | 90 | 1 | 13 | 1 | 87 |
+
+Not: §3'teki "181 vaka, 67 P0" sayımı Bölüm 2 + 4.4 içindir; Kart 10 (A2-21) Bölüm 4.5'e 11 vaka ekledi ve bazı satırların önceliği sonradan güncellendi. Bu tablo satırların bugünkü "Öncelik" sütunundan sayıldı.
+
+**Otomatik olmayan P0'lar (7):**
+- TR-186 Android uygulama içinde giriş, TR-187 iOS PWA/Safari'de giriş — gerçek Google hesabı ve cihaz gerekir; Capacitor'da native giriş Aşama 3 işi (G-36). Taklit bulutla giriş akışı TR-181/185'te otomatik.
+- TR-203 iki gerçek cihaz uçtan uca — gerçek Firestore gerekir; kural 2 gereği yalnızca sürüm öncesi, CEO onayıyla ve test hesabıyla elle.
+- TR-205 Firestore kuralları — kurallar repoda yok; uygulamada emülatör kancası (`connectFirestoreEmulator`) yok. Kapsam dışı; KV ile birlikte ele alınmalı.
+- TR-243 Android donanım geri tuşu — tarayıcıdaki geri (history) davranışı TR-172'de otomatik; donanım tuşu ve Capacitor `backButton` olayı yalnızca cihazda.
+- TR-244 dosya indirme (Android/iOS) — masaüstü indirmeler (Excel, JSON) otomatik (TR-151/152, G-20); WebView'da indirme davranışı yalnızca cihazda.
+- TR-245 origin değişimi ve veri göçü — kısmen: eski main JSON yedeği → yeni uygulama göç yolu `regression/uyumluluk.spec`'te otomatik; TWA → Capacitor kurulumunda origin değişimi cihazda.
+
+**A2-12 ile eklenen test dosyaları:** `tests/prod/uretim.spec.mjs` (üretim derlemesi, gerçek SDK, ağ kapalı; `npm run test:prod`), `tests/mobil/yerlesim.spec.mjs` (320/360/390 px taşma ölçümü, G-38/G-39 `test.fail`, A2-32 maskable ikon), `tests/regression/turkce-yol.spec.mjs` (A2-33: Türkçe klasör/dosya adıyla görsel ve JSON seçimi). Mobil projeler P0 duman setini `smoke/` ve `regression/senkron.spec`'ten seçer (55 test × 2 cihaz).
+
+| ID | Bölüm | Öncelik | Senaryo | Durum | Spec dosyası (tests/) |
+|---|---|---|---|---|---|
+| TR-001 | 2.1 | P0 | Boş veriyle ilk açılış | ✅ otomatik | `smoke/acilis.spec.mjs` |
+| TR-002 | 2.1 | P0 | Dört sekme arasında geçiş | ✅ otomatik | `smoke/acilis.spec.mjs` |
+| TR-003 | 2.1 | P0 | Konsolda hata yok | ✅ otomatik | `smoke/acilis.spec.mjs` |
+| TR-004 | 2.1 | P0 | İstatistik bandı | ✅ otomatik | `smoke/acilis.spec.mjs` |
+| TR-005 | 2.1 | P1 | Piyasa ön ayarları | ⬜ otomatik değil (PW uygun) | — |
+| TR-006 | 2.1 | P1 | Sembol ön ayarı ve "Diğer..." | ⬜ otomatik değil (PW uygun) | — |
+| TR-007 | 2.1 | P0 | Satır içi olay bağlayıcıları | ✅ otomatik | `smoke/acilis.spec.mjs` |
+| TR-008 | 2.1 | P2 | Toast davranışı | ⬜ otomatik değil (PW uygun) | — |
+| TR-010 | 2.2 | P0 | Sembol boşken kayıt | ✅ otomatik | `smoke/ekleme-hesap.spec.mjs` |
+| TR-011 | 2.2 | P0 | Açık işlem (kontrol listesi ile) | ✅ otomatik | `smoke/ekleme-hesap.spec.mjs` |
+| TR-012 | 2.2 | P0 | Eksik onayla devam | ✅ otomatik | `smoke/ekleme-hesap.spec.mjs` |
+| TR-013 | 2.2 | P2 | Eksik madde uyarısı | ⬜ otomatik değil (PW uygun) | — |
+| TR-014 | 2.2 | P1 | İptal | ⬜ otomatik değil (PW uygun) | — |
+| TR-015 | 2.2 | P0 | Doğrudan kapalı işlem | ✅ otomatik | `smoke/ekleme-hesap.spec.mjs` |
+| TR-016 | 2.2 | P0 | Kapalı, çıkış fiyatı yok | ✅ otomatik | `smoke/ekleme-hesap.spec.mjs` |
+| TR-017 | 2.2 | P1 | Çoklu seçim + Diğer + Fibonacci | ⬜ otomatik değil (PW uygun) | — |
+| TR-018 | 2.2 | P2 | Fib düğmesi ve elle giriş | ⬜ otomatik değil (PW uygun) | — |
+| TR-019 | 2.2 | P1 | Duygu, kalite, plan | ⬜ otomatik değil (PW uygun) | — |
+| TR-020 | 2.2 | P1 | Kapalı kayıtta değerlendirme | ⬜ otomatik değil (PW uygun) | — |
+| TR-021 | 2.2 | P1 | Kayıttan sonra form sıfırlanır | ⬜ otomatik değil (PW uygun) | — |
+| TR-022 | 2.2 | P2 | Sembol büyük harfe çevrilir | ⬜ otomatik değil (PW uygun) | — |
+| TR-023 | 2.2 | P2 | Günün sırası | ⬜ otomatik değil (PW uygun) | — |
+| TR-024 | 2.2 | P1 | Sıralama ve kimlik | ⬜ otomatik değil (PW uygun) | — |
+| TR-030 | 2.3 | P0 | Canlı hesap kutusu (long) | ✅ otomatik | `smoke/ekleme-hesap.spec.mjs` |
+| TR-031 | 2.3 | P1 | R:R uç durumları | ⬜ otomatik değil (PW uygun) | — |
+| TR-032 | 2.3 | P2 | Giriş boş | ⬜ otomatik değil (PW uygun) | — |
+| TR-033 | 2.3 | P1 | Canlı risk uyarıları | ⬜ otomatik değil (PW uygun) | — |
+| TR-034 | 2.3 | P0 | Kapalı formda long kârı | ✅ otomatik | `smoke/ekleme-hesap.spec.mjs` |
+| TR-035 | 2.3 | P0 | Short kâr ve zarar | ✅ otomatik | `regression/pnl.spec.mjs`, `smoke/ekleme-hesap.spec.mjs` |
+| TR-036 | 2.3 | P1 | Başabaş | ✅ otomatik | `regression/pnl.spec.mjs` |
+| TR-037 | 2.3 | P0 | Çıkış girildikten sonra yön değişimi | ✅ otomatik | `regression/pnl.spec.mjs`, `smoke/ekleme-hesap.spec.mjs` |
+| TR-038 | 2.3 | P1 | R:R saklama biçimi | ⬜ otomatik değil (PW uygun) | — |
+| TR-039 | 2.3 | P1 | Net P&L kapsamı | ⬜ otomatik değil (PW uygun) | — |
+| TR-040 | 2.3 | P1 | Kazanma oranının paydası | ⬜ otomatik değil (PW uygun) | — |
+| TR-045 | 2.4 | P1 | Overtrading | ⬜ otomatik değil (PW uygun) | — |
+| TR-046 | 2.4 | P1 | Günlük 2 kayıp | ⬜ otomatik değil (PW uygun) | — |
+| TR-047 | 2.4 | P2 | Seri ve intikam uyarısı | ⬜ otomatik değil (PW uygun) | — |
+| TR-048 | 2.4 | P2 | Uyarı yok | ⬜ otomatik değil (PW uygun) | — |
+| TR-049 | 2.4 | P1 | Gece yarısından sonra bugünün tarihi | ⬜ otomatik değil (PW uygun) | — |
+| TR-050 | 2.5 | P0 | Modalın açılması | ✅ otomatik | `smoke/pozisyon.spec.mjs` |
+| TR-051 | 2.5 | P0 | Ön hesap | ✅ otomatik | `smoke/pozisyon.spec.mjs` |
+| TR-052 | 2.5 | P0 | Onay | ✅ otomatik | `smoke/pozisyon.spec.mjs` |
+| TR-053 | 2.5 | P1 | Eksik alan | ⬜ otomatik değil (PW uygun) | — |
+| TR-054 | 2.5 | P2 | Arka plana tıklayıp kapatma | ⬜ otomatik değil (PW uygun) | — |
+| TR-055 | 2.5 | P0 | Kademeden sonra tam kapatma | ✅ otomatik | `smoke/pozisyon.spec.mjs` |
+| TR-056 | 2.5 | P1 | Kısmi çıkıştan sonra kademe  (acil düzeltmeyle giderildi, db | ✅ otomatik | `regression/pnl-yeniden-hesap.spec.mjs`, `regression/pnl.spec.mjs`, `smoke/pozisyon.spec.mjs` |
+| TR-060 | 2.6 | P0 | Modalın açılması | ✅ otomatik | `smoke/pozisyon.spec.mjs` |
+| TR-061 | 2.6 | P0 | İlk kısmi çıkış (long) | ✅ otomatik | `smoke/pozisyon.spec.mjs` |
+| TR-062 | 2.6 | P1 | Kart ve detayda gösterim | ⬜ otomatik değil (PW uygun) | — |
+| TR-063 | 2.6 | P0 | Kısmi çıkışlarla tamamen kapanma | ✅ otomatik | `smoke/pozisyon.spec.mjs` |
+| TR-064 | 2.6 | P1 | Short tarafta kısmi zarar | ⬜ otomatik değil (PW uygun) | — |
+| TR-065 | 2.6 | P1 | İkinci kısmi çıkışın ön hesabı | ✅ otomatik | `regression/veri-hatalari.spec.mjs` |
+| TR-066 | 2.6 | P2 | Kalandan büyük miktar | ✅ otomatik | `regression/veri-hatalari.spec.mjs` |
+| TR-067 | 2.6 | P1 | Eksik alan | ⬜ otomatik değil (PW uygun) | — |
+| TR-070 | 2.7 | P0 | Formun açılması | ✅ otomatik | `smoke/pozisyon.spec.mjs` |
+| TR-071 | 2.7 | P0 | Ön hesap | ✅ otomatik | `regression/pnl.spec.mjs`, `smoke/pozisyon.spec.mjs` |
+| TR-072 | 2.7 | P0 | Kaydet ve kapat | ✅ otomatik | `smoke/pozisyon.spec.mjs` |
+| TR-073 | 2.7 | P0 | Fiyat boş | ✅ otomatik | `smoke/pozisyon.spec.mjs` |
+| TR-074 | 2.7 | P1 | Hata listesinde dışlama | ⬜ otomatik değil (PW uygun) | — |
+| TR-075 | 2.7 | P1 | Karta tıklayınca açık işlem detayı | ⬜ otomatik değil (PW uygun) | — |
+| TR-076 | 2.7 | P0 | Kısmi çıkıştan sonra tam kapatma | ✅ otomatik | `regression/pnl.spec.mjs`, `smoke/pozisyon.spec.mjs` |
+| TR-077 | 2.7 | P2 | Pozisyon büyüklüğü olmayan işlem | ✅ otomatik | `regression/pnl.spec.mjs` |
+| TR-080 | 2.8 | P0 | 7 filtre | ✅ otomatik | `smoke/journal.spec.mjs` |
+| TR-081 | 2.8 | P2 | Sonuçsuz filtre | ⬜ otomatik değil (PW uygun) | — |
+| TR-082 | 2.8 | P2 | Çipler birbirini etkiliyor | ⬜ otomatik değil (PW uygun) | — |
+| TR-083 | 2.8 | P1 | Aç/kapat | ⬜ otomatik değil (PW uygun) | — |
+| TR-084 | 2.8 | P1 | Tercih korunur | ⬜ otomatik değil (PW uygun) | — |
+| TR-085 | 2.8 | P1 | Detay içeriği | ⬜ otomatik değil (PW uygun) | — |
+| TR-086 | 2.8 | P0 | Açık işlemi düzenle | ✅ otomatik | `smoke/journal.spec.mjs` |
+| TR-087 | 2.8 | P1 | Kapalı işlemi düzenle | ✅ otomatik | `regression/pnl.spec.mjs` |
+| TR-088 | 2.8 | P1 | Kısmi çıkışlarla kapanmış işlemi düzenle | ✅ otomatik | `regression/pnl.spec.mjs`, `smoke/journal.spec.mjs` |
+| TR-089 | 2.8 | P0 | Tek işlemi sil | ✅ otomatik | `smoke/journal.spec.mjs` |
+| TR-090 | 2.8 | P2 | Uzun not | ⬜ otomatik değil (PW uygun) | — |
+| TR-091 | 2.8 | P1 | Eski `strategy` alanı | ⬜ otomatik değil (PW uygun) | — |
+| TR-092 | 2.8 | P1 | Kaydedilmeden bırakılan düzenleme | ⬜ otomatik değil (PW uygun) | — |
+| TR-100 | 2.9 | P0 | Dosya → kırpma → uygula | ✅ otomatik | `smoke/journal.spec.mjs` |
+| TR-101 | 2.9 | P1 | İptal | ⬜ otomatik değil (PW uygun) | — |
+| TR-102 | 2.9 | P2 | Yeniden kırpma | ⬜ otomatik değil (PW uygun) | — |
+| TR-103 | 2.9 | P1 | Kaldırma | ⬜ otomatik değil (PW uygun) | — |
+| TR-104 | 2.9 | P1 | Kapanış modalında görsel | ⬜ otomatik değil (PW uygun) | — |
+| TR-105 | 2.9 | P1 | Satır içi kapanış görseli | ⬜ otomatik değil (PW uygun) | — |
+| TR-106 | 2.9 | P1 | Başarılı yakalama | ⬜ otomatik değil (PW uygun) | — |
+| TR-107 | 2.9 | P2 | İptal ve hata | ⬜ otomatik değil (PW uygun) | — |
+| TR-108 | 2.9 | P1 | 📋 Yapıştır düğmesi | ⬜ otomatik değil (PW uygun) | — |
+| TR-109 | 2.9 | P1 | Ctrl+V hedef seçimi | ⬜ otomatik değil (PW uygun) | — |
+| TR-110 | 2.9 | P2 | Sürükle-bırak | ⬜ otomatik değil (PW uygun) | — |
+| TR-111 | 2.9 | P1 | Masaüstü/mobil araç çubuğu | ⬜ otomatik değil (PW uygun) | — |
+| TR-112 | 2.9 | P1 | Mobil dosya seçici | ✋ elle / mobil-elle | — |
+| TR-113 | 2.9 | P0 | Çevrimdışıyken kırpma | ✅ otomatik | `smoke/pwa.spec.mjs` |
+| TR-120 | 2.10 | P0 | Yazınca kaydedilir | ✅ otomatik | `smoke/taslak-analiz.spec.mjs` |
+| TR-121 | 2.10 | P0 | Yenileyince geri yükleme | ✅ otomatik | `smoke/taslak-analiz.spec.mjs` |
+| TR-122 | 2.10 | P1 | Silme | ⬜ otomatik değil (PW uygun) | — |
+| TR-123 | 2.10 | P2 | Boş taslak | ⬜ otomatik değil (PW uygun) | — |
+| TR-124 | 2.10 | P1 | Kayıttan sonra silinir | ⬜ otomatik değil (PW uygun) | — |
+| TR-125 | 2.10 | P1 | Düzenleme modunda yazılmaz | ⬜ otomatik değil (PW uygun) | — |
+| TR-126 | 2.10 | P2 | Ön ayar sembol ve düğmeler | ⬜ otomatik değil (PW uygun) | — |
+| TR-130 | 2.11 | P0 | Özet kartları | ✅ otomatik | `smoke/taslak-analiz.spec.mjs` |
+| TR-131 | 2.11 | P1 | Equity eğrisi | ⬜ otomatik değil (PW uygun) | — |
+| TR-132 | 2.11 | P1 | Kurulum kalitesi × sonuç | ⬜ otomatik değil (PW uygun) | — |
+| TR-133 | 2.11 | P1 | Duygu × sonuç | ⬜ otomatik değil (PW uygun) | — |
+| TR-134 | 2.11 | P1 | Strateji başarısı | ⬜ otomatik değil (PW uygun) | — |
+| TR-135 | 2.11 | P1 | Sembol dağılımı | ⬜ otomatik değil (PW uygun) | — |
+| TR-136 | 2.11 | P2 | Son kapalı işlem silinince | ⬜ otomatik değil (PW uygun) | — |
+| TR-137 | 2.11 | P2 | Tüm sonuçlar negatif | ⬜ otomatik değil (PW uygun) | — |
+| TR-140 | 2.12 | P0 | Varsayılan 7 gün | ✅ otomatik | `smoke/taslak-analiz.spec.mjs` |
+| TR-141 | 2.12 | P1 | 30 gün ve tüm zamanlar | ⬜ otomatik değil (PW uygun) | — |
+| TR-142 | 2.12 | P1 | İçgörü kartları | ⬜ otomatik değil (PW uygun) | — |
+| TR-143 | 2.12 | P2 | Günlük aktivite | ⬜ otomatik değil (PW uygun) | — |
+| TR-144 | 2.12 | P1 | Plan uyumu yüzdesi | ⬜ otomatik değil (PW uygun) | — |
+| TR-145 | 2.12 | P2 | Boş dönem | ⬜ otomatik değil (PW uygun) | — |
+| TR-146 | 2.12 | P2 | Bulut güncellemesiyle yeniden çizim | ⬜ otomatik değil (PW uygun) | — |
+| TR-150 | 2.13 | P1 | Veri yokken | ⬜ otomatik değil (PW uygun) | — |
+| TR-151 | 2.13 | P0 | İndirme ve içerik | ✅ otomatik | `smoke/veri.spec.mjs` |
+| TR-152 | 2.13 | P0 | Yedek indirme | ✅ otomatik | `smoke/bulut.spec.mjs` |
+| TR-153 | 2.13 | P0 | Birleştirerek geri yükleme | ✅ otomatik | `smoke/bulut.spec.mjs` |
+| TR-154 | 2.13 | P1 | Geçersiz dosya | ⬜ otomatik değil (PW uygun) | — |
+| TR-155 | 2.13 | P1 | Onay iptali | ⬜ otomatik değil (PW uygun) | — |
+| TR-156 | 2.13 | P0 | Gidiş-dönüş bütünlüğü | ✅ otomatik | `smoke/veri.spec.mjs` |
+| TR-157 | 2.13 | P2 | Girişsiz erişim | ✅ otomatik | `regression/veri-hatalari.spec.mjs` |
+| TR-160 | 2.13 | P0 | Tüm veriyi silme | ✅ otomatik | `smoke/veri.spec.mjs` |
+| TR-161 | 2.13 | P0 | Girişliyken bulut da silinir | ✅ otomatik | `smoke/bulut.spec.mjs` |
+| TR-170 | 2.14 | P1 | Tutamaca dokunma | ⬜ otomatik değil (PW uygun) | — |
+| TR-171 | 2.14 | P1 | Aşağı kaydırarak kapatma | ⬜ otomatik değil (PW uygun) | — |
+| TR-172 | 2.14 | P0 | Geri tuşu modalı kapatır | ✅ otomatik | `smoke/journal.spec.mjs` |
+| TR-173 | 2.14 | P1 | Dokunarak kapatma, kaydırmada kapanmama | ✋ elle / mobil-elle | — |
+| TR-180 | 2.15 | P1 | SDK yüklenemedi | ✅ otomatik | `smoke/bulut.spec.mjs` |
+| TR-181 | 2.15 | P0 | Popup ile başarılı giriş | ✅ otomatik | `smoke/bulut.spec.mjs` |
+| TR-182 | 2.15 | P1 | Popup engellendi → yönlendirme | ⬜ otomatik değil (PW uygun) | — |
+| TR-183 | 2.15 | P2 | Popup kapatıldı / başka hata | ⬜ otomatik değil (PW uygun) | — |
+| TR-184 | 2.15 | P1 | Bulut menüsü | ⬜ otomatik değil (PW uygun) | — |
+| TR-185 | 2.15 | P0 | Çıkış | ✅ otomatik | `smoke/bulut.spec.mjs` |
+| TR-186 | 2.15 | P0 | Android uygulama içinde giriş | ✋ elle / mobil-elle | — |
+| TR-187 | 2.15 | P0 | iOS PWA ve Safari'de giriş | ✋ elle / mobil-elle | — |
+| TR-188 | 2.15 | P1 | Farklı hesapla giriş | ✅ otomatik | `smoke/bulut.spec.mjs` |
+| TR-190 | 2.16 | P0 | İlk giriş göçü (bulut boş) | ✅ otomatik | `smoke/bulut.spec.mjs` |
+| TR-191 | 2.16 | P0 | İlk giriş birleştirme | ✅ otomatik | `regression/senkron.spec.mjs` |
+| TR-192 | 2.16 | P0 | Yerel değişiklik → gönderim | ✅ otomatik | `regression/senkron.spec.mjs` |
+| TR-193 | 2.16 | P0 | Uzak değişiklik → yerel | ✅ otomatik | `regression/senkron.spec.mjs` |
+| TR-194 | 2.16 | P0 | Çakışma | ✅ otomatik | `regression/senkron.spec.mjs` |
+| TR-195 | 2.16 | P0 | Uzak silme | ✅ otomatik | `regression/senkron.spec.mjs` |
+| TR-196 | 2.16 | P0 | Yerel silme | ✅ otomatik | `regression/senkron.spec.mjs` |
+| TR-197 | 2.16 | P1 | Uzaktayken başka cihazda silinen işlem | ✅ otomatik | `regression/senkron.spec.mjs` |
+| TR-198 | 2.16 | P0 | Çevrimdışı → çevrimiçi | ✅ otomatik | `regression/senkron.spec.mjs` |
+| TR-199 | 2.16 | P1 | Büyük görsel (>950 KB) | ✅ otomatik | `regression/veri-hatalari.spec.mjs` |
+| TR-200 | 2.16 | P1 | Şimdi eşitle | ⬜ otomatik değil (PW uygun) | — |
+| TR-201 | 2.16 | P1 | Okuma hatası | ⬜ otomatik değil (PW uygun) | — |
+| TR-202 | 2.16 | P2 | Gönderim sürerken yeni değişiklik | ⬜ otomatik değil (PW uygun) | — |
+| TR-203 | 2.16 | P0 | İki gerçek cihaz uçtan uca | ✋ elle / mobil-elle | — |
+| TR-204 | 2.16 | P1 | Hash ve veri biçimi | ✅ otomatik | `regression/veri-hatalari.spec.mjs` |
+| TR-205 | 2.16 | P0 | Firestore kuralları | — kapsam dışı | — |
+| TR-210 | 2.17 | P0 | IndexedDB'ye yazma ve kalıcılık | ✅ otomatik | `smoke/veri.spec.mjs` |
+| TR-211 | 2.17 | P1 | Hafif localStorage yedeği | ⬜ otomatik değil (PW uygun) | — |
+| TR-212 | 2.17 | P0 | localStorage → IndexedDB | ✅ otomatik | `regression/veri-hatalari.spec.mjs`, `smoke/veri.spec.mjs` |
+| TR-213 | 2.17 | P1 | IndexedDB önceliği | ⬜ otomatik değil (PW uygun) | — |
+| TR-214 | 2.17 | P2 | IndexedDB yazma hatası | ⬜ otomatik değil (PW uygun) | — |
+| TR-215 | 2.17 | P2 | IndexedDB yok | ⬜ otomatik değil (PW uygun) | — |
+| TR-216 | 2.17 | P1 | Bozuk `tradelog_v3` | ✅ otomatik | `regression/veri-hatalari.spec.mjs` |
+| TR-217 | 2.17 | P1 | Silinen eski işlemler geri dönüyor | ✅ otomatik | `regression/uyumluluk.spec.mjs`, `regression/veri-hatalari.spec.mjs` |
+| TR-220 | 2.18 | P0 | Kayıt ve önbellek | ✅ otomatik | `smoke/pwa.spec.mjs` |
+| TR-221 | 2.18 | P0 | Çevrimdışı açılış | ✅ otomatik | `smoke/pwa.spec.mjs` |
+| TR-222 | 2.18 | P0 | Çevrimdışı CDN bağımlılıkları | ✅ otomatik | `smoke/pwa.spec.mjs` |
+| TR-223 | 2.18 | P1 | Önce ağ stratejisi | ⬜ otomatik değil (PW uygun) | — |
+| TR-224 | 2.18 | P2 | Eski önbelleği temizleme | ⬜ otomatik değil (PW uygun) | — |
+| TR-225 | 2.18 | P2 | Gezinme yedeği | ⬜ otomatik değil (PW uygun) | — |
+| TR-230 | 2.19 | P1 | Manifest geçerliliği | ✅ otomatik | `regression/manifest.spec.mjs` |
+| TR-231 | 2.19 | P1 | Android Chrome'dan kurulum | ✋ elle / mobil-elle | — |
+| TR-232 | 2.19 | P1 | iOS "Ana Ekrana Ekle" | ✋ elle / mobil-elle | — |
+| TR-233 | 2.19 | P2 | Kurulu uygulamada veri | ✋ elle / mobil-elle | — |
+| TR-234 | 2.19 | P1 | TWA APK | ✋ elle / mobil-elle | — |
+| TR-240 | 2.19 | P2 | Mobil genişlik | ✅ otomatik | `mobil/yerlesim.spec.mjs` |
+| TR-241 | 2.19 | P1 | Sayısal klavye ve ondalık ayırıcı | ✋ elle / mobil-elle | — |
+| TR-242 | 2.19 | P1 | Tarih ayrıştırma | ⬜ otomatik değil (PW uygun) | — |
+| TR-243 | 2.19 | P0 | Android geri tuşu | ✋ elle / mobil-elle | — |
+| TR-244 | 2.19 | P0 | Dosya indirme | ✋ elle / mobil-elle | — |
+| TR-245 | 2.19 | P0 | Origin değişimi ve veri göçü | ◐ kısmen otomatik | `regression/uyumluluk.spec.mjs` |
+| TR-246 | 2.19 | P2 | Arka plan ve ön plan | ✋ elle / mobil-elle | — |
+| TR-250 | 4.4 | P0 | Eski şema (F2) localStorage'dan açılış | ✅ otomatik | `regression/uyumluluk.spec.mjs` |
+| TR-251 | 4.4 | P0 | Üretim kopyası (F3) IndexedDB'den açılış | ✅ otomatik | `regression/uyumluluk.spec.mjs` |
+| TR-252 | 4.4 | P0 | Eski sürümden yeni sürüme yerinde güncelleme | ✅ otomatik | `regression/uyumluluk.spec.mjs` |
+| TR-253 | 4.4 | P1 | `tradelog_sync_{uid}` hash kararlılığı | ✅ otomatik | `regression/uyumluluk.spec.mjs` |
+| TR-254 | 4.4 | P2 | Nesne alan sırası | ✅ otomatik | `regression/uyumluluk.spec.mjs` |
+| TR-270 | 4.5 | P0 | Önizleme (G-01 ×2, G-04, G-05 bozuk kayıt + doğru kayıtlar + | ✅ otomatik | `regression/pnl-yeniden-hesap.spec.mjs` |
+| TR-271 | 4.5 | P0 | Tümünü düzelt | ✅ otomatik | `regression/pnl-yeniden-hesap.spec.mjs` |
+| TR-272 | 4.5 | P0 | Tek tek onay | ✅ otomatik | `regression/pnl-yeniden-hesap.spec.mjs` |
+| TR-273 | 4.5 | P0 | İptal / arka plana tıklama | ✅ otomatik | `regression/pnl-yeniden-hesap.spec.mjs` |
+| TR-274 | 4.5 | P1 | Aday yok | ✅ otomatik | `regression/pnl-yeniden-hesap.spec.mjs` |
+| TR-275 | 4.5 | P1 | Yalnızca G-03 adayı | ✅ otomatik | `regression/pnl-yeniden-hesap.spec.mjs` |
+| TR-276 | 4.5 | P1 | Girişli kullanıcı (taklit bulut) | ✅ otomatik | `regression/pnl-yeniden-hesap.spec.mjs` |
+| TR-277 | 4.5 | P0 | Saf tarama/uygulama | ✅ otomatik | `regression/pnl-yeniden-hesap.spec.mjs` |
+| TR-278 | 4.5 | P0 | Ortak formül (`src/lib/pnl.js`) | ✅ otomatik | `regression/pnl-yeniden-hesap.spec.mjs` |
+| TR-279 | 4.5 | P0 | "Önce yedek indir" işaretli (varsayılan) | ✅ otomatik | `regression/pnl-yeniden-hesap.spec.mjs` |
+| TR-280 | 4.5 | P1 | "Önce yedek indir" kaldırıldı / iptal | ✅ otomatik | `regression/pnl-yeniden-hesap.spec.mjs` |
