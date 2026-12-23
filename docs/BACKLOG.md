@@ -38,9 +38,9 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-03 | CSS'i `src/styles/` altına ayırma + tek legacy modül ve window köprüsü (Kart 3; JS/CSS dist/index.html'e gömülü, 52/52) | MW | 0,5 | A2-01 | ✅ |
 | A2-22 | Acil düzeltme testleri Playwright takımına taşındı + Dalga 2 (TR-191..198); takım 83 test | TK | 1 | A2-03 | ✅ |
 | A2-04 | JS'i modüllere bölme — 43 modül, durum deposu (src/state/store.js), döngüsel import yok, 4 ölü fonksiyon silindi (Kart 4) | MW | 3 | A2-03 | ✅ |
-| A2-05 | CDN kütüphanelerini npm'e alma: Cropper 1.6.1, SheetJS (resmi tarball), fontlar (@fontsource); xlsx/cropper lazy-load | MW | 1 | A2-04 | ⬜ |
+| A2-05 | CDN kütüphaneleri npm'e alındı (Firebase 10.12.2 compat, Cropper 1.6.1, SheetJS 0.18.5, @fontsource); Cropper/xlsx tembel yükleme; SW ön önbellekleme (tradelog-v4); çevrimdışı kırpma/Excel çalışıyor (G-22, TR-222); ilk yük JS ~166 KB gzip (Kart 5) | MW | 1 | A2-04 | ✅ |
 | A2-06 | Firebase'i npm paketine alma (önce compat, sonra modüler — ayrı commit) | MW + KV | 1,5 | A2-04 | ⬜ |
-| A2-07 | Service worker'ı derlemeye uyarlama (önbellek adı sürümü, eski `tradelog-v2` temizliği) | MW | 0,5 | A2-05 | ⬜ |
+| A2-07 | Service worker'ı derlemeye uyarlama (Kart 5'te ön önbellekleme yapıldı; kalan: güncelleme akışı, manifest) (önbellek adı sürümü, eski `tradelog-v2` temizliği) | MW | 0,5 | A2-05 | 🟦 |
 | A2-08 | localStorage/IndexedDB anahtar uyumluluk testi (eski veriyle açılış) | TK | 0,5 | A2-04 | ⬜ |
 | A2-09 | GitHub Actions: build + test + Pages önizleme (main'e dokunmadan) | MW | 0,5 | A2-01 | 🟦 |
 | A2-10 | Firestore/Storage kurallarını repoya ekleme (`firestore.rules`, `firebase.json`) — konsoldaki mevcut kuralla karşılaştırma | KV | 0,5 | A1-05, CEO girdisi | ⬜ |
@@ -60,6 +60,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-26 | Test altyapısı: paralel worktree'lerde port çakışması — her koşuya ayrı PORT, yerelde reuseExistingServer kapatma | TK | 0,1 | — | ⬜ |
 | A2-27 | TR-066 ürün kararı (CEO, 2026-12-23): kalandan büyük kısmi çıkış → uyar ve engelle, soru sorma; birim ($/lot) teyidi CEO'da | KV | 0,25 | A2-04 | 🟦 |
 | A2-28 | G-20 / TR-157 ürün kararı (CEO, 2026-12-23): girişsiz kullanıcıya JSON yedek (aynı biçim, geri yüklenebilir) | KV | 0,25 | A2-04 | 🟦 |
+| A2-29 | SheetJS 0.18.5 bilinen açıklar (CVE-2023-30533, CVE-2024-22363; uygulama yalnızca yazıyor, risk düşük): resmi tarball ile yükseltme kararı — cdn.sheetjs.com bu ortamdan erişilemiyor | MW + CEO | 0,5 | A2-05 | ⬜ |
 | A2-13 | Aşama 2 raporu, CEO onayı | Patron | 0,25 | A2-12, A2-14..A2-19 | ⬜ |
 
 ## Aşama 3 — Capacitor ve Android
