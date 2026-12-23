@@ -8,13 +8,14 @@
 //    Vite bunları hash'lemez, özniteliği çıktıdan siler, href aynen kalır.
 //  - manifest.json, icons/ dist/ köküne AYNI yollarla kopyalanır (`copyRootFiles`). public/ klasörüne
 //    taşınmaz: kökteki dosyalar main'deki canlı Pages yayınını besliyor.
-//  - dist/sw.js = kökteki sw.js + derlenen dosyaların listesi (`swPrecache`, gerekçesi aşağıda).
+//  - dist/sw.js = kökteki sw.js + derlenen dosyaların listesi + derleme özeti (`swPrecache`, gerekçesi aşağıda).
 //  - `vite build --mode test` → dist-test/: tek fark src/sync/firebase-sdk.js yerine Firebase test
 //    taklidinin konmasıdır (`firebaseTestDouble`). Playwright testleri bu çıktıya karşı koşar.
 import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import crypto from 'node:crypto';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -52,8 +53,22 @@ function copyRootFiles() {
 // parçalar (Cropper, SheetJS) ile o ekranda kullanılmayan font dosyaları hiç istenmez. Bu yüzden
 // derlemedeki her dosya dist/sw.js'teki BUILD_ASSETS listesine yazılır ve kuruluşta önceden
 // önbelleğe alınır. .woff (woff2'nin eski yedeği; woff2 destekleyen tarayıcı indirmez) listeye girmez.
+// Kart 8 (A2-07): BUILD_ID = derlemenin tamamının (index.html, manifest, assets/…) özeti. Yalnızca
+// index.html değişse bile dist/sw.js bayt olarak değişir → tarayıcı yeni SW'yi kurar ve çevrimdışı
+// kabuğu (index.html) kendi parçalarıyla birlikte yeniden önbelleğe alır. Güncelleme akışı sw.js'te.
 const SW_PLACEHOLDER = 'const BUILD_ASSETS = [];';
+const SW_ID_PLACEHOLDER = "const BUILD_ID = '';";
 export const precacheable = (name) => name.startsWith('assets/') && !name.endsWith('.woff') && !name.endsWith('.map');
+
+function buildId(bundle) {
+  const h = crypto.createHash('sha256');
+  for (const name of Object.keys(bundle).sort()) {
+    if (name === 'sw.js') continue;
+    const o = bundle[name];
+    h.update(name).update('\0').update(o.type === 'chunk' ? o.code : o.source).update('\0');
+  }
+  return h.digest('hex').slice(0, 12);
+}
 
 function swPrecache() {
   return {
@@ -63,10 +78,15 @@ function swPrecache() {
     buildStart() { this.addWatchFile(path.join(root, 'sw.js')); },
     generateBundle(_opts, bundle) {
       const src = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
-      if (src.split(SW_PLACEHOLDER).length !== 2) this.error(`sw.js içinde tam bir kez "${SW_PLACEHOLDER}" bekleniyordu`);
+      for (const ph of [SW_PLACEHOLDER, SW_ID_PLACEHOLDER]) {
+        if (src.split(ph).length !== 2) this.error(`sw.js içinde tam bir kez "${ph}" bekleniyordu`);
+      }
+      if (!bundle['index.html']) this.error('index.html derleme çıktısında yok (BUILD_ID hesaplanamaz)');
       const assets = Object.keys(bundle).filter(precacheable).sort().map((n) => './' + n);
       if (!assets.length) this.error('önbelleğe alınacak derleme çıktısı bulunamadı');
-      const out = src.replace(SW_PLACEHOLDER, `const BUILD_ASSETS = ${JSON.stringify(assets)};`);
+      const out = src
+        .replace(SW_PLACEHOLDER, `const BUILD_ASSETS = ${JSON.stringify(assets)};`)
+        .replace(SW_ID_PLACEHOLDER, `const BUILD_ID = '${buildId(bundle)}';`);
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: out });
     },
   };

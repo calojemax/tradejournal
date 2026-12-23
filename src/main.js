@@ -10,9 +10,12 @@
 import { init } from './init.js';
 import './ui/modal-history.js';
 import { exposeGlobals, checkInlineHandlers } from './legacy/expose-globals.js';
+import { watchServiceWorkerUpdates } from './pwa/sw-update.js';
 
 exposeGlobals();
 init();
+// Kart 8 (A2-07): yeni SW açık sekmenin denetimini alınca "Yeni sürüm hazır — YENİLE" bildirimi.
+watchServiceWorkerUpdates();
 
 if (import.meta.env.DEV) {
   // init() Journal listesini ve taslak bannerını şablonla çizer; ilk boyamadan sonra denetle.
