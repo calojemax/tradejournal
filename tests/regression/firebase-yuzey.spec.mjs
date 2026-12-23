@@ -27,19 +27,41 @@ const fakeNativeShell = () => {
   window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android' };
 };
 
-test('K32a-01 taklit, gerçek SDK yüzeyinin her adını dışa aktarır (default dışa aktarım yok)', () => {
+test('K32a-01 taklit, gerçek SDK yüzeyinin her adını dışa aktarır (kapı + tembel alt modüller; default dışa aktarım yok)', () => {
+  // Kart 3.4 / A3-15: kapı (firebase-sdk.js) aynı adları, alt modüllerin (auth/firestore) adları taklidin
+  // loadAuthSdk()/loadFirestoreSdk() listelerinde birebir bulunur.
   const real = exportedNames('src/sync/firebase-sdk.js');
   const fake = exportedNames('tests/helpers/firebase-sdk.fake.js');
-  expect(real.length).toBeGreaterThan(20);
+  expect(real).toEqual(['hasPersistedSession', 'loadAuthSdk', 'loadFirestoreSdk', 'sdkAvailable']);
   expect(fake).toEqual(real);
-  for (const f of ['src/sync/firebase-sdk.js', 'tests/helpers/firebase-sdk.fake.js']) {
+  const fakeSrc = fs.readFileSync(path.join(ROOT, 'tests/helpers/firebase-sdk.fake.js'), 'utf8');
+  const list = name => JSON.parse(fakeSrc.match(new RegExp(`const ${name} = (\\[[^\\]]*\\]);`))[1].replace(/'/g, '"').replace(/\s+/g, ' '));
+  const auth = exportedNames('src/sync/firebase-sdk-auth.js');
+  const firestore = exportedNames('src/sync/firebase-sdk-firestore.js');
+  expect(auth.length).toBeGreaterThan(15);
+  expect(firestore.length).toBeGreaterThan(12);
+  expect([...list('AUTH_NAMES')].sort()).toEqual(auth);
+  expect([...list('FIRESTORE_NAMES')].sort()).toEqual(firestore);
+  for (const f of ['src/sync/firebase-sdk.js', 'src/sync/firebase-sdk-auth.js', 'src/sync/firebase-sdk-firestore.js', 'tests/helpers/firebase-sdk.fake.js']) {
     expect(fs.readFileSync(path.join(ROOT, f), 'utf8'), f).not.toMatch(/export\s+default/);
   }
+  // Firebase'i yalnızca kapı içe aktarır (alt modüller dinamik import ile): başka hiçbir kaynak dosya 'firebase/…' almaz
+  const offenders = [];
+  const walk = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).forEach(e => {
+    const rel = path.posix.join(d, e.name);
+    if (e.isDirectory()) return walk(rel);
+    if (!rel.endsWith('.js') || /src\/sync\/firebase-sdk(-auth|-firestore)?\.js$/.test(rel)) return;
+    if (/from\s+['"](firebase|@firebase)\//.test(fs.readFileSync(path.join(ROOT, rel), 'utf8'))) offenders.push(rel);
+  });
+  walk('src');
+  expect(offenders).toEqual([]);
+  expect(fs.readFileSync(path.join(ROOT, 'src/sync/firebase-sdk.js'), 'utf8').replace(/\/\/.*$/gm, '')).not.toMatch(/from\s+['"]firebase/);
 });
 
 test('K32a-02 web: Auth compat ile aynı kalıcılık sırası + popup çözücüsü; giriş popup ile, hesap seçimi sorulur', async ({ page, errors }) => {
   await openApp(page);
-  expect(await page.evaluate(() => window.__fakeCloud.authInit)).toEqual([
+  // A3-15: girişsiz açılışta Auth boşta yüklenir
+  await expect.poll(() => page.evaluate(() => window.__fakeCloud.authInit)).toEqual([
     { persistence: WEB_PERSISTENCE, popupRedirectResolver: 'browserPopupRedirectResolver' },
   ]);
   await page.click('#sync-btn');

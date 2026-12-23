@@ -3,8 +3,8 @@
 // dinleyicileri, overlay dokunma ve geri tuşu IIFE'leri…) import sırasında çalışır, sonra window
 // köprüsü kurulur, en son init().
 // <script type="module"> ertelenmiş (defer) çalışır: HTML tamamen ayrıştırılmış olur; eski
-// betikler de <body> sonundaydı. Kart 5'ten beri CDN globali yok: Firebase compat statik import
-// (sync/firebase-sdk.js), Cropper ve SheetJS ilk kullanımda dinamik import (lib/lazy-deps.js).
+// betikler de <body> sonundaydı. Kart 5'ten beri CDN globali yok. Kart 3.4 / A3-15: Firebase (Auth, Firestore)
+// sync/firebase-sdk.js kapısından dinamik import; Cropper ve SheetJS ilk kullanımda dinamik import (lib/lazy-deps.js).
 // ui/modal-history.js yalnızca yan etkisi için (geri tuşu → modal kapatma) içe aktarılıyor;
 // hiçbir modül ondan ad almıyor.
 import { init } from './init.js';
@@ -12,9 +12,10 @@ import './ui/modal-history.js';
 import { exposeGlobals, checkInlineHandlers } from './legacy/expose-globals.js';
 import { watchServiceWorkerUpdates } from './pwa/sw-update.js';
 import { isNativePlatform, markPlatform } from './platform.js';
+import { handleAccountDeletionLink } from './ui/sync-menu.js';
 
 exposeGlobals();
-init();
+init().then(() => handleAccountDeletionLink());
 markPlatform();
 // Kart 8 (A2-07): yeni SW açık sekmenin denetimini alınca "Yeni sürüm hazır — YENİLE" bildirimi.
 // Kart 3.1: yerel uygulamada SW yok (index.html kaydetmez), bildirim de kurulmaz.

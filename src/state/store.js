@@ -18,7 +18,8 @@ export const cloud = {
   synced: {},            // tradeId -> hash of last version known to be in the cloud
   initialSynced: false,  // first server snapshot processed?
   pushTimer: null, pushing: false, pushAgain: false,
-  status: 'off'          // off | syncing | ok | offline | error
+  deleting: false,       // Kart 3.4: hesap silme sürüyor ya da yarım kaldı → senkron durur
+  status: 'off'          // off | syncing | ok | offline | error | deleting
 };
 
 // ── Giriş formu (+ Ekle) ──

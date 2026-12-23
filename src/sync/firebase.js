@@ -5,12 +5,13 @@
 // Aşama 3, Kart 3.2a: compat → modüler API (firebase@13.5.1). Senkron mantığı, veri biçimi ve anahtarlar
 // değişmedi; yalnızca SDK çağrılarının biçimi (firebase.firestore().collection(…) → collection(db, …) vb.).
 // Google girişi platforma göre ./auth-provider.js'te.
+// Kart 3.4 / A3-15: Firebase SDK'sı tembel yüklenir (./firebase-sdk.js kapısı). Auth: cihazda kayıtlı oturum
+// varsa (ya da önceki oturumun Firestore önbelleği duruyorsa) hemen, yoksa tarayıcı boşta kalınca ya da ☁ GİRİŞ'e
+// dokunulunca. Firestore: yalnızca oturum açıkken ya da önceki oturumun önbelleği silinmeyi beklerken. Senkron
+// mantığı, veri biçimi, anahtarlar ve Kart 7a/3.2a davranışları (kalıcı önbellek, hesap temizliği, includeMetadataChanges
+// süzgeci) aynı; değişen yalnızca SDK işlevlerinin yüklenen modülden (authSdk / fs) çağrılması.
 
-import {
-  sdkAvailable, initializeApp, onLog, onAuthStateChanged, initializeFirestore, persistentLocalCache,
-  persistentSingleTabManager, collection, doc, setDoc, deleteDoc, onSnapshot, getDocFromCache, terminate,
-  clearIndexedDbPersistence,
-} from './firebase-sdk.js';
+import { sdkAvailable, loadAuthSdk, loadFirestoreSdk, hasPersistedSession } from './firebase-sdk.js';
 import { getAuthProvider, NATIVE_SIGN_IN_UNAVAILABLE } from './auth-provider.js';
 import { trades, cloud, setTrades } from '../state/store.js';
 import { registerCloudPush } from './push-hook.js';
@@ -73,7 +74,7 @@ function matchesCloud(t, synced, fit, h = tradeHash(t)) {
 }
 const isSynced = (t, h) => matchesCloud(t, cloud.synced, cloudFit, h);
 function tradesCol() {
-  return collection(cloud.db, 'users', cloud.user.uid, 'trades');
+  return fs.collection(cloud.db, 'users', cloud.user.uid, 'trades');
 }
 
 // ── A2-18 (Kart 7a): Firestore kalıcı önbelleği ──
@@ -99,18 +100,24 @@ let cacheResetting = null;
 let cacheFallback = null; // açık Firestore örneği için görülen geri düşme uyarısı
 let firebaseApp = null;
 let authProvider = null;
+let authSdk = null;   // yüklenmiş firebase-sdk-auth.js (app + auth)
+let fs = null;        // yüklenmiş firebase-sdk-firestore.js
+let authLoading = null, fsLoading = null;
+let authSettled = null, settleAuth = null; // ilk onAuthStateChanged geldi mi (oturum durumu biliniyor)
 function cacheOwner() { try { return localStorage.getItem(CACHE_OWNER_KEY); } catch (e) { return null; } }
+// @firebase/logger kullanıcı işleyicisini yalnızca o an var olan günlükçülere bağlar: Firestore parçası yüklendikten
+// SONRA çağrılır (Kart 3.2a'da Firestore statik olduğu için cloudInit'te çağrılıyordu).
 function watchCacheFallback() {
-  onLog(({ type, message }) => {
+  fs.onLog(({ type, message }) => {
     if (type === '@firebase/firestore' && CACHE_FALLBACK_RE.test(message)) cacheFallback = message;
   }, { level: 'warn' });
 }
 function cloudOpenDb() {
   cacheFallback = null;
-  const db = cloud.db = initializeFirestore(firebaseApp, {
-    localCache: persistentLocalCache({ tabManager: persistentSingleTabManager() }),
+  const db = cloud.db = fs.initializeFirestore(firebaseApp, {
+    localCache: fs.persistentLocalCache({ tabManager: fs.persistentSingleTabManager() }),
   });
-  cacheEnabled = getDocFromCache(doc(db, 'users', 'tradelog-onbellek-yoklama', 'trades', '0'))
+  cacheEnabled = fs.getDocFromCache(fs.doc(db, 'users', 'tradelog-onbellek-yoklama', 'trades', '0'))
     .catch(() => null) // önbellekte yok (beklenen) ya da okunamadı: karar yine uyarıya göre
     .then(() => {
       if (cloud.db !== db || !cacheFallback) return cloud.db === db;
@@ -124,12 +131,13 @@ function cloudOpenDb() {
 function cloudResetCache() {
   if (cacheResetting) return cacheResetting;
   cacheResetting = (async () => {
+    if (fsLoading) await fsLoading;    // Firestore parçası hâlâ yükleniyorsa (A3-15) önce o
     if (!(await cacheEnabled)) return; // bellek kipindeki sekme IndexedDB'ye dokunmaz
     if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
     const db = cloud.db;
     try {
-      await terminate(db);
-      await clearIndexedDbPersistence(db);
+      await fs.terminate(db);
+      await fs.clearIndexedDbPersistence(db);
       try { localStorage.removeItem(CACHE_OWNER_KEY); } catch (e) {}
     } catch (e) {
       console.warn('[cloud] önbellek silinemedi', e);
@@ -139,6 +147,7 @@ function cloudResetCache() {
   return cacheResetting;
 }
 async function cloudPrepareCache(uid) {
+  if (!(await ensureFirestore())) return;
   if (cacheResetting) await cacheResetting;
   if (!(await cacheEnabled)) return;
   const owner = cacheOwner();
@@ -146,22 +155,80 @@ async function cloudPrepareCache(uid) {
   if (await cacheEnabled) try { localStorage.setItem(CACHE_OWNER_KEY, uid); } catch (e) {}
 }
 
+// ── A3-15: tembel yükleme ──
+// Firestore parçası; ilk çağrı yükler ve kalıcı önbelleği açar (Kart 7a/3.2a: cloudOpenDb). true: hazır.
+// Yüklenemezse (ör. ilk ziyarette çevrimdışı) false; bir sonraki çağrı yeniden dener.
+function ensureFirestore() {
+  if (fs) return Promise.resolve(true);
+  if (!fsLoading) {
+    fsLoading = loadFirestoreSdk().then(m => {
+      fs = m;
+      watchCacheFallback();
+      cloudOpenDb();
+      return true;
+    }).catch(e => {
+      console.error('[cloud] Firestore yüklenemedi', e);
+      return false;
+    }).finally(() => { fsLoading = null; });
+  }
+  return fsLoading;
+}
+
+// Auth parçası; yükler, Auth'u kurar ve İLK oturum durumu bilinince (onAuthStateChanged ilk çağrısı) true döner.
+// Yüklenemezse false (☁ GİRİŞ "Bulut servisi yüklenemedi" der); bir sonraki çağrı yeniden dener.
+export function cloudEnsureAuth() {
+  if (!sdkAvailable) return Promise.resolve(false);
+  if (cloud.auth) return authSettled;
+  if (!authLoading) {
+    authLoading = loadAuthSdk().then(m => {
+      authSdk = m;
+      startAuth();
+      return authSettled;
+    }).catch(e => {
+      console.error('[cloud] init failed', e);
+      return false;
+    }).finally(() => { authLoading = null; });
+  }
+  return authLoading;
+}
+
+// Bir sonraki girişte (ya da oturum açıksa ilk oturum durumunda) bir kez çağrılır (Kart 3.4: web silme bağlantısı).
+const userWaiters = [];
+export function whenSignedIn(cb) { userWaiters.push(cb); }
+
 // ── AUTH ──
 export function cloudInit() {
   if (!sdkAvailable) { console.warn('[cloud] Firebase SDK not loaded'); return; }
+  window.addEventListener('online', () => { if (cloud.user && !cloud.deleting) { setSyncStatus('syncing'); cloudSchedulePush(); } });
+  window.addEventListener('offline', () => { if (cloud.user && !cloud.deleting) setSyncStatus('offline'); });
+  // Kayıtlı oturum (ya da silinmeyi bekleyen önceki oturum önbelleği) varsa Auth hemen yüklenir; yoksa ilk boyamadan
+  // sonra, tarayıcı boşta kalınca (girişsiz kullanıcının ilk yükünde Firebase kodu yok). ☁ GİRİŞ'e dokunmak
+  // yüklemeyi öne çeker: Google açılır penceresi kullanıcı hareketinin içinde açılabilsin.
+  const now = () => { cloudEnsureAuth(); };
+  const btn = document.getElementById('sync-btn');
+  if (btn) for (const ev of ['pointerdown', 'focus', 'mouseenter']) btn.addEventListener(ev, now, { once: true, passive: true });
+  if (cacheOwner()) { now(); return; }
+  hasPersistedSession(firebaseConfig.apiKey).then(has => {
+    if (has) now();
+    else if (typeof requestIdleCallback === 'function') requestIdleCallback(now, { timeout: 3000 });
+    else setTimeout(now, 1500);
+  }, now);
+}
+
+function startAuth() {
   try {
-    firebaseApp = initializeApp(firebaseConfig);
-    authProvider = getAuthProvider();
+    firebaseApp = authSdk.initializeApp(firebaseConfig);
+    authProvider = getAuthProvider(authSdk);
     cloud.auth = authProvider.createAuth(firebaseApp);
-    watchCacheFallback();
-    cloudOpenDb();
-  } catch (e) { console.error('[cloud] init failed', e); return; }
+  } catch (e) { console.error('[cloud] init failed', e); authSettled = Promise.resolve(false); return; }
+  authSettled = new Promise(r => { settleAuth = r; });
 
   authProvider.completePendingSignIn(cloud.auth).catch(e => console.warn('[cloud] redirect result', e));
-  onAuthStateChanged(cloud.auth, user => {
+  authSdk.onAuthStateChanged(cloud.auth, user => {
     if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
     cloud.user = user || null;
     cloud.initialSynced = false;
+    cloud.deleting = false;
     if (user) {
       document.getElementById('sync-menu-user').textContent = user.email || user.displayName || '';
       cloudLoadSynced();
@@ -169,23 +236,27 @@ export function cloudInit() {
       cloudDropForeign(user.uid);
       // A2-18: önbellek başka hesaba aitse önce silinir; abonelik ondan sonra açılır
       const uid = user.uid;
+      // Kart 3.4: bu hesapta yarım kalmış bir hesap silme varsa senkron başlamaz (silinen belgeler geri yüklenmesin,
+      // yerel kopya "başka cihazda silindi" sanılıp silinmesin); kullanıcı menüden devam eder ya da vazgeçer.
+      if (accountDeletionPending(uid)) cloud.deleting = true;
+      userWaiters.splice(0).forEach(cb => { try { cb(user); } catch (e) { console.error('[cloud] whenSignedIn', e); } });
       cloudPrepareCache(uid).then(() => {
-        if (cloud.user && cloud.user.uid === uid && !cloud.unsub) cloudSubscribe();
+        if (cloud.user && cloud.user.uid === uid && !cloud.unsub && !cloud.deleting && fs) cloudSubscribe();
       });
     } else {
       document.getElementById('sync-menu').style.display = 'none';
       // Oturum başka yerden (ör. diğer sekme) kapandıysa da bu cihazdaki Firestore önbelleği silinir
-      if (cacheOwner()) cloudResetCache();
+      // (A3-15: Firestore parçası henüz yüklenmediyse önce yüklenir)
+      if (cacheOwner()) ensureFirestore().then(ok => { if (ok && !cloud.user) cloudResetCache(); });
     }
-    setSyncStatus(user ? (navigator.onLine ? 'syncing' : 'offline') : 'off');
+    setSyncStatus(user ? (cloud.deleting ? 'deleting' : navigator.onLine ? 'syncing' : 'offline') : 'off');
+    if (settleAuth) { settleAuth(true); settleAuth = null; }
   });
-
-  window.addEventListener('online', () => { if (cloud.user) { setSyncStatus('syncing'); cloudSchedulePush(); } });
-  window.addEventListener('offline', () => { if (cloud.user) setSyncStatus('offline'); });
 }
 
 // Popup (web) → açılamazsa redirect; yerelde şimdilik anlaşılır bir mesaj (bkz. auth-provider.js).
 export function cloudSignIn() {
+  if (!authProvider) return; // Auth yüklenmedi (cloudEnsureAuth false; çağıran zaten uyarır)
   authProvider.signIn(cloud.auth).then(({ redirected }) => {
     if (!redirected) showToast('✓ Giriş yapıldı — senkronize ediliyor');
   }).catch(e => {
@@ -212,7 +283,7 @@ export function signInErrorMessage(e) {
 
 // Yerel görünümü boşalt (hesap verisi kendi bulutunda durur). Eski tradelog_v3 de silinir;
 // yoksa IndexedDB boşken initStorage onu geri yükler ve bir sonraki hesaba gider.
-function cloudClearLocalView() {
+export function cloudClearLocalView() {
   setTrades([]);
   try { localStorage.removeItem('tradelog_v3'); } catch (e) {}
   saveData();
@@ -290,7 +361,7 @@ function cloudSubscribe() {
   // edilmez (SDK QueryListener) → initialSynced hiç true olmaz, gönderim başlamazdı. docChanges() meta
   // değişikliklerini yine dışarıda bırakır; yalnız-meta anlık görüntüler, ilk sunucu teyidi dışında,
   // eskisi gibi yok sayılır.
-  cloud.unsub = onSnapshot(tradesCol(), { includeMetadataChanges: true }, snap => {
+  cloud.unsub = fs.onSnapshot(tradesCol(), { includeMetadataChanges: true }, snap => {
     let changed = false;
     const changes = snap.docChanges();
     if (!changes.length && (cloud.initialSynced || snap.metadata.fromCache)) return;
@@ -360,7 +431,7 @@ function cloudSubscribe() {
 
 // ── PUSH: local → cloud ──
 function cloudSchedulePush() {
-  if (!cloud.user) return;
+  if (!cloud.user || cloud.deleting) return;
   clearTimeout(cloud.pushTimer);
   cloud.pushTimer = setTimeout(cloudPush, 1200);
 }
@@ -368,7 +439,7 @@ function cloudSchedulePush() {
 registerCloudPush(cloudSchedulePush);
 
 export function cloudSyncNow() {
-  if (!cloud.user) return;
+  if (!cloud.user || cloud.deleting) return;
   setSyncStatus(navigator.onLine ? 'syncing' : 'offline'); // A2-24
   cloudPush();
 }
@@ -384,7 +455,7 @@ async function fitTradeForCloud(t) {
 }
 
 async function cloudPush() {
-  if (!cloud.user || !cloud.initialSynced) return;
+  if (!cloud.user || !cloud.initialSynced || cloud.deleting || !fs) return;
   if (cloud.pushing) { cloud.pushAgain = true; return; }
   cloud.pushing = true;
   const col = tradesCol();
@@ -404,7 +475,7 @@ async function cloudPush() {
         const out = JSON.parse(localStr);
         if (!(await fitTradeForCloud(out))) { console.warn('[cloud] trade too large, skipped', id); failed = true; return; }
         const str = JSON.stringify(out);
-        await setDoc(doc(col, id), { data: str, u: out._u });
+        await fs.setDoc(fs.doc(col, id), { data: str, u: out._u });
         const ch = cyrb53(str);
         cloud.synced[id] = ch;
         if (str !== localStr) cloudFit[id] = { l: cyrb53(localStr), c: ch }; else delete cloudFit[id];
@@ -413,7 +484,7 @@ async function cloudPush() {
     }
     Object.keys(cloud.synced).forEach(id => {
       if (!localIds.has(id)) jobs.push(async () => {
-        await deleteDoc(doc(col, id));
+        await fs.deleteDoc(fs.doc(col, id));
         delete cloud.synced[id];
         cloudSaveSynced();
       });
@@ -435,3 +506,55 @@ async function cloudPush() {
     if (cloud.pushAgain) { cloud.pushAgain = false; cloudPush(); }
   }
 }
+
+// ── Kart 3.4: hesap silme için iç yüzey (sync/account-delete.js kullanır) ──
+// Yarım kalan silmenin işareti: tradelog_acctdel_{uid} = { at, step }. YENİ bir anahtar (mevcut anahtarlara
+// dokunulmaz; 'tradelog_sync_' önekiyle başlamaz → cloudDropForeign onu senkron haritası sanmaz). İşaret
+// varken o hesapta senkron (abonelik + gönderim) çalışmaz; silme tamamlanınca ya da kullanıcı vazgeçince silinir.
+const ACCT_DEL_PREFIX = 'tradelog_acctdel_';
+export function accountDeletionPending(uid) {
+  try { return !!localStorage.getItem(ACCT_DEL_PREFIX + uid); } catch (e) { return false; }
+}
+export const cloudAccount = {
+  get authSdk() { return authSdk; },
+  get fs() { return fs; },
+  get provider() { return authProvider; },
+  ensureFirestore,
+  /** Gönderim sürüyorsa bitmesini bekler (en çok ~8 sn), sonra senkronu durdurur. */
+  async pauseSync() {
+    cloud.deleting = true;
+    clearTimeout(cloud.pushTimer);
+    for (let i = 0; i < 80 && cloud.pushing; i++) await new Promise(r => setTimeout(r, 100));
+    if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
+    setSyncStatus('deleting');
+  },
+  markDeletion(uid, step) {
+    try { localStorage.setItem(ACCT_DEL_PREFIX + uid, JSON.stringify({ at: Date.now(), step })); } catch (e) {}
+  },
+  /** Silmeden vazgeç: işaret silinir, senkron haritası sıfırlanır (bulutta silinmiş belgeler yerelden geri
+   *  yüklenir, yerel kopya silinmez), abonelik yeniden açılır. */
+  abandonDeletion(uid) {
+    try { localStorage.removeItem(ACCT_DEL_PREFIX + uid); } catch (e) {}
+    if (!cloud.user || cloud.user.uid !== uid) return;
+    cloud.synced = {}; cloudFit = {};
+    cloudSaveSynced();
+    cloud.deleting = false;
+    cloud.initialSynced = false;
+    if (!cloud.unsub && fs) cloudSubscribe();
+    setSyncStatus(navigator.onLine ? 'syncing' : 'offline');
+  },
+  /** Auth kullanıcısı silindikten sonra: o hesabın yerel izleri (senkron/fit haritası, işaret, Firestore önbelleği);
+   *  keepLocal false ise bu cihazdaki işlemler de. */
+  async finishLocal(uid, { keepLocal }) {
+    for (const k of ['tradelog_sync_' + uid, cloudFitKey(uid), ACCT_DEL_PREFIX + uid]) {
+      try { localStorage.removeItem(k); } catch (e) {}
+    }
+    if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
+    cloud.user = null; cloud.initialSynced = false; cloud.synced = {}; cloudFit = {};
+    clearTimeout(cloud.pushTimer);
+    await cloudResetCache();
+    cloud.deleting = false;
+    if (!keepLocal) cloudClearLocalView(); // saveData() tradelog_v3_backup'ı da boş listeyle yazar
+    setSyncStatus('off');
+  },
+};

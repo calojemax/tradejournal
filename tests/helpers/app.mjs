@@ -19,10 +19,17 @@ export async function waitReady(page) {
  *  idb: işlem dizisi → IndexedDB tradelog_db/trades/'all' (null: anahtar yok)
  *  ls:  { anahtar: değer } → localStorage (string değilse JSON.stringify edilir)
  * Önce boş açar, depoyu temizleyip tohumlar, sonra yeniden yükler.
+ * Kart 3.4 / A3-15: tohumlama uygulamanın ÇALIŞMADIĞI aynı origin'li bir sayfada (manifest.json) yapılır. Firebase artık
+ * tembel yüklendiği için ilk açılışın bulut işi (senkron haritası, Firestore önbelleği yazımı) waitReady'den sonra da
+ * sürebiliyor; uygulama açıkken temizlenirse bu yazmalar temizlikten SONRA gelip tohumu bozuyordu (ör. bayat senkron
+ * haritası + boş IndexedDB → "bu cihazda silinmiş" sanılan işlemler; 7 tam koşuda 3 onbellek.spec dalgalanması).
  */
 export async function openApp(page, { idb = null, ls = {} } = {}) {
   await page.goto('./');
   await waitReady(page);
+  // Uygulama durur (pagehide: Firestore taklidinin sekme kilidi de bırakılır). location.replace: geçmişe yeni girdi
+  // eklenmez (eskiden reload ile tek girdi vardı; geri tuşu testleri geçmiş uzunluğuna dayanabilir).
+  await Promise.all([page.waitForURL(/manifest\.json$/), page.evaluate(() => { setTimeout(() => location.replace('./manifest.json'), 0); })]);
   await page.evaluate(async ({ idb, ls }) => {
     localStorage.clear();
     for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
@@ -40,7 +47,7 @@ export async function openApp(page, { idb = null, ls = {} } = {}) {
       };
     });
   }, { idb, ls });
-  await page.reload();
+  await Promise.all([page.waitForURL(u => !/manifest\.json$/.test(u.href)), page.evaluate(() => { setTimeout(() => location.replace('./'), 0); })]);
   await waitReady(page);
 }
 

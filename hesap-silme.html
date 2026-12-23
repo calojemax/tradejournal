@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TradeLog — Hesap ve veri silme</title>
+<meta name="description" content="TradeLog hesabını ve bulut verilerini silme: uygulama içinden ya da web üzerinden.">
+<!--
+  Aşama 3, Kart 3.4 — Google Play "uygulama dışı hesap silme bağlantısı" sayfası (Veri güvenliği formuna girilecek URL).
+  Tek başına açılır: dış betik, stil, yazı tipi yok (scripts/check-dist.mjs denetler). vite.config.mjs dist/ köküne aynen kopyalar.
+  Silme düğmesi web uygulamasını ./?hesap-sil=1 ile açar: kullanıcı Google ile giriş yapar, uygulamadaki silme penceresi
+  açılır (açıklama → isteğe bağlı yedek → "SİL" yazma → gerekirse yeniden giriş). Bağlantı hiçbir şeyi kendiliğinden silmez.
+  CEO (Aşama 4): mağaza kaydındaki geliştirici adı bu sayfada da aynı yazılmalı; sayfa herkese açık bir adreste
+  yayınlanmalı (canlı site main dalı — kural 1 gereği CEO onayıyla). Ayrıntı: docs/raporlar/asama3-kart34-silme.md §4.
+-->
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0a0a0f; color: #e8e8f0; font: 15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 28px 18px 60px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  h2 { font-size: 17px; margin: 28px 0 8px; color: #00e5ff; }
+  p, li { color: #c9c9d6; }
+  .lead { color: #9a9aac; margin-top: 0; }
+  .card { background: #14141c; border: 1px solid #262633; border-radius: 12px; padding: 16px 18px; margin: 14px 0; }
+  .btn { display: inline-block; margin-top: 8px; padding: 12px 18px; border-radius: 10px; background: #ff3d6e; color: #fff; font-weight: 700; text-decoration: none; }
+  .btn:focus-visible { outline: 3px solid #00e5ff; outline-offset: 2px; }
+  ol, ul { padding-left: 22px; }
+  small { color: #8a8a9a; }
+  code { background: #1e1e2a; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>TradeLog — Hesap ve veri silme</h1>
+  <p class="lead">TradeLog'da Google ile oluşturduğun hesabı ve bu hesaba bağlı bulut verilerini istediğin zaman kalıcı olarak silebilirsin. Uygulamayı yeniden yüklemen gerekmez.</p>
+
+  <section class="card" id="web">
+    <h2 style="margin-top:0">1. Web üzerinden sil (uygulama gerekmez)</h2>
+    <ol>
+      <li>Aşağıdaki düğmeye bas; TradeLog web uygulaması açılır.</li>
+      <li><b>☁ GİRİŞ</b> ile, silmek istediğin Google hesabıyla giriş yap.</li>
+      <li>Açılan <b>“Hesabımı sil”</b> penceresinde ne silineceğini oku, istersen JSON yedeğini indir, onaylamak için <code>SİL</code> yaz.</li>
+      <li>Güvenlik için Google hesabınla yeniden giriş istenebilir. Silme tamamlanınca ekranda onay görürsün.</li>
+    </ol>
+    <a class="btn" id="open-delete" href="./?hesap-sil=1">Hesabımı sil sayfasını aç</a>
+  </section>
+
+  <section class="card" id="app">
+    <h2 style="margin-top:0">2. Uygulamanın içinden sil</h2>
+    <p>Giriş yapmışken sağ üstteki <b>BULUT</b> düğmesine bas → menünün en altındaki <b>🗑 Hesabımı sil…</b> → aynı adımlar.</p>
+  </section>
+
+  <h2 id="silinen">Silinen veriler</h2>
+  <ul>
+    <li><b>Hesabın:</b> TradeLog'un Firebase Authentication hesabı (Google hesap kimliğin, e-posta adresin ve adın).</li>
+    <li><b>Bulut verilerin:</b> bulutta saklanan tüm işlem kayıtların (notlar, değerlendirmeler ve işlem kayıtlarının içindeki ekran görüntüleri dahil).</li>
+  </ul>
+  <p>Silme, onayladığın anda yapılır; bekleme süresi yoktur. Silinen veriler geri getirilemez. Diğer cihazlarında da bu bulut verileri kaybolur.</p>
+
+  <h2 id="kalan">Kalan veriler</h2>
+  <ul>
+    <li><b>Cihazındaki yerel kopya:</b> TradeLog kayıtları ayrıca cihazında (tarayıcı/uygulama deposu) durur. Silerken “bu cihazdaki kopyayı da sil” ya da “girişsiz olarak sakla” seçeneğinden birini seçersin. Başka cihazlardaki yerel kopyaları o cihazlarda uygulamanın <b>SIFIRLA</b> düğmesiyle ya da uygulamayı kaldırarak silebilirsin.</li>
+    <li><b>Hizmet sağlayıcı yedekleri:</b> Veriler Google Firebase üzerinde saklanır. Silinen veriler Google'ın sistem yedeklerinde, Google'ın veri silme politikasında belirtilen süre boyunca kalabilir; bu kopyalara TradeLog erişemez.</li>
+  </ul>
+  <p>Hesap açmadan (girişsiz) kullandıysan bulutta verin yoktur; cihazındaki veriyi uygulamadaki <b>SIFIRLA</b> düğmesiyle silebilirsin.</p>
+
+  <h2 id="destek">Giriş yapamıyorsan</h2>
+  <p>Google hesabına erişemiyorsan, TradeLog'un mağaza sayfasında yazan geliştirici e-posta adresine, hesabının e-posta adresinden <b>“Hesap silme talebi”</b> konulu bir e-posta gönder. Talebin hesap sahibine ait olduğu doğrulandıktan sonra hesabın ve bulut verilerin silinir ve sana e-postayla bildirilir.</p>
+
+  <p><small>TradeLog bir işlem günlüğü ve analiz aracıdır; yatırım tavsiyesi vermez, emir iletmez.</small></p>
+</main>
+</body>
+</html>
