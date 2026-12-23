@@ -8,7 +8,8 @@
 //  3. index.html: manifest/ikon/SW kaydı aynen; dış (http/https) betik/stil/font bağlantısı yok
 //     (CDN'ler ve Google Fonts kaldırıldı); src/ referansı yok; başvurulan her assets/ dosyası var.
 //  4. CSS'te dış url() yok; fontlar (Space Mono 400/700, Syne 400–800) woff2 olarak pakette.
-//  5. Cropper ve SheetJS ayrı (tembel) parçalarda: index.html onları yüklemez/ön-yüklemez.
+//  5. Cropper ve SheetJS ayrı (tembel) parçalarda: index.html onları yüklemez/ön-yüklemez. SheetJS parçası
+//     kurulu xlsx sürümünü (Kart 11: 0.20.3, ≥ 0.20.2) taşır.
 //  6. Firebase: üretim derlemesinde (dist) npm compat 10.12.2 ilk yük parçalarında ve test taklidi
 //     YOK; --test derlemesinde (dist-test) taklit VAR, gerçek SDK yok. Böylece iki derlemenin
 //     tek farkı Firebase modülüdür.
@@ -103,10 +104,16 @@ if (!css.some((f) => /font-family:\s*['"]Space Mono['"]/.test(read(f)) && /font-
 const js = assetFiles.filter((f) => f.endsWith('.js'));
 const initial = new Set(refs.filter((r) => r.endsWith('.js')));
 const cropperChunk = js.find((f) => read(f).includes('cropper-container'));
-const xlsxChunk = js.find((f) => /\.version\s*=\s*[`"']0\.18\.5[`"']/.test(read(f)));
+// Kart 11 (A2-29): SheetJS 0.20.3 (vendor/ tarball'ı). Parça kurulu paketin sürümünü taşımalı ve sürüm ≥ 0.20.2
+// olmalı (CVE-2023-30533 ≤0.19.2, CVE-2024-22363 ≤0.20.1).
+const XLSX_VERSION = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/xlsx/package.json'), 'utf8')).version;
+const [xa, xb, xc] = XLSX_VERSION.split('.').map(Number);
+if (!(xa > 0 || xb > 20 || (xb === 20 && xc >= 2))) fail(`SheetJS ${XLSX_VERSION} güvenli değil (en az 0.20.2)`);
+const esc = (v) => v.replace(/\./g, '\\.');
+const xlsxChunk = js.find((f) => new RegExp(`\\.version\\s*=\\s*[\`"']${esc(XLSX_VERSION)}[\`"']`).test(read(f)));
 if (!cropperChunk) fail('Cropper.js parçası bulunamadı');
 else if (initial.has(cropperChunk)) fail(`Cropper ilk yükte (${cropperChunk}); tembel olmalı`);
-if (!xlsxChunk) fail('SheetJS 0.18.5 parçası bulunamadı');
+if (!xlsxChunk) fail(`SheetJS ${XLSX_VERSION} parçası bulunamadı`);
 else if (initial.has(xlsxChunk)) fail(`SheetJS ilk yükte (${xlsxChunk}); tembel olmalı`);
 if (!css.some((f) => f.includes('cropper') && read(f).includes('.cropper-container'))) fail('Cropper CSS parçası bulunamadı');
 

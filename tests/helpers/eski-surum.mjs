@@ -4,7 +4,9 @@
 // böylece eski sürümde ölçülen değerler ile yeni uygulamada ölçülen değerler AYNI kodla okunur.
 //
 // Eski sürüm (main 8e2fdd9 / f4c0e58) dış bağımlılıkları CDN'den yükler. Burada hepsi yerelden karşılanır:
-//   cdnjs Cropper/SheetJS → node_modules'taki aynı sürümler (1.6.1 / 0.18.5)
+//   cdnjs Cropper → node_modules'taki aynı sürüm (1.6.1)
+//   cdnjs SheetJS 0.18.5 → tests/fixtures/legacy/xlsx-0.18.5.full.min.js (Kart 11 — A2-29: uygulama 0.20.3'e
+//     geçti; eski sürümün yüklediği 0.18.5 dosyası npm paketinin dist/ kopyası olarak fikstürde saklanıyor)
 //   gstatic firebase-*-compat.js → boş betik; window.firebase'i addInitScript ile cloud-fake.js kurar
 //   Google Fonts → boş CSS
 // Gerçek Firebase'e ya da başka bir dış adrese hiçbir istek gitmez (OFİS-KURALLARI kural 2).
@@ -21,7 +23,7 @@ export const FAKE_CLOUD_JS = fs.readFileSync(path.join(here, 'cloud-fake.js'), '
 const CDN = [
   { re: /cdnjs\.cloudflare\.com\/ajax\/libs\/cropperjs\/1\.6\.1\/cropper\.min\.js/, file: 'node_modules/cropperjs/dist/cropper.min.js', type: 'text/javascript' },
   { re: /cdnjs\.cloudflare\.com\/ajax\/libs\/cropperjs\/1\.6\.1\/cropper\.min\.css/, file: 'node_modules/cropperjs/dist/cropper.min.css', type: 'text/css' },
-  { re: /cdnjs\.cloudflare\.com\/ajax\/libs\/xlsx\/0\.18\.5\/xlsx\.full\.min\.js/, file: 'node_modules/xlsx/dist/xlsx.full.min.js', type: 'text/javascript' },
+  { re: /cdnjs\.cloudflare\.com\/ajax\/libs\/xlsx\/0\.18\.5\/xlsx\.full\.min\.js/, file: 'tests/fixtures/legacy/xlsx-0.18.5.full.min.js', type: 'text/javascript' },
 ];
 
 /** Eski sürümün dış isteklerini yerelden karşılar; listede olmayan her dış istek kesilir ve `blocked`a yazılır. */

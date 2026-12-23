@@ -1,6 +1,7 @@
 // TradeLog — Excel dışa aktarma (SheetJS, tembel yüklenir).
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
-// Kart 5: XLSX CDN globali yerine loadXlsx() (npm xlsx@0.18.5, ayrı parça); fonksiyon async oldu.
+// Kart 5: XLSX CDN globali yerine loadXlsx() (npm xlsx, ayrı parça); fonksiyon async oldu.
+// Kart 11 (A2-29): SheetJS 0.20.3 (vendor/xlsx-0.20.3.tgz, resmi cdn.sheetjs.com tarball'ı); gövde değişmedi.
 
 import { trades } from '../../state/store.js';
 import { showToast } from '../../ui/toast.js';
