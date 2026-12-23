@@ -1,5 +1,6 @@
 {
   "name": "tradelog-tests",
+  "version": "1.0.0",
   "private": true,
   "description": "TradeLog: Vite derlemesi + Playwright regresyon testleri. Testler derleme çıktısına karşı koşar (önce build). Çalışma anı bağımlılıkları (Firebase compat, Cropper.js, SheetJS, fontlar) npm paketlerinden pakete alınır; CDN yok.",
   "scripts": {

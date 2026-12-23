@@ -1,21 +1,16 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
+# TradeLog — release (minifyEnabled true, R8) kuralları. Kart 3.6 denetimi:
 #
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# - Capacitor çekirdeği (@capacitor/android) consumerProguardFiles ile kendi kurallarını getirir:
+#   @CapacitorPlugin sınıfları, @PluginMethod / @PermissionCallback / @ActivityCallback yöntemleri ve
+#   Plugin alt sınıflarının tamamı korunur (eklentiler capacitor.plugins.json'dan adla, yansımayla yüklenir).
+# - Eklentiler (app, camera, filesystem, share 9.x) consumerProguardFiles bildiriyor; sınıfları yukarıdaki
+#   Plugin kuralıyla korunur. ioncamera/ionfilesystem kütüphanelerinde yansıma yok (model sınıflarında
+#   yalnızca Gson @SerializedName notu var, Gson çağrılmıyor).
+# - WebView köprüsü (@JavascriptInterface) proguard-android-optimize.txt varsayılanıyla korunur.
+# - Firebase yerel SDK'sı YOK: Firebase (Auth/Firestore) web katmanında JS SDK olarak çalışır, R8'den etkilenmez.
+#   Kart 3.2'de yerel bir Firebase/Google giriş eklentisi eklenirse onun consumer kuralları denetlenmeli.
+# R8 eşleme dosyası (mapping.txt) CI'da AAB ile birlikte artefakta konur (Play Console'a yüklenebilir).
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
-
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Play Console / çökme raporlarında okunur yığın izleri için satır numaraları korunur.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

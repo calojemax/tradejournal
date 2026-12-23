@@ -7,6 +7,25 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Kart 3.6 — sürüm ve imza. Bu dosyada GİZLİ DEĞER YOK; hepsi ortam değişkeninden okunur
+// (CI: .github/workflows/android-release.yml, değerler GitHub Secrets'ta).
+//  - versionName: kökteki package.json "version" (tek kaynak).
+//  - versionCode: TRADELOG_VERSION_CODE (CI'da android-release iş akışının GITHUB_RUN_NUMBER'ı);
+//    yoksa 1 (yerel/debug derleme). Gerekçe: docs/raporlar/asama3-kart33-36.md §6.
+//  - İmza: ANDROID_KEYSTORE_FILE (CI'nın geçici dosyaya çözdüğü keystore) varsa release imzalanır;
+//    şifreler ve takma ad ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD.
+//    Yoksa release imzasız üretilir (Play'e yüklenemez, yalnızca derleme/R8 doğrulaması).
+def appVersionName = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version
+if (!(appVersionName instanceof String) || !(appVersionName ==~ /\d+\.\d+\.\d+/)) {
+    throw new GradleException("package.json \"version\" X.Y.Z biçiminde olmalı (bulunan: ${appVersionName})")
+}
+def appVersionCodeEnv = System.getenv('TRADELOG_VERSION_CODE')
+if (appVersionCodeEnv && !(appVersionCodeEnv ==~ /[1-9]\d{0,9}/ && appVersionCodeEnv.toLong() <= 2100000000L)) {
+    throw new GradleException("TRADELOG_VERSION_CODE 1..2100000000 arası tam sayı olmalı (bulunan: ${appVersionCodeEnv})")
+}
+def appVersionCode = appVersionCodeEnv ? appVersionCodeEnv.toInteger() : 1
+def releaseKeystoreFile = System.getenv('ANDROID_KEYSTORE_FILE')
+
 android {
     namespace = "com.calojemax.tradelog"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -14,8 +33,8 @@ android {
         applicationId "com.calojemax.tradelog"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -23,8 +42,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (releaseKeystoreFile) {
+            release {
+                storeFile = file(releaseKeystoreFile)
+                storePassword = System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias = System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword = System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (releaseKeystoreFile) {
+                signingConfig = signingConfigs.release
+            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

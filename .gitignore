@@ -4,3 +4,10 @@ test-results/
 playwright-report/
 blob-report/
 dist-test/
+# Kart 3.6: imza anahtarları asla repoya girmez (değerler yalnızca GitHub Secrets'ta)
+*.jks
+*.keystore
+*.jks.b64
+*.keystore.b64
+*.keystore.base64
+keystore.properties
