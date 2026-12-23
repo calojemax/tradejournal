@@ -59,6 +59,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-25 | Kod temizliği: `activeCloseId`/`window.CLOSE_ID` çift kaynağı; ölü değişkenler (selectedOutcome, selectedEmotion, dbReady, dirMovePct, eMap); saveData yorum düzeltmesi | MW | 0,25 | A2-04 | ⬜ |
 | A2-26 | Test altyapısı: paralel worktree'lerde port çakışması — her koşuya ayrı PORT, yerelde reuseExistingServer kapatma | TK | 0,1 | — | ⬜ |
 | A2-27 | TR-066 ürün kararı (CEO, 2026-12-23): kalandan büyük kısmi çıkış → uyar ve engelle, soru sorma; birim ($/lot) teyidi CEO'da | KV | 0,25 | A2-04 | 🟦 |
+| A2-28 | G-20 / TR-157 ürün kararı (CEO, 2026-12-23): girişsiz kullanıcıya JSON yedek (aynı biçim, geri yüklenebilir) | KV | 0,25 | A2-04 | 🟦 |
 | A2-13 | Aşama 2 raporu, CEO onayı | Patron | 0,25 | A2-12, A2-14..A2-19 | ⬜ |
 
 ## Aşama 3 — Capacitor ve Android
