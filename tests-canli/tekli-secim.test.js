@@ -56,14 +56,14 @@ const cases = [
   { id: 'T5-review', name: 'Kapanış değerlendirmesi düğmesi iki kez → seçim kalkar (pencere ve form)', fn: async (b) => {
     const { ctx, page, errors } = await newPage(b, APP.base, [baseTrade()]);
     await page.evaluate(id => openCloseModal(id), ID);
-    const m = '#close-form .three-toggle button[id^="rq-again-"], #close-form [id^="rq-again-"]';
+    const m = '#close-form button[id^="rq-again-"]';
     const first = await page.$eval(m, e => e.id);
     await page.click('#' + first); const r1 = await page.evaluate(() => cfReview.again);
     await page.click('#' + first); const r2 = await page.evaluate(() => cfReview.again);
     await page.evaluate(() => document.getElementById('modal-overlay').classList.remove('open'));
     await page.evaluate(() => switchPage('add', document.querySelector('.tab')));
     await page.click('#status-closed');
-    const fi = await page.$eval('[id^="irq-plan-"]', e => e.id);
+    const fi = await page.$eval('button[id^="irq-plan-"]', e => e.id);
     await page.click('#' + fi); const i1 = await page.evaluate(() => inlineReview.plan);
     await page.click('#' + fi); const i2 = await page.evaluate(() => inlineReview.plan);
     const cls = await page.$eval('#' + fi, e => e.className); await ctx.close();
