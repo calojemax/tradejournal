@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- TradeLog koyu tema (manifest.json theme_color / background_color = #0a0a0f). -->
+<resources>
+    <color name="colorPrimary">#0A0A0F</color>
+    <color name="colorPrimaryDark">#0A0A0F</color>
+    <color name="colorAccent">#00E5FF</color>
+    <color name="tradelog_background">#0A0A0F</color>
+</resources>

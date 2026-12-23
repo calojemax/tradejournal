@@ -1,7 +1,11 @@
 ext {
+    // Kart 3.1: targetSdk = 36 (Play kuralı: 31 Ağu 2026'dan beri API 36; Ağu 2027'de 37 olacak).
+    // compileSdk = 37 Capacitor 9 şablonunun değeri; yalnızca derleme anında kullanılan API
+    // tanımlarıdır, uygulamanın çalışma davranışını targetSdk belirler. Gerekçe: docs/raporlar/asama3-kart31-capacitor.md
+    // minSdk = 26 (Android 8.0): Capacitor 9'un kendi kütüphanesinin alt sınırı.
     minSdkVersion = 26
     compileSdkVersion = 37
-    targetSdkVersion = 37
+    targetSdkVersion = 36
     androidxActivityVersion = '1.13.0'
     androidxAppCompatVersion = '1.8.0'
     androidxCoordinatorLayoutVersion = '1.3.0'
