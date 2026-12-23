@@ -1,7 +1,7 @@
 // TradeLog — Vite yapılandırması (Aşama 2, Kart 5: CDN bağımlılıkları pakette, tembel parçalar).
 //
 //  - Kökteki index.html Vite girişidir: stiller src/styles/{fonts,main}.css'ten, uygulama kodu
-//    src/main.js'ten gelir. Firebase compat, Cropper.js, SheetJS ve fontlar npm paketlerinden
+//    src/main.js'ten gelir. Firebase (modüler), Cropper.js, SheetJS ve fontlar npm paketlerinden
 //    derlenir; HTML'de dış (CDN / Google Fonts) bağlantı kalmadı.
 //  - Cropper.js (+CSS) ve SheetJS dinamik import ile ayrı parçalarda (src/lib/lazy-deps.js).
 //  - manifest.json ve icons/icon-192.png bağlantıları kaynakta `vite-ignore` ile işaretli;
@@ -93,7 +93,7 @@ function swPrecache() {
   };
 }
 
-// Test derlemesi: Firebase compat SDK'sının yerine tarayıcı içi taklit (tests/helpers/firebase-sdk.fake.js).
+// Test derlemesi: Firebase SDK yüzeyinin (src/sync/firebase-sdk.js) yerine tarayıcı içi taklit (tests/helpers/firebase-sdk.fake.js).
 // Testler gerçek Firebase'e hiç bağlanmaz; taklit eskiden gstatic isteği yönlendirilerek veriliyordu.
 const FIREBASE_SDK = path.join(root, 'src/sync/firebase-sdk.js');
 const FIREBASE_FAKE = path.join(root, 'tests/helpers/firebase-sdk.fake.js');
@@ -127,7 +127,7 @@ export default defineConfig(({ mode }) => ({
     assetsInlineLimit: 0,
     rolldownOptions: {
       output: {
-        // Firebase compat (npm, ~%85'i ilk yük JS'i) ayrı parça: uygulama kodu değişince kullanıcı
+        // Firebase (npm modüler; Kart 3.2a öncesi compat, ilk yük JS'inin ~%85'i) ayrı parça: uygulama kodu değişince kullanıcı
         // Firebase'i yeniden indirmez. Yine statik bağımlılık (ilk yükte, eskisi gibi senkron hazır).
         codeSplitting: { groups: [{ name: 'firebase', test: /node_modules[\\/](firebase|@firebase)[\\/]/ }] },
       },

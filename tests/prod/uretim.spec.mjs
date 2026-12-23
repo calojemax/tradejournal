@@ -1,4 +1,4 @@
-// Üretim derlemesi yoklaması (Kart A2-12) — GERÇEK Firebase compat SDK'lı dist/ (dist-test değil), ağ tamamen kapalı.
+// Üretim derlemesi yoklaması (Kart A2-12) — GERÇEK Firebase SDK'lı (Kart 3.2a'dan beri modüler 13.5.1) dist/ (dist-test değil), ağ tamamen kapalı.
 // Yapılandırma: playwright.prod.config.mjs (`npm run test:prod`). Ağ iki katmanda kapalı:
 //   1) context.route: uygulama origin'i dışındaki her istek kaydedilir ve kesilir ('internetdisconnected');
 //   2) tarayıcı başlatma bayrağı --host-resolver-rules: 127.0.0.1 dışında hiçbir ad çözülmez.
@@ -47,14 +47,17 @@ async function waitForSwControl(page) {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
 }
 
-/** Gerçek SDK (taklit değil) yüklü mü: compat API var, taklidin izi yok. */
+/** Gerçek SDK (taklit değil) yüklü mü: modüler Auth ve Firestore örnekleri var, taklidin ve compat globalinin izi yok. */
 async function expectRealSdk(page) {
   const s = await page.evaluate(() => ({
-    fake: typeof window.__fakeCloud !== 'undefined',
-    auth: !!(cloud.auth && typeof cloud.auth.signInWithPopup === 'function' && typeof cloud.auth.onAuthStateChanged === 'function'),
-    db: !!(cloud.db && typeof cloud.db.collection === 'function'),
+    fake: typeof window.__fakeCloud !== 'undefined' || typeof window.__fakeFirebaseSdk !== 'undefined',
+    compatGlobal: typeof window.firebase !== 'undefined',
+    // Modüler Auth örneği (AuthImpl): uygulamaya bağlı, kalıcılık yöneticisi hazır
+    auth: !!(cloud.auth && cloud.auth.app && cloud.auth.app.name === '[DEFAULT]' && typeof cloud.auth.onAuthStateChanged === 'function'),
+    // Modüler Firestore örneği: type 'firestore'; compat'teki collection() yöntemi YOK
+    db: !!(cloud.db && cloud.db.type === 'firestore' && cloud.db.app === cloud.auth.app && typeof cloud.db.collection === 'undefined'),
   }));
-  expect(s).toEqual({ fake: false, auth: true, db: true });
+  expect(s).toEqual({ fake: false, compatGlobal: false, auth: true, db: true });
 }
 
 test('girişsiz yerel mod, ağ kapalı: konsol hatası yok, dış istek yok; işlem ekle → kapat → JSON yedek', async ({ page, net, errors }) => {
@@ -222,4 +225,30 @@ test('kalıcı (sahte) oturumla açılış, Firebase sunucuları kesik: SDK jeto
   expect(await rejections(page)).toEqual([]);
   // Konsol: yalnızca kesilen istekler ve Firestore'un "backend'e ulaşılamadı" günlüğü beklenir
   expect(errors.console.filter(m => !/ERR_INTERNET_DISCONNECTED|@firebase\/firestore: .*Could not reach Cloud Firestore backend|^\[cloud\]/.test(m))).toEqual([]);
+});
+
+test('K32a modüler kalıcı önbellek (gerçek SDK, ağ kapalı): 1. sekme IndexedDB önbelleğini açar, 2. sekme bellek kipine düşer', async ({ page, context, net, errors }) => {
+  const infos = p => { const a = []; p.on('console', m => { if (/\[cloud\] kalıcı önbellek/.test(m.text())) a.push(m.text()); }); return a; };
+  const i1 = infos(page);
+  await page.goto('./');
+  await waitReady(page);
+  await expectRealSdk(page);
+  const dbName = `firestore/[DEFAULT]/${firebaseConfig.projectId}/main`;
+  // persistentLocalCache ilk işlemde (uygulamanın getDocFromCache yoklaması) IndexedDB'yi açar; ağa gidilmez
+  await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).map(d => d.name))).toContain(dbName);
+  const second = await context.newPage();
+  const i2 = infos(second);
+  const warn2 = [];
+  second.on('console', m => { if (m.type() === 'warning') warn2.push(m.text()); });
+  await second.goto(page.url());
+  await waitReady(second);
+  // Tek sekme kipi: SDK 2. sekmede "Falling back to memory cache" uyarısı verir, uygulama bunu onLog ile yakalar
+  await expect.poll(() => i2).toEqual(['[cloud] kalıcı önbellek kapalı: failed-precondition']);
+  expect(warn2.some(m => /Falling back to memory cache/.test(m)), warn2.join('\n')).toBe(true);
+  expect(i1).toEqual([]);
+  await second.close();
+  expect(net.blocked, 'girişsiz açılışta dış istek olmamalı').toEqual([]);
+  expect(errors.page).toEqual([]);
+  expect(errors.console).toEqual([]);
+  expect(await rejections(page)).toEqual([]);
 });

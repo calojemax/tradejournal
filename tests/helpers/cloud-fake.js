@@ -1,11 +1,16 @@
-// Firebase compat (10.12.2) tarayıcı içi taklidi — TEST-LISTESI.md §6.4 seçenek A.
+// Firebase MODÜLER SDK (13.5.1) tarayıcı içi taklidi — TEST-LISTESI.md §6.4 seçenek A.
 // Kart 5'ten beri: fixtures.mjs bu dosyayı addInitScript ile sayfa betiklerinden önce çalıştırır;
-// test derlemesindeki tests/helpers/firebase-sdk.fake.js window.firebase'i uygulamaya verir
-// (eskiden gstatic'teki firebase-app-compat.js isteği bu dosyayla karşılanıyordu). Uygulamanın kullandığı yüzey:
-//   firebase.initializeApp, firebase.auth() {getRedirectResult, onAuthStateChanged,
-//   signInWithPopup, signInWithRedirect, signOut}, firebase.auth.GoogleAuthProvider,
-//   firebase.firestore().collection('users').doc(uid).collection('trades')
-//     {onSnapshot(opts, next, err), doc(id).set(obj), doc(id).delete()}
+// test derlemesindeki tests/helpers/firebase-sdk.fake.js window.__fakeFirebaseSdk'yi src/sync/firebase-sdk.js
+// ile AYNI adlı dışa aktarımlar olarak uygulamaya verir. Kart 3.2a: compat yüzeyi (window.firebase) yerine
+// modüler yüzey. Uygulamanın kullandığı yüzey:
+//   app:       initializeApp, onLog, SDK_VERSION
+//   auth:      initializeAuth(app, {persistence, popupRedirectResolver}), *Persistence, browserPopupRedirectResolver,
+//              GoogleAuthProvider (+ .credential), signInWithPopup, signInWithRedirect, getRedirectResult
+//              (çözücü yoksa auth/argument-error, gerçek SDK gibi), signInWithCredential, onAuthStateChanged, signOut
+//   firestore: initializeFirestore(app, {localCache}), persistentLocalCache, persistentSingleTabManager,
+//              collection(db,'users',uid,'trades'), doc(col,id) | doc(db,'users',uid,'trades',id),
+//              onSnapshot(col, opts, next, err), setDoc, deleteDoc, getDocFromCache, terminate,
+//              clearIndexedDbPersistence
 // Testin kontrol yüzeyi: window.__fakeCloud (aşağıda).
 // Başlangıç durumu window.__FAKE_CLOUD_INIT__ ile verilebilir:
 //   { user, docs: {uid: {id: {data,u}}},
@@ -15,20 +20,24 @@
 //                              sonra sunucudan (fromCache:false) bir anlık görüntü verir (TR-197).
 //                              'hold': sunucu anlık görüntüsü __fakeCloud.releaseServer() çağrılana kadar bekler.
 //     cacheDocs: {uid: {id: {data,u}}} → önbellek anlık görüntüsünün içeriği (varsayılan: depodaki hali) }
-//     noPersistence: true    → enablePersistence 'unimplemented' ile reddedilir (A2-18 öncesi davranış; ölçüm tabanı)
+//     noPersistence: true    → kalıcı önbellek 'unimplemented' ile açılamaz, bellek kipine düşer (A2-18 öncesi davranış; ölçüm tabanı)
 //     resumeWindowMs: 1800000 → kalıcı önbellek taklidinde devam belirtecinin geçerlilik süresi (varsayılan 30 dk) }
-// Kalıcı önbellek taklidi (A2-18, Kart 7a): firestore().enablePersistence() çağrılırsa önbellek
-// localStorage['__fakefs_idb'] içinde tutulur (gerçekte origin başına tek IndexedDB; uid'den bağımsız).
+// Kalıcı önbellek taklidi (A2-18, Kart 7a; Kart 3.2a'da modüler): initializeFirestore localCache:
+// persistentLocalCache(...) ile çağrılırsa önbellek, gerçek SDK gibi İLK İŞLEMDE (onSnapshot/setDoc/deleteDoc/
+// getDocFromCache) açılır ve localStorage['__fakefs_idb'] içinde tutulur (gerçekte origin başına tek IndexedDB).
 //   Tek sekme kipi: kilit localStorage['__fakefs_lease'] (1 sn nabız, 5 sn'de bayatlar, pagehide'da bırakılır);
-//   başka canlı sekme kilitliyse enablePersistence 'failed-precondition' ile reddedilir, örnek bellek kipinde kalır.
+//   başka canlı sekme kilitliyse açılış 'failed-precondition' ile başarısız olur: gerçek SDK gibi onLog
+//   dinleyicisine ve console.warn'a "Error using user provided cache. Falling back to memory cache: …" yazılır,
+//   örnek bellek kipinde sürer. Çok sekme yöneticisi (persistentMultipleTabManager) taklitte YOK.
 //   onSnapshot: önbellekte belge ya da önceki sorgu sonucu varsa önce fromCache:true anlık görüntü; sonra sunucu
 //   farkı (added/modified/removed). Yalnız-meta anlık görüntüler (sunucu teyidi değişikliksiz, yazma onayı)
 //   gerçek SDK gibi yalnızca includeMetadataChanges:true ile teslim edilir.
 //   Okuma ölçümü (__fakeCloud.reads.server): bellek kipinde her abonelik tüm belgeleri okur; kalıcı kipte
 //   devam belirteci resumeWindowMs içindeyse yalnızca eklenen/değişen belgeler, değilse yine tümü sayılır
 //   (Firestore faturalandırması: 30 dk'dan uzun kopuk dinleyici yeni sorgu gibi ücretlenir [Doğrulanamadı]).
-//   terminate()/clearPersistence() desteklenir; clearPersistence başlamış ve sonlandırılmamış örnekte reddedilir.
-// Çevrimdışı (navigator.onLine === false) iken set()/delete() sunucuya ulaşmaz: kuyrukta bekler,
+//   terminate()/clearIndexedDbPersistence() desteklenir; ikincisi başlamış ve sonlandırılmamış örnekte (gerçek SDK
+//   gibi eşzamanlı) hata fırlatır. terminate sonrası initializeFirestore yeni örnek verir.
+// Çevrimdışı (navigator.onLine === false) iken setDoc()/deleteDoc() sunucuya ulaşmaz: kuyrukta bekler,
 // 'online' olayıyla sırayla boşalır (gerçek Firestore'da yazma sözü sunucu onayıyla çözülür).
 (function () {
   'use strict';
@@ -43,6 +52,9 @@
   let currentUser = init.user || null;
   let popupUser = { uid: 'uid-A', email: 'a@test.local', displayName: 'Test A' };
   let popupError = null;
+  let popupErrorNow = null;  // beklemeden (çevrimdışı kuyruğa girmeden) fırlatılacak giriş hatası
+  let logHandler = null;     // onLog
+  const authInit = [];       // initializeAuth seçenekleri (adlarıyla)
   let latency = 0;
   const reads = { server: 0, cache: 0, serverBytes: 0 }; // bu sayfa yüklemesinde sunucudan / önbellekten okunan belge (+ bayt)
   const readDoc = d => { reads.server++; reads.serverBytes += (d && typeof d.data === 'string') ? d.data.length : 0; };
@@ -138,7 +150,7 @@
       onSnapshot(opts, next, err) {
         if (typeof opts === 'function') { err = next; next = opts; opts = {}; }
         checkAlive();
-        started = true;
+        ensureStarted();
         const includeMeta = !!(opts && opts.includeMetadataChanges);
         // cacheFirst iken sunucu anlık görüntüsü gelene kadar canlı değişiklikler dinleyiciye gitmez
         const l = { uid, next, err, active: !init.cacheFirst && !idb, includeMeta, persistent: !!idb };
@@ -217,7 +229,7 @@
         id = String(id);
         return {
           async set(obj) {
-            checkAlive(); started = true;
+            checkAlive(); ensureStarted();
             await wait();
             const existed = col(uid).has(id);
             col(uid).set(id, { ...obj });
@@ -227,7 +239,7 @@
             echo(() => emit(uid, [{ type: existed ? 'modified' : 'added', doc: makeDoc(uid, id, obj, true) }]));
           },
           async delete() {
-            checkAlive(); started = true;
+            checkAlive(); ensureStarted();
             await wait();
             const old = col(uid).get(id);
             col(uid).delete(id);
@@ -241,35 +253,200 @@
     };
   }
 
-  function GoogleAuthProvider() { this.params = {}; }
-  GoogleAuthProvider.prototype.setCustomParameters = function (p) { this.params = p; };
+  class GoogleAuthProvider {
+    constructor() { this.providerId = 'google.com'; this.params = {}; }
+    setCustomParameters(p) { this.params = p; return this; }
+    static credential(idToken, accessToken) { return { providerId: 'google.com', signInMethod: 'google.com', idToken, accessToken }; }
+  }
+  const authError = code => { const e = new Error(code); e.code = code; e.name = 'FirebaseError'; return e; };
 
-  const authObj = {
-    get currentUser() { return currentUser; },
-    getRedirectResult: () => Promise.resolve({ user: null }),
-    onAuthStateChanged(cb) {
+  let authObj = null; // initializeAuth ile oluşur
+  const authFns = {
+    getRedirectResult(auth) {
+      // Gerçek SDK: popupRedirectResolver verilmemiş Auth'ta auth/argument-error
+      if (!auth.resolver) return Promise.reject(authError('auth/argument-error'));
+      return Promise.resolve(null);
+    },
+    onAuthStateChanged(auth, cb) {
       authListeners.push(cb);
       later(() => cb(currentUser));
       return () => { const i = authListeners.indexOf(cb); if (i >= 0) authListeners.splice(i, 1); };
     },
-    async signInWithPopup() {
+    async signInWithPopup(auth, provider) {
+      if (!(provider instanceof GoogleAuthProvider)) throw authError('auth/argument-error');
+      if (!auth.resolver) throw authError('auth/argument-error');
+      window.__fakeCloud.lastProviderParams = { ...provider.params };
+      if (popupErrorNow) { const c = popupErrorNow; popupErrorNow = null; throw authError(c); }
       await wait();
-      if (popupError) { const e = new Error(popupError); e.code = popupError; popupError = null; throw e; }
+      if (popupError) { const c = popupError; popupError = null; throw authError(c); }
       currentUser = { ...popupUser };
       persist();
       later(emitAuth);
       return { user: currentUser };
     },
-    async signInWithRedirect() { window.__fakeCloud.redirectCalled = true; },
+    async signInWithRedirect(auth) {
+      if (!auth.resolver) throw authError('auth/argument-error');
+      window.__fakeCloud.redirectCalled = true;
+    },
+    async signInWithCredential(auth, cred) {
+      if (!cred || cred.providerId !== 'google.com' || !cred.idToken) throw authError('auth/invalid-credential');
+      await wait();
+      currentUser = { ...popupUser };
+      persist();
+      later(emitAuth);
+      return { user: currentUser };
+    },
     async signOut() { currentUser = null; persist(); later(emitAuth); },
   };
+  function initializeAuth(app, deps) {
+    if (authObj) throw authError('auth/already-initialized');
+    deps = deps || {};
+    authInit.push({
+      persistence: (deps.persistence || []).map(p => p && p.name),
+      popupRedirectResolver: deps.popupRedirectResolver ? deps.popupRedirectResolver.name : null,
+    });
+    authObj = { app, name: app.name, resolver: deps.popupRedirectResolver || null, get currentUser() { return currentUser; } };
+    return authObj;
+  }
 
-  // Bir Firestore örneği: terminate() sonrası firebase.firestore() yeni örnek verir (compat davranışı)
-  let started = false, terminated = false, dbListeners = [];
+  // Bir Firestore örneği. Modüler SDK gibi: initializeFirestore uygulama başına bir kez (terminate sonrası yeniden);
+  // kalıcı önbellek ilk işlemde (ensureStarted) açılır, açılamazsa uyarı + bellek kipi.
+  let started = false, terminated = false, dbListeners = [], localCache = null;
+  const SDK_VERSION = 'fake-13.5.1';
   const fsError = (code, msg) => { const e = new Error(msg || code); e.code = code; e.name = 'FirebaseError'; return e; };
   function checkAlive() { if (terminated) throw fsError('failed-precondition', 'The client has already been terminated.'); }
-  function makeDb() {
+  function logWarn(msg) {
+    const message = `Firestore (${SDK_VERSION}): ${msg}`;
+    if (logHandler && logHandler.fn) try { logHandler.fn({ level: 'warn', message, args: [message], type: '@firebase/firestore' }); } catch (e) { console.error('[fakeCloud] onLog', e); }
+    console.warn('@firebase/firestore: ' + message);
+  }
+  function fallBack(code, msg) {
+    persistence.enabled = false;
+    persistence.error = code;
+    logWarn(`Error using user provided cache. Falling back to memory cache: FirebaseError: [code=${code}]: ${msg}`);
+  }
+  function ensureStarted() {
+    if (started) return;
+    started = true;
+    if (!localCache || localCache.kind !== 'persistent') return;
+    if (init.noPersistence) return fallBack('unimplemented', 'fake: persistence disabled (noPersistence)');
+    const lease = readLease();
+    if (lease && lease.owner !== tabId && Date.now() - lease.at < 5000 && Date.now() - lease.at > -60000) {
+      return fallBack('failed-precondition', 'Failed to obtain exclusive access to the persistence layer.');
+    }
+    const take = () => { try { localStorage.setItem(LEASE_KEY, JSON.stringify({ owner: tabId, at: Date.now() })); } catch (e) {} };
+    take(); clearInterval(leaseTimer); leaseTimer = setInterval(take, 1000);
+    idb = readIdb();
+    persistence.enabled = true; persistence.error = null;
+  }
+  let currentDb = null;
+  function initializeFirestore(app, settings) {
+    if (currentDb) throw fsError('failed-precondition', 'initializeFirestore() has already been called with different options.');
     started = false; terminated = false; dbListeners = []; idb = null;
+    localCache = (settings && settings.localCache) || null;
+    persistence.calls.push(localCache ? { cache: localCache.kind, tabManager: localCache.tabManager ? localCache.tabManager.kind : null } : null);
+    currentDb = { type: 'firestore', app, _terminated: false };
+    return currentDb;
+  }
+  const isDb = db => db && db.type === 'firestore';
+  function checkDb(db) {
+    if (!isDb(db)) throw new Error('[fakeCloud] Firestore örneği bekleniyordu');
+    if (db !== currentDb || db._terminated) throw fsError('failed-precondition', 'The client has already been terminated.');
+  }
+  // Yollar: yalnızca users/{uid}/trades ve users/{uid}/trades/{id}
+  function parsePath(segs) {
+    const parts = segs.flatMap(x => String(x).split('/')).filter(Boolean);
+    if (parts[0] !== 'users' || parts[2] !== 'trades' || !parts[1] || parts.length > 4) throw new Error('[fakeCloud] beklenmeyen yol: ' + parts.join('/'));
+    return parts;
+  }
+  const fsFns = {
+    collection(db, ...segs) {
+      checkDb(db);
+      const p = parsePath(segs);
+      if (p.length !== 3) throw new Error('[fakeCloud] koleksiyon yolu bekleniyordu: ' + p.join('/'));
+      return { type: 'collection', firestore: db, uid: p[1], path: p.join('/') };
+    },
+    doc(parent, ...segs) {
+      if (parent && parent.type === 'collection') {
+        if (segs.length !== 1) throw new Error('[fakeCloud] doc(col, id) bekleniyordu');
+        return { type: 'document', firestore: parent.firestore, uid: parent.uid, id: String(segs[0]), parent };
+      }
+      checkDb(parent);
+      const p = parsePath(segs);
+      if (p.length !== 4) throw new Error('[fakeCloud] belge yolu bekleniyordu: ' + p.join('/'));
+      return { type: 'document', firestore: parent, uid: p[1], id: p[3] };
+    },
+    onSnapshot(ref, opts, next, err) {
+      if (!ref || ref.type !== 'collection') throw new Error('[fakeCloud] onSnapshot yalnızca koleksiyon için taklit edildi');
+      checkDb(ref.firestore);
+      return tradesRef(ref.uid).onSnapshot(opts, next, err);
+    },
+    setDoc(ref, obj) {
+      if (!ref || ref.type !== 'document') throw new Error('[fakeCloud] setDoc: belge bekleniyordu');
+      checkDb(ref.firestore);
+      return tradesRef(ref.uid).doc(ref.id).set(obj);
+    },
+    deleteDoc(ref) {
+      if (!ref || ref.type !== 'document') throw new Error('[fakeCloud] deleteDoc: belge bekleniyordu');
+      checkDb(ref.firestore);
+      return tradesRef(ref.uid).doc(ref.id).delete();
+    },
+    async getDocFromCache(ref) {
+      if (!ref || ref.type !== 'document') throw new Error('[fakeCloud] getDocFromCache: belge bekleniyordu');
+      checkDb(ref.firestore);
+      ensureStarted();
+      await new Promise(r => later(r));
+      const d = idb && idb.docs[ref.uid] && idb.docs[ref.uid][ref.id];
+      if (!d) throw fsError('unavailable', 'Failed to get document from cache.');
+      return { id: ref.id, exists: () => true, data: () => ({ ...d }), metadata: { fromCache: true, hasPendingWrites: false } };
+    },
+    async terminate(db) {
+      if (!isDb(db)) throw new Error('[fakeCloud] Firestore örneği bekleniyordu');
+      if (db._terminated) return;
+      db._terminated = true;
+      terminated = true; persistence.terminated++;
+      dbListeners.forEach(l => { l.active = false; });
+      if (idb) { saveIdb(); releaseLease(); }
+      idb = null; persistence.enabled = false;
+      if (currentDb === db) currentDb = null;
+    },
+    clearIndexedDbPersistence(db) {
+      if (!isDb(db)) throw new Error('[fakeCloud] Firestore örneği bekleniyordu');
+      // Gerçek SDK: eşzamanlı FirestoreError
+      if (!db._terminated && db === currentDb && started) throw fsError('failed-precondition', 'Persistence can only be cleared before a Firestore instance is initialized or after it is terminated.');
+      const lease = readLease();
+      if (lease && lease.owner !== tabId && Date.now() - lease.at < 5000) return Promise.reject(fsError('failed-precondition', 'another tab holds the persistence layer'));
+      localStorage.removeItem(IDB_KEY);
+      persistence.cleared++;
+      return Promise.resolve();
+    },
+    initializeFirestore,
+    persistentLocalCache: s => ({ kind: 'persistent', tabManager: s && s.tabManager }),
+    persistentSingleTabManager: s => ({ kind: 'persistentSingleTab', forceOwnership: !!(s && s.forceOwnership) }),
+  };
+
+  window.__fakeFirebaseSdk = {
+    SDK_VERSION,
+    initializeApp: (cfg, name) => ({ name: name || '[DEFAULT]', options: { ...cfg } }),
+    onLog(fn, opts) { logHandler = fn ? { fn, level: opts && opts.level } : null; },
+    initializeAuth,
+    indexedDBLocalPersistence: { type: 'LOCAL', name: 'indexedDBLocalPersistence' },
+    browserLocalPersistence: { type: 'LOCAL', name: 'browserLocalPersistence' },
+    browserSessionPersistence: { type: 'SESSION', name: 'browserSessionPersistence' },
+    browserPopupRedirectResolver: { name: 'browserPopupRedirectResolver' },
+    GoogleAuthProvider,
+    ...authFns,
+    ...fsFns,
+  };
+
+  // ── compat yüzeyi (window.firebase) — YALNIZCA eski sürüm uyumluluk testleri için ──
+  // tests/helpers/eski-surum.mjs eski main'i (gstatic compat 10.12.2 betikleriyle) açar; o sürüm window.firebase
+  // compat API'sini kullanır. Yeni uygulama bunu kullanmaz (modüler yüzey yukarıda). Aynı depo, aynı oturum.
+  const compatApp = { name: '[DEFAULT]', options: {} };
+  let compatAuth = null;
+  function compatFirestore() {
+    if (!currentDb) initializeFirestore(compatApp, {});
+    const db = currentDb;
     return {
       collection(name) {
         checkAlive();
@@ -278,54 +455,47 @@
       },
       settings() { checkAlive(); },
       enablePersistence(settings) {
-        persistence.calls.push(settings === undefined ? null : { ...settings });
-        if (init.noPersistence) { started = true; persistence.error = 'unimplemented'; return Promise.reject(fsError('unimplemented', 'fake: persistence disabled (noPersistence)')); }
         if (started || terminated) return Promise.reject(fsError('failed-precondition', 'Firestore has already been started and persistence can no longer be enabled.'));
-        started = true;
-        const lease = readLease();
-        if (lease && lease.owner !== tabId && Date.now() - lease.at < 5000 && Date.now() - lease.at > -60000) {
-          persistence.enabled = false;
-          persistence.error = 'failed-precondition';
-          return Promise.reject(fsError('failed-precondition', 'Failed to obtain exclusive access to the persistence layer.'));
-        }
-        const take = () => { try { localStorage.setItem(LEASE_KEY, JSON.stringify({ owner: tabId, at: Date.now() })); } catch (e) {} };
-        take(); clearInterval(leaseTimer); leaseTimer = setInterval(take, 1000);
-        idb = readIdb();
-        persistence.enabled = true; persistence.error = null;
-        return Promise.resolve();
+        localCache = { kind: 'persistent', tabManager: { kind: settings && settings.synchronizeTabs ? 'persistentMultipleTab' : 'persistentSingleTab' } };
+        persistence.calls.push({ cache: 'persistent', tabManager: localCache.tabManager.kind, compat: true });
+        ensureStarted();
+        return persistence.enabled ? Promise.resolve() : Promise.reject(fsError(persistence.error, 'fake: persistence ' + persistence.error));
       },
-      async terminate() {
-        terminated = true; persistence.terminated++;
-        dbListeners.forEach(l => { l.active = false; });
-        if (idb) { saveIdb(); releaseLease(); }
-        idb = null; persistence.enabled = false;
-        currentDb = null;
-      },
-      async clearPersistence() {
-        if (started && !terminated) throw fsError('failed-precondition', 'Persistence can only be cleared before a Firestore instance is initialized or after it is terminated.');
-        const lease = readLease();
-        if (lease && lease.owner !== tabId && Date.now() - lease.at < 5000) throw fsError('failed-precondition', 'another tab holds the persistence layer');
-        localStorage.removeItem(IDB_KEY);
-        persistence.cleared++;
-      },
+      terminate: () => fsFns.terminate(db),
+      clearPersistence: async () => fsFns.clearIndexedDbPersistence(db),
     };
   }
-  let currentDb = null;
-  const firestore = () => (currentDb = currentDb || makeDb());
-
-  const auth = () => authObj;
-  auth.GoogleAuthProvider = GoogleAuthProvider;
+  function compatAuthFn() {
+    if (!compatAuth) {
+      const a = authObj || initializeAuth(compatApp, { popupRedirectResolver: { name: 'compat' } });
+      compatAuth = {
+        get currentUser() { return currentUser; },
+        getRedirectResult: () => authFns.getRedirectResult(a),
+        onAuthStateChanged: cb => authFns.onAuthStateChanged(a, cb),
+        signInWithPopup: p => authFns.signInWithPopup(a, p),
+        signInWithRedirect: p => authFns.signInWithRedirect(a, p),
+        signOut: () => authFns.signOut(a),
+      };
+    }
+    return compatAuth;
+  }
+  compatAuthFn.GoogleAuthProvider = GoogleAuthProvider;
   window.firebase = {
-    SDK_VERSION: 'fake-10.12.2',
-    initializeApp: cfg => ({ name: '[DEFAULT]', options: cfg }),
-    auth,
-    firestore,
+    SDK_VERSION: 'fake-compat-10.12.2',
+    initializeApp: cfg => { compatApp.options = { ...cfg }; return compatApp; },
+    auth: compatAuthFn,
+    firestore: compatFirestore,
   };
 
   window.__fakeCloud = {
     redirectCalled: false,
     setPopupUser(u) { popupUser = { ...u }; },
     failSignIn(code) { popupError = code; },
+    /** Bir sonraki popup girişi BEKLEMEDEN (çevrimdışı kuyruğa girmeden) bu kodla başarısız olur — gerçek SDK'nın hemen döndüğü hata */
+    failSignInNow(code) { popupErrorNow = code; },
+    /** initializeAuth çağrıları: kalıcılık sırası ve yönlendirme çözücüsü (adlarıyla) */
+    get authInit() { return JSON.parse(JSON.stringify(authInit)); },
+    lastProviderParams: null,
     signInAs(u) { currentUser = { ...u }; persist(); emitAuth(); },
     signOutNow() { currentUser = null; persist(); emitAuth(); },
     remoteSet(uid, id, data, u) {
@@ -357,7 +527,7 @@
     /** Bu sayfa yüklemesinde okunan belge sayıları: server (sunucudan, faturalanan), cache (yerel önbellekten). */
     get reads() { return { ...reads }; },
     resetReads() { reads.server = 0; reads.cache = 0; reads.serverBytes = 0; },
-    /** enablePersistence çağrıları ve kalıcı önbellek durumu */
+    /** initializeFirestore localCache ayarları (calls) ve kalıcı önbellek durumu */
     get persistence() { return JSON.parse(JSON.stringify(persistence)); },
     /** Kalıcı önbellek deposunun (taklit IndexedDB) ham içeriği; yoksa null */
     idbRaw() { try { return JSON.parse(localStorage.getItem(IDB_KEY) || 'null'); } catch (e) { return null; } },

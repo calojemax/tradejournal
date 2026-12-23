@@ -2,8 +2,16 @@
 // push, hesap değiştirme korumaları.
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
 // Kart 5: `firebase` artık CDN globali değil, ./firebase-sdk.js'ten (npm 10.12.2 compat) içe aktarılıyor.
+// Aşama 3, Kart 3.2a: compat → modüler API (firebase@13.5.1). Senkron mantığı, veri biçimi ve anahtarlar
+// değişmedi; yalnızca SDK çağrılarının biçimi (firebase.firestore().collection(…) → collection(db, …) vb.).
+// Google girişi platforma göre ./auth-provider.js'te.
 
-import firebase from './firebase-sdk.js';
+import {
+  sdkAvailable, initializeApp, onLog, onAuthStateChanged, initializeFirestore, persistentLocalCache,
+  persistentSingleTabManager, collection, doc, setDoc, deleteDoc, onSnapshot, getDocFromCache, terminate,
+  clearIndexedDbPersistence,
+} from './firebase-sdk.js';
+import { getAuthProvider, NATIVE_SIGN_IN_UNAVAILABLE } from './auth-provider.js';
 import { trades, cloud, setTrades } from '../state/store.js';
 import { registerCloudPush } from './push-hook.js';
 import { cyrb53, tradeHash } from '../lib/hash.js';
@@ -65,29 +73,52 @@ function matchesCloud(t, synced, fit, h = tradeHash(t)) {
 }
 const isSynced = (t, h) => matchesCloud(t, cloud.synced, cloudFit, h);
 function tradesCol() {
-  return cloud.db.collection('users').doc(cloud.user.uid).collection('trades');
+  return collection(cloud.db, 'users', cloud.user.uid, 'trades');
 }
 
 // ── A2-18 (Kart 7a): Firestore kalıcı önbelleği ──
-// compat API'nin belgelenmiş yolu: firestore().enablePersistence(). TEK SEKME kipi (synchronizeTabs yok):
+// Kart 3.2a: compat'teki firestore().enablePersistence() yerine modüler karşılığı
+// initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentSingleTabManager() }) }).
+// TEK SEKME kipi (persistentMultipleTabManager / synchronizeTabs yok):
 // çok sekme kipinde bekleyen yazmalar sekmeler arasında paylaşılır ve diğer sekmenin yazması burada
 // hasPendingWrites:true görünür → aşağıdaki "kendi yazmamızın yankısı" atlaması onu kaçırırdı. Tek sekme
-// kipinde ikinci sekme 'failed-precondition' alır ve eskisi gibi bellek önbelleğiyle çalışır (SDK: "the
-// firestore instance will remain usable"). Önbellek uid'den bağımsız tek IndexedDB'dir: sahibi
-// tradelog_fscache_owner anahtarında tutulur; çıkışta ve başka hesapla girişte terminate()+clearPersistence()
-// ile silinir. Kalıcılığı açamayan tarayıcıda (unimplemented) davranış eskisiyle aynıdır.
+// kipinde ikinci sekme 'failed-precondition' alır ve eskisi gibi bellek önbelleğiyle çalışır. Önbellek uid'den
+// bağımsız tek IndexedDB'dir: sahibi tradelog_fscache_owner anahtarında tutulur; çıkışta ve başka hesapla girişte
+// terminate()+clearIndexedDbPersistence() ile silinir. Kalıcılığı açamayan tarayıcıda (unimplemented) davranış
+// eskisiyle aynıdır.
+// Modüler API'de kalıcılığın açılıp açılmadığını bildiren bir söz (enablePersistence'ın sözü) yok: SDK önbelleği
+// ilk işlemde tembel açar, açamazsa (failed-precondition / unimplemented) "Falling back to memory cache" uyarısını
+// günlüğe yazıp bellek önbelleğiyle sürer. Bu yüzden (1) onLog ile Firestore'un bu uyarısı dinlenir, (2) açılışta
+// yalnızca yerel önbellekten tek belge okunarak (getDocFromCache; ağa gitmez) SDK'nın önbelleği açması beklenir.
+// Okuma bittiğinde uyarı görülmediyse kalıcı önbellek bu sekmede açıktır. Bellek kipindeki sekme IndexedDB'ye
+// dokunmaz (aksi hâlde sahibi olan sekmenin önbelleğini silerdi).
 const CACHE_OWNER_KEY = 'tradelog_fscache_owner';
+const CACHE_FALLBACK_RE = /Falling back to memory cache/;
 let cacheEnabled = Promise.resolve(false); // bu sekmede kalıcı önbellek açık mı
 let cacheResetting = null;
+let cacheFallback = null; // açık Firestore örneği için görülen geri düşme uyarısı
+let firebaseApp = null;
+let authProvider = null;
 function cacheOwner() { try { return localStorage.getItem(CACHE_OWNER_KEY); } catch (e) { return null; } }
+function watchCacheFallback() {
+  onLog(({ type, message }) => {
+    if (type === '@firebase/firestore' && CACHE_FALLBACK_RE.test(message)) cacheFallback = message;
+  }, { level: 'warn' });
+}
 function cloudOpenDb() {
-  cloud.db = firebase.firestore();
-  if (typeof cloud.db.enablePersistence !== 'function') { cacheEnabled = Promise.resolve(false); return; }
-  cacheEnabled = cloud.db.enablePersistence().then(() => true, e => {
-    // failed-precondition: başka sekmede açık; unimplemented: tarayıcı desteklemiyor → bellek önbelleği
-    console.info('[cloud] kalıcı önbellek kapalı:', e && (e.code || e.message));
-    return false;
+  cacheFallback = null;
+  const db = cloud.db = initializeFirestore(firebaseApp, {
+    localCache: persistentLocalCache({ tabManager: persistentSingleTabManager() }),
   });
+  cacheEnabled = getDocFromCache(doc(db, 'users', 'tradelog-onbellek-yoklama', 'trades', '0'))
+    .catch(() => null) // önbellekte yok (beklenen) ya da okunamadı: karar yine uyarıya göre
+    .then(() => {
+      if (cloud.db !== db || !cacheFallback) return cloud.db === db;
+      // failed-precondition: başka sekmede açık; unimplemented: tarayıcı desteklemiyor → bellek önbelleği
+      const m = /code=([\w-]+)/.exec(cacheFallback);
+      console.info('[cloud] kalıcı önbellek kapalı:', m ? m[1] : cacheFallback);
+      return false;
+    });
 }
 // Bu sekme kalıcı önbelleğin sahibiyse önbelleği siler ve Firestore'u yeniden açar.
 function cloudResetCache() {
@@ -97,8 +128,8 @@ function cloudResetCache() {
     if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
     const db = cloud.db;
     try {
-      await db.terminate();
-      await db.clearPersistence();
+      await terminate(db);
+      await clearIndexedDbPersistence(db);
       try { localStorage.removeItem(CACHE_OWNER_KEY); } catch (e) {}
     } catch (e) {
       console.warn('[cloud] önbellek silinemedi', e);
@@ -117,15 +148,17 @@ async function cloudPrepareCache(uid) {
 
 // ── AUTH ──
 export function cloudInit() {
-  if (typeof firebase === 'undefined') { console.warn('[cloud] Firebase SDK not loaded'); return; }
+  if (!sdkAvailable) { console.warn('[cloud] Firebase SDK not loaded'); return; }
   try {
-    firebase.initializeApp(firebaseConfig);
-    cloud.auth = firebase.auth();
+    firebaseApp = initializeApp(firebaseConfig);
+    authProvider = getAuthProvider();
+    cloud.auth = authProvider.createAuth(firebaseApp);
+    watchCacheFallback();
     cloudOpenDb();
   } catch (e) { console.error('[cloud] init failed', e); return; }
 
-  cloud.auth.getRedirectResult().catch(e => console.warn('[cloud] redirect result', e));
-  cloud.auth.onAuthStateChanged(user => {
+  authProvider.completePendingSignIn(cloud.auth).catch(e => console.warn('[cloud] redirect result', e));
+  onAuthStateChanged(cloud.auth, user => {
     if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
     cloud.user = user || null;
     cloud.initialSynced = false;
@@ -151,14 +184,14 @@ export function cloudInit() {
   window.addEventListener('offline', () => { if (cloud.user) setSyncStatus('offline'); });
 }
 
+// Popup (web) → açılamazsa redirect; yerelde şimdilik anlaşılır bir mesaj (bkz. auth-provider.js).
 export function cloudSignIn() {
-  const provider = new firebase.auth.GoogleAuthProvider();
-  provider.setCustomParameters({ prompt: 'select_account' });
-  cloud.auth.signInWithPopup(provider).then(() => {
-    showToast('✓ Giriş yapıldı — senkronize ediliyor');
+  authProvider.signIn(cloud.auth).then(({ redirected }) => {
+    if (!redirected) showToast('✓ Giriş yapıldı — senkronize ediliyor');
   }).catch(e => {
-    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/web-storage-unsupported'].includes(e.code)) {
-      cloud.auth.signInWithRedirect(provider);
+    if (e.code === NATIVE_SIGN_IN_UNAVAILABLE) {
+      console.info('[cloud] sign-in: yerel giriş henüz bağlı değil');
+      showToast(signInErrorMessage(e), 'err');
     } else if (e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') {
       console.error('[cloud] sign-in', e);
       showToast(signInErrorMessage(e), 'err');
@@ -170,6 +203,7 @@ export function cloudSignIn() {
 // ya da (Google betiği yüklenemeyince) 'auth/internal-error' döner. Bilinmeyen hatalarda kod parantez içinde kalır.
 export function signInErrorMessage(e) {
   const code = (e && (e.code || e.message)) || 'bilinmeyen hata';
+  if (code === NATIVE_SIGN_IN_UNAVAILABLE) return '📱 Uygulama içinden Google girişi henüz hazır değil. Kayıtların bu cihazda saklanıyor; yedek için ⇅ YEDEK menüsünü kullanabilirsin.';
   if (!navigator.onLine || code === 'auth/network-request-failed') return '⚠️ İnternet bağlantısı yok. Bağlanınca tekrar dene.';
   if (code === 'auth/internal-error') return '⚠️ Giriş sunucusuna ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.';
   if (code === 'auth/too-many-requests') return '⚠️ Çok fazla giriş denemesi. Biraz bekleyip tekrar dene.';
@@ -201,7 +235,7 @@ export async function cloudSignOut() {
     if (!confirm(`⚠️ ${unsent} işlem buluta henüz gönderilemedi (çevrimdışı olabilirsin).\nÇıkışta bu cihazdaki kopyaları temizlenir.\n\nTamam: önce JSON yedeği indir, sonra çıkış yap\nİptal: çıkışı iptal et`)) return;
     downloadJsonBackup();
   }
-  await cloud.auth.signOut();
+  await authProvider.signOut(cloud.auth);
   if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
   cloud.user = null; cloud.initialSynced = false; clearTimeout(cloud.pushTimer);
   await cloudResetCache(); // A2-18: bu hesabın Firestore önbelleği cihazdan silinir
@@ -256,7 +290,7 @@ function cloudSubscribe() {
   // edilmez (SDK QueryListener) → initialSynced hiç true olmaz, gönderim başlamazdı. docChanges() meta
   // değişikliklerini yine dışarıda bırakır; yalnız-meta anlık görüntüler, ilk sunucu teyidi dışında,
   // eskisi gibi yok sayılır.
-  cloud.unsub = tradesCol().onSnapshot({ includeMetadataChanges: true }, snap => {
+  cloud.unsub = onSnapshot(tradesCol(), { includeMetadataChanges: true }, snap => {
     let changed = false;
     const changes = snap.docChanges();
     if (!changes.length && (cloud.initialSynced || snap.metadata.fromCache)) return;
@@ -370,7 +404,7 @@ async function cloudPush() {
         const out = JSON.parse(localStr);
         if (!(await fitTradeForCloud(out))) { console.warn('[cloud] trade too large, skipped', id); failed = true; return; }
         const str = JSON.stringify(out);
-        await col.doc(id).set({ data: str, u: out._u });
+        await setDoc(doc(col, id), { data: str, u: out._u });
         const ch = cyrb53(str);
         cloud.synced[id] = ch;
         if (str !== localStr) cloudFit[id] = { l: cyrb53(localStr), c: ch }; else delete cloudFit[id];
@@ -379,7 +413,7 @@ async function cloudPush() {
     }
     Object.keys(cloud.synced).forEach(id => {
       if (!localIds.has(id)) jobs.push(async () => {
-        await col.doc(id).delete();
+        await deleteDoc(doc(col, id));
         delete cloud.synced[id];
         cloudSaveSynced();
       });

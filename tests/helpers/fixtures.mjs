@@ -31,8 +31,8 @@ export async function installNetwork(target, { net, baseURL, external = [] }) {
 
 /**
  * Firebase taklidi: test derlemesinde (dist-test) src/sync/firebase-sdk.js yerine
- * tests/helpers/firebase-sdk.fake.js var ve window.firebase'i dışa aktarıyor. window.firebase'i
- * cloud-fake.js kurar; sayfa betiklerinden önce çalışsın diye addInitScript ile enjekte edilir
+ * tests/helpers/firebase-sdk.fake.js var ve window.__fakeFirebaseSdk'yi modüler adlarla dışa aktarıyor
+ * (Kart 3.2a; eski sürüm testleri için window.firebase compat yüzeyi de var). Bunları cloud-fake.js kurar; sayfa betiklerinden önce çalışsın diye addInitScript ile enjekte edilir
  * (eskiden gstatic'teki firebase-app-compat.js isteği bu dosyayla karşılanıyordu).
  * cloud='none' → enjekte edilmez → SDK yok yolu.
  */
