@@ -30,6 +30,8 @@ import { updateAnalytics } from '../features/analytics/analytics.js';
 import { renderReview } from '../features/review/review.js';
 import { updateDisciplineWarnings, checkLiveRiskWarnings } from '../features/discipline/warnings.js';
 import { showChecklist } from '../features/discipline/checklist.js';
+import { renderTradeList } from '../features/trades/list.js';
+import { downloadJsonBackup } from '../features/export/json-backup.js';
 
 const CLOUD_MAX_BYTES = 950000; // Firestore doc limit is ~1 MiB
 
@@ -318,41 +320,7 @@ async function cloudPush() {
     if (cloud.pushAgain) { cloud.pushAgain = false; cloudPush(); }
   }
 }
-
-// ── JSON YEDEK ──
-function downloadJsonBackup() {
-  const blob = new Blob([JSON.stringify(trades)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = 'tradelog-yedek-' + new Date().toISOString().slice(0, 10) + '.json';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  showToast('✓ Yedek indirildi (' + trades.length + ' işlem)');
-}
-function restoreJsonBackup(input) {
-  const file = input.files[0]; input.value = '';
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    let data;
-    try { data = JSON.parse(reader.result); } catch (e) { showToast('⚠️ Geçersiz yedek dosyası', 'err'); return; }
-    if (!Array.isArray(data)) { showToast('⚠️ Geçersiz yedek dosyası', 'err'); return; }
-    if (!confirm(data.length + ' işlem içeren yedek yüklensin mi?\nAynı işlemler yedekteki haliyle güncellenir, eksikler eklenir. Hiçbir şey silinmez.')) return;
-    let added = 0, updated = 0;
-    data.forEach(t => {
-      if (!t || t.id == null) return;
-      const idx = trades.findIndex(x => String(x.id) === String(t.id));
-      if (idx >= 0) { trades[idx] = t; updated++; } else { trades.push(t); added++; }
-    });
-    trades.sort((a, b) => Number(b.id) - Number(a.id));
-    saveData(); renderTradeList(); updateStats();
-    document.getElementById('sync-menu').style.display = 'none';
-    showToast(`✓ ${added} eklendi, ${updated} güncellendi`);
-  };
-  reader.readAsText(file);
-}
 let selectedEmotion = '';
-let currentFilter = 'all';
 
 // ── SYMBOL PRESETS ──
 const SYMBOL_PRESETS = {
@@ -1603,93 +1571,6 @@ function closeTrade() {
   showToast('✓ Pozisyon kapatıldı!');
 }
 
-// ── RENDER ──
-function setFilter(f, btn) {
-  currentFilter = f;
-  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
-  btn.classList.add('active');
-  renderTradeList();
-}
-
-function renderTradeList() {
-  const list = document.getElementById('trade-list');
-  const filtered = trades.filter(t => {
-    if (currentFilter === 'all') return true;
-    if (currentFilter === 'open') return t.isOpen;
-    if (currentFilter === 'closed') return !t.isOpen;
-    if (currentFilter === 'win') return t.outcome === 'win';
-    if (currentFilter === 'loss') return t.outcome === 'loss';
-    if (currentFilter === 'long') return t.direction === 'long';
-    if (currentFilter === 'short') return t.direction === 'short';
-    return true;
-  });
-
-  if (filtered.length === 0) {
-    list.innerHTML = `<div class="empty-state"><div class="icon">📋</div><h3>İşlem yok</h3><p>+ Ekle sekmesinden işlem kaydet</p></div>`;
-    return;
-  }
-
-  list.innerHTML = filtered.map(t => {
-    const isOpen = t.isOpen;
-    const hasPnl = t.pnl !== null && t.pnl !== undefined;
-    const pnlCls = isOpen ? 'open-col' : !hasPnl ? '' : t.pnl > 0 ? 'pos' : t.pnl < 0 ? 'neg' : '';
-    const pnlStr = isOpen ? 'AÇIK' : !hasPnl ? '—' : t.pnl >= 0 ? `+$${t.pnl.toFixed(2)}` : `-$${Math.abs(t.pnl).toFixed(2)}`;
-
-    let calcLine = '';
-    if (t.posSize) {
-      const parts = [`Poz: $${t.posSize.toLocaleString()}`];
-      if (t.entries && t.entries.length > 1) parts.push(`Ort. Giriş: ${t.entry}  ·  ${t.entries.length}× kademe`);
-      if (t.entry && t.sl) {
-        const risk = t.posSize * Math.abs((t.sl-t.entry)/t.entry);
-        parts.push(`Risk: $${risk.toFixed(0)}`);
-      }
-      if (t.rr) parts.push(`R:R 1:${t.rr}`);
-      calcLine = parts.join('  ·  ');
-    } else if (t.rr) {
-      calcLine = `R:R 1:${t.rr}`;
-    }
-
-    // Partial exits summary line
-    const partialLine = (t.partialExits && t.partialExits.length > 0)
-      ? `<div class="card-calc" style="color:var(--accent)">📤 ${t.partialExits.length} kısmi çıkış · Realize: ${t.partialExits.reduce((s,p)=>s+p.pnl,0)>=0?'+':''}$${t.partialExits.reduce((s,p)=>s+p.pnl,0).toFixed(2)}</div>`
-      : '';
-
-    return `<div class="trade-card ${isOpen?'open':t.outcome}" onclick="showDetail(${t.id}, false)">
-      <div class="card-top">
-        <div>
-          <div class="card-symbol">${t.symbol}${t.tradeNumber ? ` <span style="font-size:11px;color:var(--muted);font-weight:400">#${t.tradeNumber}</span>` : ''}</div>
-          <div class="card-meta">
-            <span class="badge badge-${t.direction}">${t.direction.toUpperCase()}</span>
-            <span class="badge badge-tf">${t.timeframe}</span>
-            ${(() => {
-              const strats = Array.isArray(t.strategies) ? t.strategies : t.strategy ? [t.strategy] : [];
-              return strats.length ? `<span class="badge badge-tf">${strats.join(' + ')}</span>` : '';
-            })()}
-            ${isOpen ? `<span class="badge badge-open">⏳ AÇIK</span>` : ''}
-          </div>
-        </div>
-        <div style="text-align:right">
-          <div class="card-pnl ${pnlCls}">${pnlStr}</div>
-          <div class="card-date">${t.date} ${t.time}</div>
-          <div style="display:flex;gap:4px;justify-content:flex-end;margin-top:6px">
-            <button class="delete-btn" onclick="editTrade(event,${t.id})" style="position:static;padding:3px 6px">✏️</button>
-            <button class="delete-btn" onclick="deleteTrade(event,${t.id})" style="position:static;padding:3px 6px">🗑</button>
-          </div>
-        </div>
-      </div>
-      ${calcLine ? `<div class="card-calc">${calcLine}</div>` : ''}
-      ${partialLine}
-      ${t.note ? `<div class="card-note">${t.note.slice(0,90)}${t.note.length>90?'...':''}</div>` : ''}
-      ${isOpen ? `
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:10px">
-          <button class="btn-close-trade" style="margin-top:0;font-size:9px;padding:8px 4px" onclick="event.stopPropagation();openAddPositionModal(${t.id})">➕ KADEME</button>
-          <button class="btn-close-trade" style="margin-top:0;font-size:9px;padding:8px 4px;border-color:var(--accent);color:var(--accent)" onclick="event.stopPropagation();openPartialCloseModal(${t.id})">📤 KISMİ ÇIKIŞ</button>
-          <button class="btn-close-trade" style="margin-top:0;font-size:9px;padding:8px 4px" onclick="event.stopPropagation();openCloseModal(${t.id})">🔒 TAM KAPAT</button>
-        </div>` : ''}
-    </div>`;
-  }).join('');
-}
-
 function showDetail(id, openClose = false) {
   if (openClose) window.CLOSE_ID = id;
   const t = trades.find(x => x.id === id);
@@ -1963,88 +1844,6 @@ function editTrade(e, id) {
   showToast('✏️ Düzenleme modunda');
 }
 
-function deleteTrade(e, id) {
-  e.stopPropagation();
-  if (confirm('Bu işlemi silmek istiyor musun?')) {
-    setTrades(trades.filter(t => t.id !== id));
-    saveData(); renderTradeList(); updateStats();
-    showToast('Silindi');
-  }
-}
-
-// ── EXCEL ──
-function exportToExcel() {
-  if (trades.length === 0) { showToast('⚠️ İşlem yok!'); return; }
-  const eMap = {1:'Çok Kötü',2:'Kötü',3:'Normal',4:'İyi',5:'Çok İyi'};
-  const rAgain = {yes:'Kesinlikle alırdım',partial:'Belki',no:'Almazdım'};
-  const rExit = {early:'Erken çıktım',right:'Doğru zamanlama',late:'Geç kaldım'};
-  const rPlan = {yes:'Tam uydum',partial:'Kısmen',no:'Plansız girişti'};
-
-  const data = trades.map(t => {
-    const risk = (t.entry&&t.sl&&t.posSize) ? (t.posSize*Math.abs((t.sl-t.entry)/t.entry)).toFixed(2) : '';
-    const tpUsd = (t.entry&&t.tp&&t.posSize) ? (t.posSize*Math.abs((t.tp-t.entry)/t.entry)).toFixed(2) : '';
-    const strats = Array.isArray(t.strategies) ? t.strategies.join(' + ') : t.strategy || '';
-    return {
-      'Giriş Tarihi':t.date, 'Giriş Saati':t.time, 
-      'Gün İçi Sıra':t.tradeNumber||'',
-      'Sembol':t.symbol, 'Piyasa':t.market,
-      'Yön':t.direction==='long'?'Long':'Short', 'Zaman Dilimi':t.timeframe,
-      'Strateji':strats,
-      'Setup Kalitesi':t.setupQuality||'',
-      'Giriş':t.entry||'', 'SL':t.sl||'', 'TP':t.tp||'',
-      'Çıkış Fiyatı':t.exitPrice||'', 'Çıkış Tarihi':t.exitDate||t.exitTime||'',
-      'Pozisyon ($)':t.posSize||'', 'Risk ($)':risk, 'Hedef Kâr ($)':tpUsd, 'R:R':t.rr?`1:${t.rr}`:'',
-      'Sonuç':t.isOpen?'Açık':t.outcome==='win'?'Kazanç':t.outcome==='loss'?'Kayıp':'Başabaş',
-      'P&L ($)':t.pnl!==null?t.pnl:'',
-      'Duygu':t.emotion||'',
-      'Yapılan Hatalar':t.mistakes&&t.mistakes.length?t.mistakes.join(', '):'',
-      'Plan Uyumu (Giriş)':t.planFollowed==='yes'?'Evet':t.planFollowed==='no'?'Hayır':'',
-      'Giriş Notu':t.note||'',
-      'Tekrar Alır Mıydın?':t.review?.again?rAgain[t.review.again]:'',
-      'Çıkış Zamanlaması':t.review?.exit?rExit[t.review.exit]:'',
-      'Kapanış Plan Uyumu':t.review?.plan?rPlan[t.review.plan]:'',
-      'Kapanış Notu':t.closeNote||'',
-      'Screenshot':t.screenshot?'Var':'',
-    };
-  });
-
-  const closed = trades.filter(t=>!t.isOpen);
-  const wins = closed.filter(t=>t.outcome==='win');
-  const losses = closed.filter(t=>t.outcome==='loss');
-  const netPnl = closed.reduce((s,t)=>s+(t.pnl||0),0);
-  const summary = [
-    {İstatistik:'Toplam İşlem', Değer:trades.length},
-    {İstatistik:'Açık Pozisyon', Değer:trades.filter(t=>t.isOpen).length},
-    {İstatistik:'Win Rate', Değer:closed.length?((wins.length/closed.length)*100).toFixed(1)+'%':'—'},
-    {İstatistik:'Net P&L ($)', Değer:netPnl.toFixed(2)},
-    {İstatistik:'Ort. Kazanç ($)', Değer:wins.length?(wins.reduce((s,t)=>s+(t.pnl||0),0)/wins.length).toFixed(2):'—'},
-    {İstatistik:'Ort. Kayıp ($)', Değer:losses.length?(losses.reduce((s,t)=>s+(t.pnl||0),0)/losses.length).toFixed(2):'—'},
-    {İstatistik:'Export', Değer:new Date().toLocaleDateString('tr-TR')},
-  ];
-
-  const wb = XLSX.utils.book_new();
-  const ws1 = XLSX.utils.json_to_sheet(data);
-  const ws2 = XLSX.utils.json_to_sheet(summary);
-  ws1['!cols'] = Array(24).fill({wch:16});
-  XLSX.utils.book_append_sheet(wb, ws1, 'İşlemler');
-  XLSX.utils.book_append_sheet(wb, ws2, 'Özet');
-  XLSX.writeFile(wb, `TradeJournal_${new Date().toISOString().slice(0,10)}.xlsx`);
-  showToast('✓ Excel indirildi!');
-}
-
-function resetAllData() {
-  const cloudWarn = cloud.user ? '\n\n⚠️ Bulut hesabındaki veriler de silinir — tüm cihazlardan kaybolur!' : '';
-  if (confirm('Tüm işlemleri silmek istediğine emin misin? Bu işlem geri alınamaz.' + cloudWarn)) {
-    setTrades([]);
-    saveData();
-    // Also clear legacy localStorage
-    try { localStorage.removeItem('tradelog_v3'); localStorage.removeItem('tradelog_v3_backup'); } catch(e) {}
-    renderTradeList();
-    updateStats();
-    showToast('✓ Tüm veriler silindi');
-  }
-}
-
 // ── MODAL HANDLE & SWIPE TO CLOSE ──
 function closeAnyModal() {
   const overlays = ['modal-overlay', 'add-position-modal', 'partial-close-modal', 'checklist-modal'];
@@ -2195,17 +1994,20 @@ function loadCompactPref() {
 export {
   applyDraft, cancelCrop, captureScreenTo, checkOtherStrategy, clearFibButtons,
   closeAddPositionModal, closePartialCloseModal, closeTrade, cloudSignOut, cloudSyncNow,
-  confirmAddPosition, confirmChecklist, confirmCrop, confirmPartialClose, deleteTrade, discardDraft,
-  downloadJsonBackup, editTrade, exportToExcel, handleCloseScreenshot, handleInlineCloseScreenshot,
-  handleScreenshot, onMarketChange, onSymbolPresetChange, openAddPositionModal, openCloseModal,
-  openCropModal, openCropModalForClose, openPartialCloseModal, pasteImageTo, recalc,
-  recalcAddPosition, recalcClose, recalcEntry, recalcPartialClose, removeCloseScreenshot,
-  removeInlineCloseScreenshot, removeScreenshot, resetAllData, restoreJsonBackup, saveTrade,
-  selectFibLevel, setDir, setFilter, setInlineReview, setPlan, setReview, setSetupQuality,
+  confirmAddPosition, confirmChecklist, confirmCrop, confirmPartialClose, discardDraft, editTrade,
+  handleCloseScreenshot, handleInlineCloseScreenshot, handleScreenshot, onMarketChange,
+  onSymbolPresetChange, openAddPositionModal, openCloseModal, openCropModal, openCropModalForClose,
+  openPartialCloseModal, pasteImageTo, recalc, recalcAddPosition, recalcClose, recalcEntry,
+  recalcPartialClose, removeCloseScreenshot, removeInlineCloseScreenshot, removeScreenshot,
+  saveTrade, selectFibLevel, setDir, setInlineReview, setPlan, setReview, setSetupQuality,
   setTradeStatus, showDetail, switchPage, syncButtonClick, toggleCompact, toggleInlineMistake,
   toggleMistake,
 };
 export { setReviewPeriod } from '../features/review/review.js';
 export { closeChecklist, toggleCheck } from '../features/discipline/checklist.js';
+export { deleteTrade, setFilter } from '../features/trades/list.js';
+export { downloadJsonBackup, restoreJsonBackup } from '../features/export/json-backup.js';
+export { exportToExcel } from '../features/export/excel.js';
+export { resetAllData } from '../storage/reset.js';
 // Başlatma (src/main.js çağırır):
 export { init };
