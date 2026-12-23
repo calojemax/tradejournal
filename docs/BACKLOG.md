@@ -45,7 +45,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-09 | GitHub Actions: build + test (dist-test) + üretim dist/ artefaktı `tradelog-dist` (önizleme; Pages'e dağıtım yok) | MW | 0,5 | A2-01 | ✅ |
 | A2-10 | Firestore/Storage kurallarını repoya ekleme (`firestore.rules`, `firebase.json`) — konsoldaki mevcut kuralla karşılaştırma | KV | 0,5 | A1-05, CEO girdisi | ⬜ |
 | A2-11 | Görsel boyut sınırı/sıkıştırma sertleştirmesi (1 MiB riskine ara önlem) | KV | 0,5 | A2-04 | ✅ |
-| A2-12 | Tam regresyon koşusu ve Aşama 2 test raporu | TK | 1 | A2-03..A2-11, A2-14..A2-19 | 🟦 |
+| A2-12 | Tam regresyon (282 test + 5 üretim testi; dalgalanma yok), mobil projeler, üretim yoklaması; G-38..41 düzeltildi | TK | 1 | — | ✅ |
 | A2-14 | Hesap değiştirmede veri sızıntısı (G-19 / Firebase P0) — acil düzeltme `hotfix-p0` (83a7cd3); main'e alındı 2026-12-23 (8e2fdd9, CEO onayıyla), Pages dağıtımı başarılı | KV | 1 | — | ✅ |
 | A2-15 | P&L hataları G-01/03/04/05 (acil düzeltme, main'de) + G-02 ve giriş/büyüklük değişiminde yeniden hesap (Kart 6) | MW + TK | 1,5 | — | ✅ |
 | A2-21 | "P&L'i yeniden hesapla" aracı: önizlemeli, yalnızca onayla ve yalnızca pnl/outcome; G-03 adayları yalnızca listelenir; uygulamadan önce otomatik JSON yedek (varsayılan açık) (Kart 10) | MW | 1 | A2-15 | ✅ |
@@ -64,8 +64,8 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-30 | Ürün kararı gerekli: kısmi çıkışlı işlemde giriş fiyatı düzenlenince eski kısmi P&L'ler eski girişe göre kalıyor | CEO | — | — | ⬜ |
 | A2-31 | Görselleri Firestore belgesinden çıkarma (Storage) ya da `u` alanına göre artımlı çekme (silme için mezar taşı alanı = veri yapısı eklemesi) — kalıcı maliyet çözümü; CEO kararı + kural 2/3 | KV + CEO | 2 | A2-18 | ⬜ |
 | A2-32 | manifest ikonlarında "any maskable" ayrımı (G-23 kalanı) — ayrı maskable ikon | MW | 0,25 | A2-19 | ✅ |
-| A2-33 | İnceleme: Türkçe karakterli klasör yolundaki dosya seçilince kırpma modalı açılmadı (test altyapısında görüldü; uygulama hatası mı, Playwright mı belirsiz) | TK + MW | 0,25 | — | ⬜ |
-| A2-13 | Aşama 2 raporu, CEO onayı | Patron | 0,25 | A2-12, A2-14..A2-19 | ⬜ |
+| A2-33 | Türkçe yol + kırpma: uygulama hatası değil, konteyner yerel ayarı (LC_ALL=C.UTF-8 ile çözüldü, test eklendi) | TK | 0,25 | — | ✅ |
+| A2-13 | Aşama 2 raporu (`docs/raporlar/asama2-rapor.md`), CEO onayı bekliyor | Patron | 0,25 | A2-12 | 🟦 |
 
 ## Aşama 3 — Capacitor ve Android
 
