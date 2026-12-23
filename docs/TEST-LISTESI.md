@@ -413,6 +413,22 @@ Vite ve Capacitor geçişinde **aşağıdaki adlar, biçimler ve anlamlar deği�
 
 *(Bu 5 vaka Bölüm 3'teki toplam sayıya dahildir.)*
 
+### 4.5 Eski kayıtların P&L'ini yeniden hesaplama (Kart 10 — A2-21)
+
+Araç: veri menüsü → "🧮 P&L'i yeniden hesapla". Dosya: `tests/regression/pnl-yeniden-hesap.spec.mjs`. Bu vakalar Bölüm 3'teki sayıma sonradan eklendi.
+
+| ID | Senaryo | Beklenen | Öncelik | Otomasyon |
+|---|---|---|---|---|
+| TR-270 | Önizleme (G-01 ×2, G-04, G-05 bozuk kayıt + doğru kayıtlar + G-03) | Her bozuk kayıt "Kayıtlı → Doğru" ile listelenir; doğru kayıtlar listelenmez; G-03 yalnızca "Elle kontrol edin" listesinde | P0 | PW |
+| TR-271 | Tümünü düzelt | Yalnızca bozuk kayıtların `pnl`/`outcome` alanı değişir; anahtar kümesi ve diğer alanlar aynı; ikinci taramada aday yok | P0 | PW |
+| TR-272 | Tek tek onay | Yalnızca seçilen kayıt değişir; hiçbiri seçili değilse yazma yok | P0 | PW |
+| TR-273 | İptal / arka plana tıklama | Bellek ve IndexedDB tohumla aynı | P0 | PW |
+| TR-274 | Aday yok | "Düzeltilecek kayıt bulunamadı", düzeltme düğmesi yok | P1 | PW |
+| TR-275 | Yalnızca G-03 adayı | Düzeltilecek kayıt yok, G-03 listelenir, değişmez | P1 | PW |
+| TR-276 | Girişli kullanıcı (taklit bulut) | Düzeltme normal saveData/push yoluyla buluta gider; bulut belgesinde yalnızca `pnl`/`outcome` (ve senkron damgası `_u`) farklı | P1 | PW-mock |
+| TR-277 | Saf tarama/uygulama | Tarama hiçbir şeyi değiştirmez; uygulama yalnızca onaylanan kimliğe ve yalnızca `pnl`/`outcome`'a yazar; idempotent | P0 | PW (node) |
+| TR-278 | Ortak formül (`src/lib/pnl.js`) | Eski `recalcClose`/`recalcEntry` satırlarının kopyasıyla 2.000+ girdilik ızgarada birebir aynı (eşik değerleri dahil) | P0 | PW (node) |
+
 ---
 
 ## 5. Gözlemler (mevcut hatalar ve şüpheli noktalar)

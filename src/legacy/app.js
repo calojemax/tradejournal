@@ -13,6 +13,7 @@ export { setReviewPeriod } from '../features/review/review.js';
 export { closeChecklist, toggleCheck } from '../features/discipline/checklist.js';
 export { deleteTrade, setFilter } from '../features/trades/list.js';
 export { downloadJsonBackup, restoreJsonBackup } from '../features/export/json-backup.js';
+export { openPnlRepair } from '../features/data/pnl-repair-ui.js';
 export { exportToExcel } from '../features/export/excel.js';
 export { resetAllData } from '../storage/reset.js';
 export { cloudSignOut, cloudSyncNow } from '../sync/firebase.js';

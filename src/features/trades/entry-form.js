@@ -6,6 +6,7 @@ import {
   setEntryOutcome, setEntryPnl, setSelectedPlan, setSelectedSetupQuality, setSelectedMistakes,
 } from '../../state/store.js';
 import { checkLiveRiskWarnings } from '../discipline/warnings.js';
+import { computeClosePnl } from '../../lib/pnl.js';
 
 export function setTradeStatus(status) {
   setSelectedTradeStatus(status);
@@ -39,12 +40,10 @@ export function recalcEntry() {
     return;
   }
 
-  const priceDiff = selectedDir === 'long' ? exit - entry : entry - exit;
-  const usd = (pos ? pos * Math.abs(exit - entry) / entry * (priceDiff >= 0 ? 1 : -1) : 0) + realized;
-  const isProfit = partials.length ? usd >= 0 : priceDiff >= 0;
-
-  let outcome = 'be';
-  if (Math.abs(usd) > 0.01) outcome = usd > 0 ? 'win' : 'loss';
+  // Kart 10 — A2-21: formül src/lib/pnl.js computeClosePnl'de (kapanış formu ve yeniden hesap aracıyla ortak)
+  const { usd, isProfit, outcome } = computeClosePnl({
+    direction: selectedDir, entry, exitPrice: exit, posSize: pos, partialExits: partials,
+  });
 
   const rawMovePct = (exit - entry) / entry * 100;
 

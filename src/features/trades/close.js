@@ -10,6 +10,7 @@ import { updateStats } from '../analytics/stats.js';
 import { renderTradeList } from './list.js';
 import { removeCloseScreenshot } from '../images/screenshots.js';
 import { showDetail } from './detail.js';
+import { computeClosePnl } from '../../lib/pnl.js';
 
 let cfOutcome = null;
 let cfPnl = null;
@@ -68,16 +69,11 @@ export function recalcClose() {
   }
 
   // For LONG: profit if exit > entry. For SHORT: profit if exit < entry.
-  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
-  const remUsd = t.posSize ? t.posSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1) : 0;
   // Toplam P&L = kısmi çıkışların realize P&L toplamı + kalan pozisyonun kapanış P&L'i
-  const partials = t.partialExits || [];
-  const realized = partials.reduce((s, p) => s + (p.pnl || 0), 0);
-  const usd = remUsd + realized;
-  const isProfit = partials.length ? usd >= 0 : priceDiff >= 0;
-
-  let outcome = 'be';
-  if (Math.abs(usd) > 0.01) outcome = usd > 0 ? 'win' : 'loss';
+  // (Kart 10 — A2-21: formül src/lib/pnl.js computeClosePnl'de; "P&L'i yeniden hesapla" aracıyla ortak)
+  const { priceDiff, remUsd, partials, realized, usd, isProfit, outcome } = computeClosePnl({
+    direction: t.direction, entry: t.entry, exitPrice, posSize: t.posSize, partialExits: t.partialExits,
+  });
 
   const rawMovePct = (exitPrice - t.entry) / t.entry * 100;
   // Direction-aware: positive = profit for this direction
