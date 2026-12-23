@@ -181,9 +181,24 @@ G-38 ve G-39 `test.fail` olarak işaretli: düzeltilince test "beklenmeyen geçi
 
 ```
 npm ci
-CI=1 npm test                                   # ana takım (masaüstü + mobil), 275 test
+CI=1 npm test                                   # ana takım (masaüstü + mobil), 282 test (kapanış eki sonrası)
 npx playwright test --repeat-each=3 --workers=4 # dalgalanma avı
-npm run test:prod                               # üretim derlemesi, ağ kapalı, 4 test
+npm run test:prod                               # üretim derlemesi, ağ kapalı, 5 test (kapanış eki sonrası)
 npm run test:mobile                             # yalnızca mobil P0 duman seti
 EKRAN=1 npx playwright test tests/mobil --project=desktop-chromium   # ekran görüntülerini yeniden üret
 ```
+
+## Kapanış eki (Aşama 2 kapanış: G-38, G-39, G-40, G-41)
+
+Tarih: 2026-12-23 · Dal: `app-store` (push yok). Her hata ayrı commit; her biri için önce eski kodla kırmızı, sonra yeşil olduğu görüldü.
+
+| Hata | Commit | Düzeltme | Koruyan test |
+|---|---|---|---|
+| G-38 girişsiz başlık 320 px'te taşıyor | `5cd78fc` | `main.css`: ≤400 px ve ≤360 px için düğme iç boşluğu, harf aralığı ve düğme arası daralır (≤360'ta başlık yan boşluğu 12 px). Yazı boyu ve başlık yüksekliği aynı (`.tabs top:106px`). Masaüstü değişmedi | `mobil/yerlesim.spec` 320/360/390, girişli ve girişsiz; `test.fail` kaldırıldı. 320 px'te ↓ EXCEL'in sağ kenarı 308 px (önce 351) |
+| G-39 kırpma kutusu kabın 20 px sağına taşıyor | `22ebcc3` | `index.html`: `padding:10px` görselin ebeveyninden dış sarmalayıcıya taşındı | `mobil/yerlesim.spec`: kap ebeveynin ve görünüm alanının içinde, tuval ve kutu kabın içinde, 8 tutamacın merkezi kabın içinde; `test.fail` kaldırıldı |
+| G-40 çevrimdışı GİRİŞ "auth/internal-error" | `db1f443` | `firebase.js` `signInErrorMessage`: çevrimdışı ya da `auth/network-request-failed` → "İnternet bağlantısı yok. Bağlanınca tekrar dene."; `auth/internal-error` → "Giriş sunucusuna ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene."; `auth/too-many-requests` ayrı metin; bilinmeyen hatada kod parantez içinde | `regression/baglanti-durumu.spec` (taklit, 5 vaka); `prod/uretim.spec` gerçek SDK: sunuculara ulaşılamıyor (internal-error metni) ve yeni test: tarayıcı çevrimdışı ("İnternet bağlantısı yok") |
+| G-41 sunuculara ulaşılamazken "Senkronize ediliyor…"da kalıyor | `690644e` | `status.js`: 'syncing' 15 sn başka duruma geçmezse gösterge "⚠ Bağlantı bekleniyor — sunucuya ulaşılamıyor, bağlanınca gönderilecek", kırmızı nokta; sonraki durum değişikliğinde normale döner. Yalnızca gösterim: `cloud.status` 'syncing' kalır, senkron mantığı aynı. Gösterilen durum `#sync-btn[data-sync-shown]` | `regression/baglanti-durumu.spec` (taklit: ilk sunucu yanıtı bekletilir, saat ileri alınır, sonra sunucu yanıt verir → "✓ Senkronize"; kısa senkronlar bekleme göstergesine düşmez); `prod/uretim.spec` kalıcı sahte oturum testi artık ~15 sn sonra göstergeyi doğruluyor |
+
+Koşular (son hâl): `CI=1 npm test` ×2 → 282/282 ×2 (2,4 dk · 2,6 dk); `CI=1 npm run test:prod` ×2 → 5/5 ×2 (18 s). Derlemelerde uyarı yok. Ana takım 275 → 282 (7 yeni test), üretim 4 → 5. Ekran görüntüleri (`docs/raporlar/ekler/mobil-*.jpg`) yeniden üretildi.
+
+Kalan risk: Android "yazı tipi boyutu" büyük ayarında 320–360 dp cihazlarda başlık yine taşabilir [Tahmin]; §9 madde 7'deki cihaz kontrolü geçerli. G-41'in 15 sn eşiği gerçek kapalı portal/DNS engelinde elle denenmedi [Doğrulanamadı].
