@@ -43,6 +43,18 @@ jobs:
       - name: Derleme çıktısı denetimi
         run: npm run check:dist
 
+      # Kart 10 (A2-09): üretim derlemesi (dist/, gerçek Firebase SDK'lı; dist-test DEĞİL) önizleme için
+      # artefakt olarak saklanır (14 gün). Yollar göreli (vite base './'): indirip herhangi bir statik sunucuyla
+      # açılabilir (ör. `npx serve <klasör>`). Testlerden önce yüklenir; testler kırmızıysa da önizleme alınabilir.
+      # Pages'e dağıtım YOK; canlı site, main ve mevcut TWA etkilenmez.
+      - name: Üretim derlemesi artefaktı (önizleme)
+        uses: actions/upload-artifact@v4
+        with:
+          name: tradelog-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Testler (dist-test)
         run: npx playwright test
         env:
