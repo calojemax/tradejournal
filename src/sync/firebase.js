@@ -1,7 +1,9 @@
 // TradeLog — Bulut senkronu: users/{uid}/trades/{tradeId} → { data: JSON-dize, u }. Auth, pull (onSnapshot),
 // push, hesap değiştirme korumaları.
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
+// Kart 5: `firebase` artık CDN globali değil, ./firebase-sdk.js'ten (npm 10.12.2 compat) içe aktarılıyor.
 
+import firebase from './firebase-sdk.js';
 import { trades, cloud, setTrades } from '../state/store.js';
 import { registerCloudPush } from './push-hook.js';
 import { cyrb53, tradeHash } from '../lib/hash.js';

@@ -1,11 +1,13 @@
-// TradeLog — Excel dışa aktarma (XLSX CDN globali).
+// TradeLog — Excel dışa aktarma (SheetJS, tembel yüklenir).
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
+// Kart 5: XLSX CDN globali yerine loadXlsx() (npm xlsx@0.18.5, ayrı parça); fonksiyon async oldu.
 
 import { trades } from '../../state/store.js';
 import { showToast } from '../../ui/toast.js';
+import { loadXlsx } from '../../lib/lazy-deps.js';
 
 // ── EXCEL ──
-export function exportToExcel() {
+export async function exportToExcel() {
   if (trades.length === 0) { showToast('⚠️ İşlem yok!'); return; }
   const eMap = {1:'Çok Kötü',2:'Kötü',3:'Normal',4:'İyi',5:'Çok İyi'};
   const rAgain = {yes:'Kesinlikle alırdım',partial:'Belki',no:'Almazdım'};
@@ -54,6 +56,11 @@ export function exportToExcel() {
     {İstatistik:'Export', Değer:new Date().toLocaleDateString('tr-TR')},
   ];
 
+  let XLSX;
+  try { XLSX = await loadXlsx(); } catch (e) {
+    console.error('[excel] SheetJS yüklenemedi', e);
+    showToast('⚠️ Excel modülü yüklenemedi (internet?)', 'err'); return;
+  }
   const wb = XLSX.utils.book_new();
   const ws1 = XLSX.utils.json_to_sheet(data);
   const ws2 = XLSX.utils.json_to_sheet(summary);
