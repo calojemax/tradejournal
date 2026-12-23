@@ -6,7 +6,7 @@
 //  - Cropper.js (+CSS) ve SheetJS dinamik import ile ayrı parçalarda (src/lib/lazy-deps.js).
 //  - manifest.json ve icons/icon-192.png bağlantıları kaynakta `vite-ignore` ile işaretli;
 //    Vite bunları hash'lemez, özniteliği çıktıdan siler, href aynen kalır.
-//  - manifest.json, icons/ dist/ köküne AYNI yollarla kopyalanır (`copyRootFiles`). public/ klasörüne
+//  - manifest.json, icons/, screenshots/ dist/ köküne AYNI yollarla kopyalanır (`copyRootFiles`). public/ klasörüne
 //    taşınmaz: kökteki dosyalar main'deki canlı Pages yayınını besliyor.
 //  - dist/sw.js = kökteki sw.js + derlenen dosyaların listesi + derleme özeti (`swPrecache`, gerekçesi aşağıda).
 //  - `vite build --mode test` → dist-test/: tek fark src/sync/firebase-sdk.js yerine Firebase test
@@ -20,7 +20,8 @@ import crypto from 'node:crypto';
 const root = path.dirname(fileURLToPath(import.meta.url));
 
 // dist/ köküne aynen kopyalanacak dosya ve klasörler (yol değişmez). sw.js ayrıca ele alınır.
-const ROOT_COPIES = ['manifest.json', 'icons'];
+// screenshots/: manifest.json'daki ekran görüntüsü (Kart 8, scripts/make-screenshot.mjs üretir).
+const ROOT_COPIES = ['manifest.json', 'icons', 'screenshots'];
 
 function listFiles(rel) {
   const abs = path.join(root, rel);
