@@ -86,7 +86,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A3-13 | Girişsiz TWA kullanıcısı için veri taşıma yolu canlıda yok ("⇅ YEDEK" yalnızca app-store'da). Seçenekler: B1 app-store'u main'e almak (A2-20 sonrası), B2 yalnızca düğme yaması main'e, B3 kullanıcı bir kez giriş yapar — CEO kararı | CEO + MW | 0,25 | — | ⬜ |
 | A3-14 | İki istemci aynı buluta yazınca çakışma riskleri (Ç1–Ç8; `_u` gönderim anında konuyor, çevrimdışı düzenleme ezilebilir, silinen işlem geri gelebilir) — iyileştirme kartı açılsın mı (CEO), emülatörde iki istemci testi | KV + TK | 1,5 | A3-03 | ⬜ |
 | A3-15 | İlk yük JS büyümesi (firebase 13: 174→220 KB gzip): Firestore'u yalnızca oturum açıkken tembel yükleme | KV | 0,5 | A3-03 | ⬜ |
-| A3-16 | G-31: iOS/eski Safari'de boşluklu tarih ayrıştırma (Review 7 gün süzgeci boş, Equity Max DD yanlış) — TR-242 beklenen başarısızlık olarak işaretli; düzeltme | MW | 0,5 | — | ⬜ |
+| A3-16 | G-31 iOS/eski Safari tarih ayrıştırma + G-09 yerel "bugün" düzeltildi (src/lib/date.js); saklanan biçim aynı, göç yok | MW | 0,5 | — | ✅ |
 | A3-12 | Aşama 3 raporu, CEO onayı | Patron | 0,25 | A3-10 | ⬜ |
 
 ## Aşama 4 — Google Play yayını
