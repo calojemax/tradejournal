@@ -3,6 +3,7 @@
 
 import { trades, setTrades } from '../state/store.js';
 import { DB_NAME, DB_VERSION, STORE_NAME } from './keys.js';
+import { readLegacyTrades } from './legacy.js';
 
 let dbInstance = null;
 let dbReady = false;
@@ -60,7 +61,7 @@ export async function initStorage() {
     console.log('[storage] Loaded', trades.length, 'trades from IndexedDB');
   } else {
     // Migration: localStorage → IndexedDB
-    const legacy = JSON.parse(localStorage.getItem('tradelog_v3') || '[]');
+    const legacy = readLegacyTrades(); // G-15: bozuk değer uygulamayı durdurmaz
     if (legacy.length > 0) {
       setTrades(legacy);
       try {
