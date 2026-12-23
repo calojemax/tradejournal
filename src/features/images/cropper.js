@@ -1,12 +1,14 @@
 // TradeLog — Kırpma modalı (Cropper.js, tembel yüklenir).
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
 // Kart 5: Cropper CDN globali yerine loadCropper() (npm cropperjs@1.6.1, ayrı parça).
+// Kart 12 (A2-31): kırpılan görsel encodeForStorage ile saklanır (uzun kenar ≤ 1600, WebP 0,8 / JPEG 0,75).
 
 import {
   cropperInstance, setScreenshotData, setCropperInstance, setCloseScreenshotData,
 } from '../../state/store.js';
 import { loadCropper } from '../../lib/lazy-deps.js';
 import { showToast } from '../../ui/toast.js';
+import { encodeForStorage, IMG_MAX_DIM } from './encode.js';
 
 let cropTarget = null; // 'entry' or 'close'
 
@@ -43,9 +45,9 @@ function _openCropper(src) {
 
 export function confirmCrop() {
   if (!cropperInstance) return;
-  // Compress more aggressively to avoid localStorage quota issues
-  const canvas = cropperInstance.getCroppedCanvas({ maxWidth: 1280, maxHeight: 1280, imageSmoothingQuality: 'high' });
-  const data = canvas.toDataURL('image/jpeg', 0.75);
+  // Kart 12: uzun kenar ≤ IMG_MAX_DIM (küçük görsel büyütülmez); biçim/kalite encode.js'te
+  const canvas = cropperInstance.getCroppedCanvas({ maxWidth: IMG_MAX_DIM, maxHeight: IMG_MAX_DIM, imageSmoothingQuality: 'high' });
+  const data = encodeForStorage(canvas);
   cropperInstance.destroy(); setCropperInstance(null);
   document.getElementById('crop-modal').style.display = 'none';
 

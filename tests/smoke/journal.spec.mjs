@@ -88,9 +88,10 @@ test('TR-100 görsel: dosya → kırpma → uygula → kayıt', async ({ page })
   await expect(page.locator('#screenshot-preview')).toBeVisible();
   await expect(page.locator('#screenshot-remove-btn')).toBeVisible();
   const data = await page.evaluate(() => screenshotData);
-  expect(data).toMatch(/^data:image\/jpeg;base64,/);
+  // Kart 12 (A2-31): yeni görsel WebP (Chromium kodlayabiliyor), uzun kenar ≤ 1600
+  expect(data).toMatch(/^data:image\/webp;base64,/);
   const { w, h } = await imageSize(page, data);
-  expect(Math.max(w, h)).toBeLessThanOrEqual(1280);
+  expect(Math.max(w, h)).toBe(1600);
   expect(w / h).toBeCloseTo(2000 / 1500, 1);
   await fillTrade(page, { symbol: 'BTC', entry: 100 });
   await clickSave(page);

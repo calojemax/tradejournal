@@ -106,7 +106,7 @@ test('TR-222 [G-22] çevrimdışı kırpma modalı ve Excel indirme', async ({ p
   await gotoTab(page, '+ Ekle');
   await cropAndApply(page, '#f-screenshot');
   await expect(page.locator('#screenshot-preview')).toBeVisible();
-  expect(await page.evaluate(() => document.getElementById('screenshot-img').src)).toMatch(/^data:image\/jpeg;base64,/);
+  expect(await page.evaluate(() => document.getElementById('screenshot-img').src)).toMatch(/^data:image\/webp;base64,/); // Kart 12
   // Önizlemeye dokununca kırpma yeniden açılır; Cropper CSS'i uygulanmış (cropper.css: .cropper-crop-box mutlak konumlu)
   await page.click('#screenshot-img');
   await page.waitForFunction(() => cropperInstance && cropperInstance.ready);
