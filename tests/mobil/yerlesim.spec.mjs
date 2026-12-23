@@ -48,10 +48,9 @@ for (const width of [320, 360, 390]) {
     };
     const headerClip = async page => { const t = await page.locator('.tabs').boundingBox(); return { x: 0, y: 0, width, height: Math.ceil(t.y + t.height) }; };
 
-    // G-38: girişsizken başlıkta 4 düğme (☁ GİRİŞ, ⇅ YEDEK, 🗑 SIFIRLA, ↓ EXCEL) 320 px'e sığmıyor → yatay kaydırma.
-    // 360/390 px'te sığıyor. Düzeltilince 320 px testi kendiliğinden "beklenmeyen geçiş" verir; test.fail kaldırılır.
+    // G-38 (kapandı): girişsizken başlıktaki 4 düğme (☁ GİRİŞ, ⇅ YEDEK, 🗑 SIFIRLA, ↓ EXCEL) 320 px'e sığmıyordu
+    // (↓ EXCEL 31 px taşıyor, sayfa yatay kayıyordu). Düzeltme: main.css'te ≤400/≤360 px için yatay boşluklar daralır.
     test(`başlık (girişsiz) ${width}px: taşma yok, düğme metni kırpılmıyor`, async ({ page }) => {
-      test.fail(width === 320, 'G-38: girişsiz başlık düğmeleri 320 px\'e sığmıyor');
       await openApp(page, { idb: F1 });
       await expect(page.locator('#backup-btn')).toBeVisible();
       await shot(page, 'baslik-girissiz', await headerClip(page));

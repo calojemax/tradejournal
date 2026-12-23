@@ -51,6 +51,19 @@
     border-radius: 6px; cursor: pointer;
   }
   .btn-export:active { background: var(--accent); color: var(--bg); }
+  .header-actions { display: flex; gap: 8px; }
+  /* G-38: dar ekranda girişsiz 4 düğme (☁ GİRİŞ, ⇅ YEDEK, 🗑 SIFIRLA, ↓ EXCEL) tek satıra sığsın.
+     Yalnızca yatay boşluklar ve harf aralığı daralır; yazı boyu ve başlık yüksekliği aynı kalır
+     (.tabs top:106px buna bağlı). Masaüstünde (gövde 430 px) bu kurallar devreye girmez. */
+  @media (max-width: 400px) {
+    .header-actions { gap: 6px; }
+    .header-actions .btn-export { padding: 7px 9px; letter-spacing: 0.5px; white-space: nowrap; }
+  }
+  @media (max-width: 360px) {
+    .header { padding-left: 12px; padding-right: 12px; }
+    .header-actions { gap: 4px; }
+    .header-actions .btn-export { padding: 7px 5px; letter-spacing: 0; }
+  }
   .shot-toolbar { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
   .shot-btn { flex:1 1 0; padding:8px; background:var(--surface2); border:1px solid var(--border); color:var(--text); border-radius:8px; font-size:11px; font-family:'Space Mono',monospace; cursor:pointer; }
   .shot-btn:hover { border-color:var(--accent); color:var(--accent); }
