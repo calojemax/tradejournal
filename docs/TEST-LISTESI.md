@@ -36,7 +36,7 @@ Son güncelleme: 2026-12-23 (A2-12: kapsam haritası §7, mobil projeler, üreti
 | I2 | iOS Capacitor (Aşama 3+) | Elle | |
 | OFF | Çevrimdışı (her ortamda) | Playwright `context.setOffline(true)`; cihazda uçak modu | CDN bağımlılıkları önbellekte değil (G-22) |
 
-**Saat dilimi ve yerel ayar:** Testler `timezoneId: 'Europe/Istanbul'`, `locale: 'tr-TR'` ile koşar. Kod tarihleri UTC'ye göre üretiyor (G-09); bu hata ancak UTC+3'te görünür.
+**Saat dilimi ve yerel ayar:** Testler `timezoneId: 'Europe/Istanbul'`, `locale: 'tr-TR'` ile koşar. Kod eskiden tarihleri UTC'ye göre üretiyordu (G-09, Kart A3-16'da kapandı); bu hata ancak UTC+3'te görünürdü, `regression/tarih-yerel.spec` saati 00:30'a sabitleyerek denetler.
 
 ### 1.4 Sütunlar
 - **Öncelik:** P0 = veri kaybı/bozulması ya da ana akışın kırılması; sürüm engelleyici. P1 = önemli işlev, geçici çözümü var. P2 = görsel/küçük.
@@ -113,7 +113,7 @@ Son güncelleme: 2026-12-23 (A2-12: kapsam haritası §7, mobil projeler, üreti
 | TR-046 | Disiplin | Günlük 2 kayıp | Bugün 2 loss | "⛔ Bugün 2 kayıp aldın…" | P1 | PW | 3448 |
 | TR-047 | Disiplin | Seri ve intikam uyarısı **[G-08]** | Son eklenen 3 işlem win; son eklenen loss < 2 saat | ⚡ ve 🛑 en **yeni** işlemlere göre çıkmalı. Bugün dizinin sonuna, yani en eski işlemlere bakıyor | P2 | PW (`test.fail`) | 3431, 3437 |
 | TR-048 | Disiplin | Uyarı yok | F0 | `#discipline-warnings` gizli | P2 | PW | 3453 |
-| TR-049 | Tarih | Gece yarısından sonra bugünün tarihi **[G-09]** | Saati 01:30 (İstanbul) yap, uygulamayı aç | `f-date` yerel bugünü göstermeli. Bugün UTC'ye göre bir önceki günü gösteriyor | P1 | PW (`test.fail`) | 1775, 3424 |
+| TR-049 | Tarih | Gece yarısından sonra bugünün tarihi **[G-09]** | Saati 01:30 (İstanbul) yap, uygulamayı aç | `f-date` yerel bugünü göstermeli (`cf-date`, `ap-date`, `pc-date`, `f-exit-date` ve "bugün" uyarıları da). Kart A3-16'da düzeltildi | P1 | PW (`regression/tarih-yerel.spec`, 00:30) | `src/lib/date.js` `todayLocal` |
 
 ### 2.5 Kademe (pozisyona ekleme)
 
@@ -324,7 +324,7 @@ Son güncelleme: 2026-12-23 (A2-12: kapsam haritası §7, mobil projeler, üreti
 | TR-234 | Android | TWA APK | `build-apk.yml` APK'sını kur ve aç | Canlı siteyi adres çubuğu olmadan açar (Digital Asset Links). Veri ve giriş çalışır | P1 | mobil-elle | build-apk.yml 127-147 |
 | TR-240 | Düzen | Mobil genişlik | 360px ve 430px görünüm | Yatay kaydırma yok. Sticky başlık ve sekmeler çalışır. Modal 92dvh içinde kayar | P2 | PW (ekran görüntüsü; A2-12: `mobil/yerlesim.spec`, 320/360/390 px; girişsiz başlık [G-38] düzeltildi) | CSS 42-50, 319-330 |
 | TR-241 | Mobil | Sayısal klavye ve ondalık ayırıcı | iOS/Android Türkçe klavyede "1,5" gir | Değer 1.5 olarak hesaplanır (input `type=number`) | P1 | mobil-elle | `recalc` 2213 |
-| TR-242 | iOS | Tarih ayrıştırma **[G-31]** | Eski iOS Safari'de Review ve Equity | "YYYY-MM-DD HH:MM" biçimi Invalid Date vermemeli; Review dönemi işlemleri göstermeli | P1 | mobil-elle + PW `webkit` | 3440, 3505, 3643 |
+| TR-242 | iOS | Tarih ayrıştırma **[G-31]** | Eski iOS Safari'de Review ve Equity | "YYYY-MM-DD HH:MM" biçimi Invalid Date vermemeli; Review dönemi işlemleri göstermeli. Kart A3-16'da düzeltildi (`test.fail` kaldırıldı) | P1 | mobil-elle + PW `webkit` + eski Safari benzetimi (`regression/tarih-ayristirma.spec`) | `src/lib/date.js` `parseLocalDateTime` |
 | TR-243 | Capacitor | Android geri tuşu | Capacitor APK'da modal açıkken geri | Modal kapanır, uygulama kapanmaz (popstate köprüsü ya da `App.backButton`) | P0 | mobil-elle | 3766-3838 |
 | TR-244 | Capacitor | Dosya indirme | Excel ve JSON yedek | Dosya kullanıcıya ulaşır (Filesystem/Share). WebView'da `a.download` çalışmaz | P0 | mobil-elle | 1408-1415, 3287 |
 | TR-245 | Capacitor | Origin değişimi ve veri göçü | TWA'da veri varken Capacitor sürümünü kur | Mevcut veri yeni sürümde görünür (bulut ya da JSON yedekle göç akışı). Origin değişince IndexedDB/localStorage boş başlar | P0 | mobil-elle | Bölüm 4 |
@@ -450,7 +450,7 @@ Satır numaraları taban `index.html` içindir. "Etki" sütunu regresyon açıs�
 | G-06 | 3205-3211 | Analiz'deki "Strateji Başarısı" yalnızca eski `t.strategy` alanını okuyor; yeni `strategies` dizisi yok sayılıyor. Yeni kayıtlarda her zaman "Strateji verisi yok" | Orta |
 | G-07 | 3681 | Review'daki plan uyumu hiç yazılmayan `planCompliance` alanını okuyor; değer her zaman %0 ve "✗ Plan uyumu düşük" | Orta |
 | G-08 | 3431, 3437 | Disiplin uyarıları `slice(-3)` ve `slice(-1)` kullanıyor, ama dizi en yeni başta (`unshift` 2397). Seri ve intikam uyarısı en **eski** işlemlere bakıyor. İntikam süresi çıkış zamanına değil giriş tarihine göre hesaplanıyor | Orta |
-| G-09 | 1775, 1896, 2470, 2555, 2658, 3424 | Varsayılan tarihler `toISOString().slice(0,10)` ile, yani **UTC** üretiliyor. Türkiye'de 00:00-03:00 arası önceki günün tarihi yazılıyor; "bugün" uyarıları da kayıyor | Orta |
+| G-09 | 1775, 1896, 2470, 2555, 2658, 3424 | Varsayılan tarihler `toISOString().slice(0,10)` ile, yani **UTC** üretiliyordu. Türkiye'de 00:00-03:00 arası önceki günün tarihi yazılıyordu; "bugün" uyarıları da kayıyordu. **Düzeltildi** (Kart A3-16): `src/lib/date.js` `todayLocal` (yerel takvim, biçim yine YYYY-MM-DD; mevcut kayıtlar değişmez); `regression/tarih-yerel.spec` | Kapandı |
 | G-10 | 3176 | `updateAnalytics` kapalı işlem yoksa erken dönüyor; WR, P&L, en iyi/en kötü ve sembol listesinde eski değerler kalıyor | Düşük |
 | G-11 | 3199-3202 | En iyi/en kötü işaretleri sabit: hepsi zarardaysa "En İyi" "+$-5.00" gösteriyor | Düşük |
 | G-12 | 1969, 1975, 2421, 3087 | `toggleMistake` ve `editTrade` global `.mistake-item` seçicisini kullanıyor. Modaldaki "Hatasız" yerine satır içi listedeki "Hatasız" kaldırılıyor; satır içi liste ve kontrol listesi seçimleri de etkileniyor. `selectedMistakes` modal ve düzenleme arasında paylaşılıyor | Düşük-orta |
@@ -472,7 +472,7 @@ Satır numaraları taban `index.html` içindir. "Etki" sütunu regresyon açıs�
 | G-28 | 2509, 2599 | Kademe ve kısmi çıkışta negatif ya da kalandan büyük miktar için doğrulama yok | Düşük |
 | G-29 | 2318, 2393, 3055 | Düzenlemeden vazgeçme düğmesi yok. `editingTradeId` ancak `resetForm` ile sıfırlanıyor; kaydedilmeden bırakılan düzenlemeden sonra girilen "yeni" işlem eski kaydın üzerine yazılabiliyor | Orta |
 | G-30 | 3018, 1520, 1954, 2870, 3234 | Ölü kod: `closeModal` hiçbir yere bağlı değil; `selectedOutcome`, `setEmotion`/`.star`, `eMap` kullanılmıyor. Vite'ta "kullanılmıyor" diye silinmeleri sorun değil, ama satır içi `onclick` taraması yapılmadan silinmemeli | Bilgi |
-| G-31 | 3440, 3505, 3643 | `new Date('YYYY-MM-DD HH:MM')` ISO dışı biçim; eski Safari'de Invalid Date veriyor. Review filtresi bütün işlemleri dışarıda bırakabilir | Orta (iOS) |
+| G-31 | 3440, 3505, 3643 | `new Date('YYYY-MM-DD HH:MM')` ISO dışı biçim; eski Safari'de Invalid Date veriyordu. Review filtresi bütün işlemleri dışarıda bırakabiliyordu. **Düzeltildi** (Kart A3-16): Review, Equity sıralaması ve intikam uyarısı `src/lib/date.js` `parseLocalDateTime`/`localTimestamp` ile yerel saatte okuyor; saklanan biçim aynı; `regression/tarih-ayristirma.spec` (`test.fail` kaldırıldı) | Kapandı |
 | G-32 | 2458, 2868, 3048, 3142 | `x.id === id` katı karşılaştırması: string `id`'li (yedekten gelen) işlemler açılamıyor, düzenlenemiyor, silinemiyor. `recalcClose`/`closeTrade` ise `String()` ile karşılaştırıyor (tutarsız) | Düşük |
 | G-33 | 3770-3782, 3336 | Modal tutamak ya da düğmeyle kapanınca `history` girdisi geri alınmıyor. Sonraki ilk geri tuşu görünür bir şey yapmıyor; çıkmak için iki kez basmak gerekiyor | Düşük |
 | G-34 | 2543-2547, 3153 | Açık işlemdeki kısmi realize P&L (`t.pnl`) başlıkta, Analiz'de ve Review'da hiç görünmüyor (yalnızca kapalılar sayılıyor). Tasarım kararı olabilir, belgelenmeli | Bilgi |
