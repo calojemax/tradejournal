@@ -10,11 +10,10 @@ import {
   trades, selectedDir, selectedTradeStatus, entryOutcome, entryPnl, selectedPlan,
   selectedSetupQuality, selectedMistakes, screenshotData, editingTradeId, inlineReview,
   inlineMistakes, inlineCloseScreenshotData, cropperInstance, closeScreenshotData,
-  activeAddPositionId, activePartialCloseId, setSelectedDir, setSelectedTradeStatus,
-  setEntryOutcome, setEntryPnl, setSelectedOutcome, setSelectedPlan, setSelectedSetupQuality,
-  setSelectedMistakes, setScreenshotData, setEditingTradeId, setActiveCloseId, setInlineReviewState,
-  setInlineMistakes, setInlineCloseScreenshotData, setCropperInstance, setActiveAddPositionId,
-  setActivePartialCloseId,
+  setSelectedTradeStatus, setEntryOutcome, setEntryPnl, setSelectedOutcome, setSelectedPlan,
+  setSelectedSetupQuality, setSelectedMistakes, setScreenshotData, setEditingTradeId,
+  setActiveCloseId, setInlineReviewState, setInlineMistakes, setInlineCloseScreenshotData,
+  setCropperInstance, setActiveAddPositionId, setActivePartialCloseId,
 } from '../state/store.js';
 import { DRAFT_KEY } from '../storage/keys.js';
 import { showToast } from '../ui/toast.js';
@@ -22,146 +21,23 @@ import { initStorage } from '../storage/idb.js';
 import { saveData } from '../storage/persist.js';
 import { checkStorageHealth } from '../storage/health.js';
 import { updateStats } from '../features/analytics/stats.js';
-import { updateAnalytics } from '../features/analytics/analytics.js';
-import { renderReview } from '../features/review/review.js';
-import { updateDisciplineWarnings, checkLiveRiskWarnings } from '../features/discipline/warnings.js';
+import { updateDisciplineWarnings } from '../features/discipline/warnings.js';
 import { showChecklist } from '../features/discipline/checklist.js';
 import { renderTradeList } from '../features/trades/list.js';
 import { cloudInit } from '../sync/firebase.js';
 import { removeCloseScreenshot, removeScreenshot } from '../features/images/screenshots.js';
 import { enhanceImageDrops } from '../features/images/capture.js';
+import { switchPage } from '../ui/pages.js';
+import { SYMBOL_PRESETS, onMarketChange } from '../features/trades/symbols.js';
+import { getSelectedStrategies, setSelectedStrategies } from '../features/trades/strategy.js';
+import {
+  setTradeStatus, recalcEntry, setDir, setSetupQuality, setPlan, recalc,
+} from '../features/trades/entry-form.js';
+import { setInlineReview, resetInlineReview } from '../features/trades/inline-review.js';
 
-let selectedEmotion = '';
-
-// ── SYMBOL PRESETS ──
-const SYMBOL_PRESETS = {
-  'Kripto': ['BTC', 'ETH', 'SOL', 'LTC', 'XRP', 'AVAX'],
-  'Emtia':  ['Altın', 'Gümüş', 'UKOIL'],
-};
-
-function onMarketChange() {
-  const market = document.getElementById('f-market').value;
-  const sel = document.getElementById('f-symbol-select');
-  const customWrap = document.getElementById('symbol-custom-wrap');
-  const custom = document.getElementById('f-symbol');
-  const presets = SYMBOL_PRESETS[market];
-  sel.innerHTML = '<option value="">— seç —</option>';
-  if (presets) {
-    presets.forEach(s => sel.innerHTML += `<option value="${s}">${s}</option>`);
-    sel.innerHTML += '<option value="__other__">Diğer...</option>';
-    sel.style.display = '';
-    customWrap.style.display = 'none';
-    custom.value = '';
-  } else {
-    // No presets — always show text input
-    sel.style.display = 'none';
-    customWrap.style.display = '';
-  }
-}
-
-function onSymbolPresetChange() {
-  const sel = document.getElementById('f-symbol-select');
-  const customWrap = document.getElementById('symbol-custom-wrap');
-  const custom = document.getElementById('f-symbol');
-  if (sel.value === '__other__') {
-    customWrap.style.display = '';
-    custom.value = '';
-    custom.focus();
-  } else {
-    customWrap.style.display = 'none';
-    custom.value = sel.value;
-  }
-}
 let cfOutcome = null;
 let cfPnl = null;
 let cfReview = { again: null, exit: null, plan: null };
-
-// ── INLINE CLOSE REVIEW STATE (for + Ekle form when KAPALI selected) ──
-
-function setInlineReview(key, val) {
-  inlineReview[key] = val;
-  const cls = { yes:'active-yes', no:'active-no', partial:'active-partial', early:'active-no', right:'active-yes', late:'active-partial' };
-  const groups = { again:['yes','partial','no'], exit:['early','right','late'], plan:['yes','partial','no'] };
-  groups[key].forEach(v => {
-    const el = document.getElementById(`irq-${key}-${v}`);
-    if (el) el.className = 't3-btn' + (v === val ? ' ' + cls[v] : '');
-  });
-}
-
-function toggleInlineMistake(el) {
-  const val = el.dataset.val;
-  if (val === 'Hatasız') {
-    document.querySelectorAll('#inline-mistake-list .mistake-item').forEach(m => m.classList.remove('selected'));
-    setInlineMistakes(el.classList.toggle('selected') ? ['Hatasız'] : []);
-    if (!el.classList.contains('selected')) setInlineMistakes([]);
-    return;
-  }
-  const hatasizEl = document.querySelector('#inline-mistake-list .mistake-item[data-val="Hatasız"]');
-  if (hatasizEl) hatasizEl.classList.remove('selected');
-  setInlineMistakes(inlineMistakes.filter(m => m !== 'Hatasız'));
-  el.classList.toggle('selected');
-  if (el.classList.contains('selected')) {
-    if (!inlineMistakes.includes(val)) inlineMistakes.push(val);
-  } else {
-    setInlineMistakes(inlineMistakes.filter(m => m !== val));
-  }
-}
-
-function handleInlineCloseScreenshot(input) {
-  const file = input.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = e => {
-    // Compress via canvas before storing to localStorage
-    const img = new Image();
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      let w = img.width, h = img.height;
-      const maxDim = 1280;
-      if (w > maxDim || h > maxDim) {
-        if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
-        else { w = Math.round(w * maxDim / h); h = maxDim; }
-      }
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, 0, 0, w, h);
-      const compressed = canvas.toDataURL('image/jpeg', 0.75);
-      setInlineCloseScreenshotData(compressed);
-      document.getElementById('inline-close-screenshot-img').src = compressed;
-      document.getElementById('inline-close-screenshot-preview').style.display = 'block';
-      document.getElementById('inline-close-screenshot-placeholder').style.display = 'none';
-      document.getElementById('inline-close-screenshot-remove').style.display = 'block';
-      document.getElementById('inline-close-screenshot-drop').style.borderColor = 'var(--accent)';
-    };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
-}
-
-function removeInlineCloseScreenshot() {
-  setInlineCloseScreenshotData(null);
-  document.getElementById('icf-screenshot').value = '';
-  document.getElementById('inline-close-screenshot-img').src = '';
-  document.getElementById('inline-close-screenshot-preview').style.display = 'none';
-  document.getElementById('inline-close-screenshot-placeholder').style.display = 'block';
-  document.getElementById('inline-close-screenshot-remove').style.display = 'none';
-  document.getElementById('inline-close-screenshot-drop').style.borderColor = 'var(--border)';
-}
-
-function resetInlineReview() {
-  setInlineReviewState({ again: null, exit: null, plan: null });
-  setInlineMistakes([]);
-  ['again-yes','again-partial','again-no','exit-early','exit-right','exit-late','plan-yes','plan-partial','plan-no'].forEach(k => {
-    const el = document.getElementById('irq-' + k);
-    if (el) el.className = 't3-btn';
-  });
-  document.querySelectorAll('#inline-mistake-list .mistake-item').forEach(m => m.classList.remove('selected'));
-  const noteEl = document.getElementById('icf-note');
-  if (noteEl) noteEl.value = '';
-  removeInlineCloseScreenshot();
-}
 
 function saveDraft() {
   if (editingTradeId) return; // Düzenleme modunda taslak kaydetme
@@ -286,253 +162,6 @@ async function init() {
   checkStorageHealth();
   enhanceImageDrops();
   cloudInit();
-}
-
-function switchPage(page, btn) {
-  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-  document.getElementById('page-' + page).classList.add('active');
-  btn.classList.add('active');
-  if (page === 'analytics') updateAnalytics();
-  if (page === 'review') renderReview();
-  if (page === 'add') updateDisciplineWarnings();
-}
-
-function checkOtherStrategy() {
-  const otherCb = document.getElementById('strategy-other-cb');
-  const otherField = document.getElementById('strategy-other-field');
-  if (otherField) otherField.style.display = otherCb?.checked ? 'block' : 'none';
-  const fibCb = document.getElementById('strategy-fib-cb');
-  const fibField = document.getElementById('strategy-fib-field');
-  if (fibField) fibField.style.display = fibCb?.checked ? 'block' : 'none';
-}
-
-function selectFibLevel(btn, val) {
-  document.querySelectorAll('.fib-btn').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  document.getElementById('fib-level-custom').value = val;
-}
-
-function clearFibButtons() {
-  document.querySelectorAll('.fib-btn').forEach(b => b.classList.remove('active'));
-}
-
-function getFibLevel() {
-  const fibCb = document.getElementById('strategy-fib-cb');
-  if (!fibCb?.checked) return null;
-  return document.getElementById('fib-level-custom')?.value.trim() || null;
-}
-
-function setFibLevel(val) {
-  if (!val) return;
-  const input = document.getElementById('fib-level-custom');
-  if (input) input.value = val;
-  document.querySelectorAll('.fib-btn').forEach(b => {
-    b.classList.toggle('active', b.getAttribute('onclick').includes("'" + val + "'"));
-  });
-}
-
-function getSelectedStrategies() {
-  const checkboxes = document.querySelectorAll('#strategy-checkboxes input[type="checkbox"]:checked');
-  const selected = Array.from(checkboxes).map(cb => {
-    if (cb.value === 'Diğer') {
-      const customText = document.getElementById('strategy-other-text').value.trim();
-      return customText ? `Diğer (${customText})` : 'Diğer';
-    }
-    if (cb.value === 'Fibonacci') {
-      const fibLevel = getFibLevel();
-      return fibLevel ? `Fibonacci (${fibLevel})` : 'Fibonacci';
-    }
-    return cb.value;
-  });
-  return selected;
-}
-
-function setSelectedStrategies(strategies) {
-  const checkboxes = document.querySelectorAll('#strategy-checkboxes input[type="checkbox"]');
-  checkboxes.forEach(cb => {
-    const isSelected = Array.isArray(strategies)
-      ? strategies.some(s => s === cb.value || (cb.value === 'Diğer' && s.startsWith('Diğer')) || (cb.value === 'Fibonacci' && s.startsWith('Fibonacci')))
-      : strategies === cb.value;
-    cb.checked = isSelected;
-  });
-  const otherStrategy = Array.isArray(strategies) ? strategies.find(s => s.startsWith('Diğer (')) : null;
-  if (otherStrategy) {
-    const match = otherStrategy.match(/Diğer \((.*?)\)/);
-    if (match) document.getElementById('strategy-other-text').value = match[1];
-  }
-  const fibStrategy = Array.isArray(strategies) ? strategies.find(s => s.startsWith('Fibonacci (')) : null;
-  if (fibStrategy) {
-    const match = fibStrategy.match(/Fibonacci \((.*?)\)/);
-    if (match) setFibLevel(match[1]);
-  }
-  checkOtherStrategy();
-}
-
-function setTradeStatus(status) {
-  setSelectedTradeStatus(status);
-  document.getElementById('status-open').classList.toggle('active', status === 'open');
-  document.getElementById('status-closed').classList.toggle('active', status === 'closed');
-  document.getElementById('exit-fields').style.display = status === 'closed' ? 'block' : 'none';
-  // Inline close review section visibility (shows close questions in form when KAPALI)
-  const reviewSection = document.getElementById('close-review-inline');
-  if (reviewSection) reviewSection.style.display = status === 'closed' ? 'block' : 'none';
-  if (status === 'closed') {
-    const now = new Date();
-    document.getElementById('f-exit-date').value = now.toISOString().slice(0,10);
-  }
-}
-
-function recalcEntry() {
-  const entry = parseFloat(document.getElementById('f-entry').value);
-  const exit = parseFloat(document.getElementById('f-exit').value);
-  const pos = parseFloat(document.getElementById('f-possize').value);
-  const box = document.getElementById('entry-calc-box');
-  // Düzenlenen işlemde kısmi çıkış varsa realize P&L toplama eklenir (kalan poz 0 olabilir)
-  const editing = editingTradeId ? trades.find(t => t.id === editingTradeId) : null;
-  const partials = (editing && editing.partialExits) || [];
-  const realized = partials.reduce((s, p) => s + (p.pnl || 0), 0);
-
-  if (!exit || !entry || (!pos && !partials.length)) {
-    box.className = 'calc-box';
-    box.innerHTML = '<div class="calc-empty">Çıkış fiyatı gir → Sonuç ve P&L otomatik hesaplanır</div>';
-    setEntryOutcome(null);
-    setEntryPnl(null);
-    return;
-  }
-
-  const priceDiff = selectedDir === 'long' ? exit - entry : entry - exit;
-  const usd = (pos ? pos * Math.abs(exit - entry) / entry * (priceDiff >= 0 ? 1 : -1) : 0) + realized;
-  const isProfit = partials.length ? usd >= 0 : priceDiff >= 0;
-
-  let outcome = 'be';
-  if (Math.abs(usd) > 0.01) outcome = usd > 0 ? 'win' : 'loss';
-
-  // Direction-aware move: positive = profit direction
-  const dirMovePct = priceDiff / entry * 100;
-  const rawMovePct = (exit - entry) / entry * 100;
-
-  box.className = 'calc-box has-data';
-  box.innerHTML = `
-    <div class="calc-row">
-      <span class="calc-key">Fiyat Hareketi</span>
-      <span class="calc-val ${rawMovePct>=0?'pos':'neg'}">${rawMovePct>=0?'+':''}${rawMovePct.toFixed(2)}%</span>
-    </div>
-    <div class="calc-row">
-      <span class="calc-key">Sonuç</span>
-      <span class="calc-val" style="font-weight:800;font-size:15px;color:${outcome==='win'?'var(--green)':outcome==='loss'?'var(--red)':'var(--muted)'}">
-        ${outcome==='win'?'✓ WIN':outcome==='loss'?'✗ LOSS':'= BE'}
-      </span>
-    </div>
-    ${partials.length ? `<div class="calc-row"><span class="calc-key">Kısmi Realize (${partials.length}×)</span><span class="calc-val">${realized>=0?'+':''}$${realized.toFixed(2)}</span></div>` : ''}
-    <div class="calc-row">
-      <span class="calc-key">P&L (${selectedDir==='long'?'Long':'Short'} · spot)</span>
-      <span class="calc-val ${isProfit?'pos':'neg'}">${isProfit?'+':''}$${usd.toFixed(2)}</span>
-    </div>
-  `;
-
-  setEntryOutcome(outcome);
-  setEntryPnl(usd);
-}
-
-function setDir(dir) {
-  setSelectedDir(dir);
-  document.getElementById('dir-long').classList.toggle('active', dir === 'long');
-  document.getElementById('dir-short').classList.toggle('active', dir === 'short');
-  recalc();
-  recalcEntry(); // çıkış girilmişse sonuç/P&L yeni yöne göre yeniden hesaplanır
-}
-
-function setEmotion(val) {
-  selectedEmotion = val;
-  document.querySelectorAll('.star').forEach((s,i) => s.classList.toggle('active', i < val));
-}
-
-function setSetupQuality(q) {
-  setSelectedSetupQuality(q || null);
-  const sel = document.getElementById('f-quality');
-  if (sel && sel.value !== (q || '')) sel.value = q || '';
-}
-
-function toggleMistake(el) {
-  const val = el.dataset.val;
-  if (val === 'Hatasız') {
-    // Clear all others, toggle only Hatasız
-    document.querySelectorAll('.mistake-item').forEach(m => m.classList.remove('selected'));
-    setSelectedMistakes(el.classList.toggle('selected') ? ['Hatasız'] : []);
-    if (!el.classList.contains('selected')) setSelectedMistakes([]);
-    return;
-  }
-  // Remove Hatasız if selecting an error
-  const hatasizEl = document.querySelector('.mistake-item[data-val="Hatasız"]');
-  if (hatasizEl) hatasizEl.classList.remove('selected');
-  setSelectedMistakes(selectedMistakes.filter(m => m !== 'Hatasız'));
-
-  el.classList.toggle('selected');
-  if (el.classList.contains('selected')) {
-    if (!selectedMistakes.includes(val)) selectedMistakes.push(val);
-  } else {
-    setSelectedMistakes(selectedMistakes.filter(m => m !== val));
-  }
-}
-
-function setPlan(p) {
-  setSelectedPlan(p);
-  document.getElementById('plan-yes').classList.toggle('active', p === 'yes');
-  document.getElementById('plan-no').classList.toggle('active', p === 'no');
-}
-
-// ── AUTO CALC (ENTRY FORM) ──
-function recalc() {
-  const entry = parseFloat(document.getElementById('f-entry').value);
-  const sl = parseFloat(document.getElementById('f-sl').value);
-  const tp = parseFloat(document.getElementById('f-tp').value);
-  const pos = parseFloat(document.getElementById('f-possize').value);
-  const box = document.getElementById('calc-box');
-  const rows = [];
-
-  if (!entry || isNaN(entry)) {
-    box.className = 'calc-box';
-    box.innerHTML = '<div class="calc-empty">Giriş · SL · Pozisyon gir → otomatik hesap</div>';
-    return;
-  }
-
-  if (sl && !isNaN(sl)) {
-    const riskPct = Math.abs((sl - entry) / entry * 100);
-    rows.push({ k:'SL Uzaklığı', v:`%${riskPct.toFixed(2)}`, c:'neg' });
-    if (pos && !isNaN(pos)) {
-      const riskUsd = pos * riskPct / 100;
-      rows.push({ k:'Risk ($)', v:`-$${riskUsd.toFixed(2)}`, c:'neg' });
-    }
-  }
-
-  if (tp && !isNaN(tp)) {
-    const tpPct = Math.abs((tp - entry) / entry * 100);
-    rows.push({ k:'TP Uzaklığı', v:`%${tpPct.toFixed(2)}`, c:'pos' });
-    if (pos && !isNaN(pos)) {
-      const tpUsd = pos * tpPct / 100;
-      rows.push({ k:'Hedef Kâr ($)', v:`+$${tpUsd.toFixed(2)}`, c:'pos' });
-    }
-  }
-
-  if (sl && tp && !isNaN(sl) && !isNaN(tp)) {
-    const riskPct = Math.abs((sl - entry) / entry);
-    const rewardPct = Math.abs((tp - entry) / entry);
-    if (riskPct > 0) {
-      const rr = (rewardPct / riskPct).toFixed(2);
-      rows.push({ k:'R:R Oranı', v:`1 : ${rr}`, c: parseFloat(rr)>=1?'pos':'neg' });
-    }
-  }
-
-  if (rows.length === 0) {
-    box.className = 'calc-box';
-    box.innerHTML = '<div class="calc-empty">Giriş · SL · Pozisyon gir → otomatik hesap</div>';
-    return;
-  }
-
-  box.className = 'calc-box has-data';
-  box.innerHTML = rows.map(r => `<div class="calc-row"><span class="calc-key">${r.k}</span><span class="calc-val ${r.c||''}">${r.v}</span></div>`).join('');
-  checkLiveRiskWarnings();
 }
 
 // ── SAVE ──
@@ -721,208 +350,6 @@ function resetForm() {
   if (qualitySel) qualitySel.value = '';
   onMarketChange();
   recalc();
-}
-
-// ── CLOSE TRADE ──
-// ── ADD POSITION (KADEME) ──
-
-function openAddPositionModal(id) {
-  setActiveAddPositionId(id);
-  const t = trades.find(x => x.id === id);
-  if (!t) return;
-
-  const entries = t.entries || [{ price: t.entry, size: t.posSize, date: t.date }];
-  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
-  const totalSize = closedSize ? (t.posSize || 0) : entries.reduce((s, e) => s + (e.size || 0), 0); // kısmi çıkış varsa açık poz
-  const avgEntry = t.entry; // already computed
-
-  document.getElementById('add-position-summary').innerHTML =
-    `Ort. Giriş: <span style="color:var(--accent)">${avgEntry}</span>  ·  Toplam Poz: <span style="color:var(--accent)">$${totalSize.toLocaleString()}</span>  ·  Kademeler: <span style="color:var(--accent)">${entries.length}×</span>`;
-
-  document.getElementById('ap-price').value = '';
-  document.getElementById('ap-size').value = '';
-  document.getElementById('ap-date').value = new Date().toISOString().slice(0, 10);
-  document.getElementById('ap-calc').className = 'calc-box';
-  document.getElementById('ap-calc').innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → yeni ortalama hesaplanır</div>';
-  document.getElementById('add-position-modal').classList.add('open');
-}
-
-function recalcAddPosition() {
-  const t = trades.find(x => x.id === activeAddPositionId);
-  if (!t) return;
-  const newPrice = parseFloat(document.getElementById('ap-price').value);
-  const newSize = parseFloat(document.getElementById('ap-size').value);
-  const box = document.getElementById('ap-calc');
-
-  if (!newPrice || !newSize) {
-    box.className = 'calc-box';
-    box.innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → yeni ortalama hesaplanır</div>';
-    return;
-  }
-
-  const entries = t.entries || [{ price: t.entry, size: t.posSize, date: t.date }];
-  // Kısmi çıkış varsa taban = açık pozisyon (posSize) ve mevcut ort. giriş
-  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
-  const totalSize = closedSize ? (t.posSize || 0) : entries.reduce((s, e) => s + (e.size || 0), 0);
-  const weightedSum = closedSize ? totalSize * t.entry : entries.reduce((s, e) => s + (e.price * e.size), 0);
-  const newAvg = (weightedSum + newPrice * newSize) / (totalSize + newSize);
-
-  box.className = 'calc-box has-data';
-  box.innerHTML = `
-    <div class="calc-row"><span class="calc-key">Eski Ort. Giriş</span><span class="calc-val">${t.entry}</span></div>
-    <div class="calc-row"><span class="calc-key">Yeni Ort. Giriş</span><span class="calc-val" style="color:var(--accent)">${newAvg.toFixed(4)}</span></div>
-    <div class="calc-row"><span class="calc-key">Toplam Pozisyon</span><span class="calc-val">$${(totalSize + newSize).toLocaleString()}</span></div>
-    <div class="calc-row"><span class="calc-key">Kademe Sayısı</span><span class="calc-val">${entries.length + 1}×</span></div>
-  `;
-}
-
-function confirmAddPosition() {
-  const t = trades.find(x => x.id === activeAddPositionId);
-  if (!t) return;
-  const newPrice = parseFloat(document.getElementById('ap-price').value);
-  const newSize = parseFloat(document.getElementById('ap-size').value);
-  const newDate = document.getElementById('ap-date').value;
-  if (!newPrice || !newSize) { showToast('⚠️ Fiyat ve miktar girin!', 'err'); return; }
-
-  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
-  if (!t.entries) t.entries = [{ price: t.entry, size: t.originalPosSize || t.posSize, date: t.date }];
-  t.entries.push({ price: newPrice, size: newSize, date: newDate });
-
-  if (closedSize) {
-    // Kısmi çıkış sonrası: açık poz = kalan + yeni; ort. giriş = açık pozun ağırlıklı ortalaması;
-    // originalPosSize (toplam açılan) yeni kademe kadar artar → kalan = originalPosSize − kapanan
-    const openSize = t.posSize || 0;
-    t.entry = parseFloat(((openSize * t.entry + newPrice * newSize) / (openSize + newSize)).toFixed(6));
-    t.posSize = openSize + newSize;
-    t.originalPosSize = (t.originalPosSize || openSize + closedSize) + newSize;
-  } else {
-  // Recalc average entry and total size
-  const totalSize = t.entries.reduce((s, e) => s + (e.size || 0), 0);
-  const newAvg = t.entries.reduce((s, e) => s + e.price * e.size, 0) / totalSize;
-  t.entry = parseFloat(newAvg.toFixed(6));
-  t.posSize = totalSize;
-  }
-
-  saveData();
-  document.getElementById('add-position-modal').classList.remove('open');
-  setActiveAddPositionId(null);
-  renderTradeList();
-  updateStats();
-  showToast('✓ Kademe eklendi!');
-}
-
-function closeAddPositionModal(e) {
-  if (e.target === document.getElementById('add-position-modal')) {
-    document.getElementById('add-position-modal').classList.remove('open');
-    setActiveAddPositionId(null);
-  }
-}
-
-// ── PARTIAL CLOSE (KISMİ ÇIKIŞ) ──
-
-function openPartialCloseModal(id) {
-  setActivePartialCloseId(id);
-  const t = trades.find(x => x.id === id);
-  if (!t) return;
-
-  const partials = t.partialExits || [];
-  const closedSize = partials.reduce((s, p) => s + (p.size || 0), 0);
-  const totalOriginal = t.originalPosSize || t.posSize + closedSize;
-  const remainingSize = totalOriginal - closedSize;
-  const realizedPnl = partials.reduce((s, p) => s + (p.pnl || 0), 0);
-
-  document.getElementById('partial-close-summary').innerHTML =
-    `Ort. Giriş: <span style="color:var(--accent)">${t.entry}</span>  ·  Kalan Poz: <span style="color:var(--accent)">$${remainingSize.toLocaleString()}</span>` +
-    (partials.length ? `<br>Önceki çıkışlar: <span style="color:var(--green)">${partials.length}× · Realize: ${realizedPnl >= 0 ? '+' : ''}$${realizedPnl.toFixed(2)}</span>` : '');
-
-  document.getElementById('pc-price').value = '';
-  document.getElementById('pc-size').value = remainingSize > 0 ? '' : '';
-  document.getElementById('pc-date').value = new Date().toISOString().slice(0, 10);
-  document.getElementById('pc-note').value = '';
-  document.getElementById('pc-calc').className = 'calc-box';
-  document.getElementById('pc-calc').innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → kısmi P&L hesaplanır</div>';
-  document.getElementById('partial-close-modal').classList.add('open');
-}
-
-function recalcPartialClose() {
-  const t = trades.find(x => x.id === activePartialCloseId);
-  if (!t) return;
-  const exitPrice = parseFloat(document.getElementById('pc-price').value);
-  const closeSize = parseFloat(document.getElementById('pc-size').value);
-  const box = document.getElementById('pc-calc');
-
-  if (!exitPrice || !closeSize) {
-    box.className = 'calc-box';
-    box.innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → kısmi P&L hesaplanır</div>';
-    return;
-  }
-
-  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
-  const pnl = closeSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1);
-  const isProfit = pnl >= 0;
-
-  const partials = t.partialExits || [];
-  const closedSize = partials.reduce((s, p) => s + (p.size || 0), 0);
-  const remainingAfter = t.posSize - closedSize - closeSize;
-
-  box.className = 'calc-box has-data';
-  box.innerHTML = `
-    <div class="calc-row"><span class="calc-key">Kısmi P&L</span><span class="calc-val ${isProfit ? 'pos' : 'neg'}">${isProfit ? '+' : ''}$${pnl.toFixed(2)}</span></div>
-    <div class="calc-row"><span class="calc-key">Kalan Pozisyon</span><span class="calc-val ${remainingAfter <= 0 ? 'neg' : 'open-col'}">$${Math.max(0, remainingAfter).toLocaleString()}</span></div>
-    ${remainingAfter <= 0 ? '<div class="calc-row"><span class="calc-key" style="color:var(--orange)">⚠️ Pozisyon tamamen kapanır</span><span class="calc-val"></span></div>' : ''}
-  `;
-}
-
-function confirmPartialClose() {
-  const t = trades.find(x => x.id === activePartialCloseId);
-  if (!t) return;
-  const exitPrice = parseFloat(document.getElementById('pc-price').value);
-  const closeSize = parseFloat(document.getElementById('pc-size').value);
-  const date = document.getElementById('pc-date').value;
-  const note = document.getElementById('pc-note').value.trim();
-
-  if (!exitPrice || !closeSize) { showToast('⚠️ Fiyat ve miktar girin!', 'err'); return; }
-
-  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
-  const pnl = closeSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1);
-
-  if (!t.partialExits) t.partialExits = [];
-  t.partialExits.push({ price: exitPrice, size: closeSize, date, pnl: parseFloat(pnl.toFixed(2)), note });
-
-  // Check if fully closed
-  const closedSize = t.partialExits.reduce((s, p) => s + (p.size || 0), 0);
-  const totalPnl = t.partialExits.reduce((s, p) => s + (p.pnl || 0), 0);
-  const remainingSize = (t.originalPosSize || t.posSize) - closedSize;
-
-  // Store original posSize first time
-  if (!t.originalPosSize) t.originalPosSize = t.posSize;
-
-  if (closedSize >= t.originalPosSize) {
-    t.isOpen = false;
-    t.posSize = 0;
-    t.pnl = parseFloat(totalPnl.toFixed(2));
-    t.outcome = totalPnl > 0.01 ? 'win' : totalPnl < -0.01 ? 'loss' : 'be';
-    t.exitPrice = exitPrice;
-    t.exitDate = date;
-    showToast('✓ Pozisyon tamamen kapandı!');
-  } else {
-    t.posSize = parseFloat(remainingSize.toFixed(2));
-    t.pnl = parseFloat(totalPnl.toFixed(2));
-    showToast(`✓ Kısmi çıkış · Kalan: $${t.posSize.toLocaleString()} · Realize: ${pnl >= 0 ? '+' : ''}$${pnl.toFixed(2)}`);
-  }
-
-  saveData();
-  document.getElementById('partial-close-modal').classList.remove('open');
-  setActivePartialCloseId(null);
-  renderTradeList();
-  updateStats();
-}
-
-function closePartialCloseModal(e) {
-  if (e.target === document.getElementById('partial-close-modal')) {
-    document.getElementById('partial-close-modal').classList.remove('open');
-    setActivePartialCloseId(null);
-  }
 }
 
 function openCloseModal(id) {
@@ -1487,13 +914,8 @@ function loadCompactPref() {
 
 // ── window köprüsü için dışa aktarımlar (bkz. expose-globals.js): satır içi işleyicilerin çağırdığı 58 fonksiyon ──
 export {
-  applyDraft, checkOtherStrategy, clearFibButtons, closeAddPositionModal, closePartialCloseModal,
-  closeTrade, confirmAddPosition, confirmChecklist, confirmPartialClose, discardDraft, editTrade,
-  handleInlineCloseScreenshot, onMarketChange, onSymbolPresetChange, openAddPositionModal,
-  openCloseModal, openPartialCloseModal, recalc, recalcAddPosition, recalcClose, recalcEntry,
-  recalcPartialClose, removeInlineCloseScreenshot, saveTrade, selectFibLevel, setDir,
-  setInlineReview, setPlan, setReview, setSetupQuality, setTradeStatus, showDetail, switchPage,
-  toggleCompact, toggleInlineMistake, toggleMistake,
+  applyDraft, closeTrade, confirmChecklist, discardDraft, editTrade, openCloseModal, recalcClose,
+  saveTrade, setReview, showDetail, toggleCompact,
 };
 export { setReviewPeriod } from '../features/review/review.js';
 export { closeChecklist, toggleCheck } from '../features/discipline/checklist.js';
@@ -1504,7 +926,22 @@ export { resetAllData } from '../storage/reset.js';
 export { cloudSignOut, cloudSyncNow } from '../sync/firebase.js';
 export { syncButtonClick } from '../ui/sync-menu.js';
 export { cancelCrop, confirmCrop, openCropModal, openCropModalForClose } from '../features/images/cropper.js';
-export { handleCloseScreenshot, handleScreenshot, removeCloseScreenshot, removeScreenshot } from '../features/images/screenshots.js';
+export {
+  handleCloseScreenshot, handleScreenshot, removeCloseScreenshot, removeScreenshot,
+} from '../features/images/screenshots.js';
 export { captureScreenTo, pasteImageTo } from '../features/images/capture.js';
+export { switchPage } from '../ui/pages.js';
+export { onMarketChange, onSymbolPresetChange } from '../features/trades/symbols.js';
+export { checkOtherStrategy, clearFibButtons, selectFibLevel } from '../features/trades/strategy.js';
+export {
+  recalc, recalcEntry, setDir, setPlan, setSetupQuality, setTradeStatus, toggleMistake,
+} from '../features/trades/entry-form.js';
+export {
+  handleInlineCloseScreenshot, removeInlineCloseScreenshot, setInlineReview, toggleInlineMistake,
+} from '../features/trades/inline-review.js';
+export {
+  closeAddPositionModal, closePartialCloseModal, confirmAddPosition, confirmPartialClose,
+  openAddPositionModal, openPartialCloseModal, recalcAddPosition, recalcPartialClose,
+} from '../features/trades/positions.js';
 // Başlatma (src/main.js çağırır):
 export { init };
