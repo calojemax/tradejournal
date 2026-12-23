@@ -1,5 +1,6 @@
 // TradeLog — İşlem kaydetme, düzenleme kaydı ve form sıfırlama; checklist onayı.
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
+// Kart 11 (A2-30): düzenlemede giriş fiyatı değişince kısmi çıkış P&L'i yeniden hesaplanır (doSaveTrade).
 
 import {
   trades, selectedDir, selectedTradeStatus, entryOutcome, entryPnl, selectedPlan,
@@ -20,6 +21,7 @@ import { onMarketChange } from './symbols.js';
 import { getSelectedStrategies } from './strategy.js';
 import { setTradeStatus, setDir, recalc } from './entry-form.js';
 import { resetInlineReview } from './inline-review.js';
+import { computeClosePnl, recalcPartialExits, roundPnl } from '../../lib/pnl.js';
 
 // ── SAVE ──
 export function saveTrade() {
@@ -114,6 +116,7 @@ function doSaveTrade() {
   const inlineCloseNote = (document.getElementById('icf-note')?.value || '').trim();
 
   let trade;
+  let partialsRecalculated = false;
   if (existing) {
     // Edit mode: merge over existing, preserving fields that aren't in the form
     trade = { ...existing, ...formFields, ...statusFields };
@@ -136,6 +139,19 @@ function doSaveTrade() {
     // Preserve partials/entries if any
     if (existing.partialExits) trade.partialExits = existing.partialExits;
     if (existing.entries) trade.entries = existing.entries;
+    // Kart 11 — A2-30: giriş fiyatı değiştiyse kısmi çıkışların pnl'i yeni girişle yeniden hesaplanır; kapalı
+    // işlemde toplam pnl/outcome da yeni kısmi değerlerle (computeClosePnl, recalcEntry ile aynı girdiler).
+    // Giriş aynıysa ya da kısmi çıkış yoksa hiçbir şey yeniden hesaplanmaz (davranış eskisi gibi).
+    const partials = Array.isArray(existing.partialExits) ? existing.partialExits : [];
+    if (partials.length && entry && entry !== existing.entry) {
+      trade.partialExits = recalcPartialExits(partials, { direction: selectedDir, entry });
+      partialsRecalculated = true;
+      if (!isOpen) {
+        const c = computeClosePnl({ direction: selectedDir, entry, exitPrice, posSize: pos, partialExits: trade.partialExits });
+        trade.pnl = roundPnl(c.usd);
+        trade.outcome = c.outcome;
+      }
+    }
   } else {
     // New trade - include inline review data when saved as closed
     trade = {
@@ -159,7 +175,9 @@ function doSaveTrade() {
 
   saveData(); // async IndexedDB write (fire-and-forget, errors shown via toast)
   localStorage.removeItem(DRAFT_KEY);
-  showToast(editingTradeId ? '✓ Güncellendi!' : isOpen ? '⏳ Açık pozisyon kaydedildi!' : '✓ Kaydedildi!');
+  showToast(editingTradeId
+    ? (partialsRecalculated ? '✓ Güncellendi! Kısmi çıkışların kâr/zararı yeniden hesaplandı' : '✓ Güncellendi!')
+    : isOpen ? '⏳ Açık pozisyon kaydedildi!' : '✓ Kaydedildi!');
   resetForm();
   renderTradeList();
   updateStats();

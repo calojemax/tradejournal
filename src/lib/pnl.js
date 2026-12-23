@@ -29,3 +29,28 @@ export function outcomeForPnl(usd) {
 }
 
 export const roundPnl = usd => parseFloat(usd.toFixed(2));
+
+// Kart 11 — A2-30: kısmi çıkış P&L'i. positions.js'teki (recalcPartialClose / confirmPartialClose) eski satırın
+// birebir aynısı: size · |price − entry| / entry · (priceDiff ≥ 0 ? 1 : −1). Kayda roundPnl ile yazılır.
+export function partialExitPnl({ direction, entry, price, size }) {
+  const priceDiff = direction === 'long' ? price - entry : entry - price;
+  return size * Math.abs(price - entry) / entry * (priceDiff >= 0 ? 1 : -1);
+}
+
+const isNum = v => typeof v === 'number' && Number.isFinite(v);
+
+/**
+ * Kart 11 — A2-30: giriş fiyatı düzenlenen işlemin kısmi çıkışlarını yeni girişle yeniden hesaplar. SAF: girdiyi
+ * değiştirmez; her kısmi çıkış için yeni bir nesne döner. Yalnızca `pnl` değişir (anahtar kümesi, sıra ve diğer
+ * alanlar aynı; yeni alan eklenmez). Fiyatı ya da miktarı sayı olmayan kısmi çıkışın pnl'i olduğu gibi kalır.
+ * entry geçersizse (sayı değil ya da ≤ 0) liste olduğu gibi kopyalanır.
+ */
+export function recalcPartialExits(partialExits, { direction, entry }) {
+  const list = Array.isArray(partialExits) ? partialExits : [];
+  const ok = isNum(entry) && entry > 0;
+  return list.map(p => {
+    if (!p || typeof p !== 'object') return p;
+    if (!ok || !isNum(p.price) || !isNum(p.size)) return { ...p };
+    return { ...p, pnl: roundPnl(partialExitPnl({ direction, entry, price: p.price, size: p.size })) };
+  });
+}
