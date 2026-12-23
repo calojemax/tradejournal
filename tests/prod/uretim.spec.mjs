@@ -205,8 +205,14 @@ test('kalıcı (sahte) oturumla açılış, Firebase sunucuları kesik: SDK jeto
   await expectToast(page, '⏳ Açık pozisyon kaydedildi!');
   await pollIDB(page, d => d && d.length === 1);
   await page.waitForTimeout(3000); // bekleyen gönderim denemeleri (cloudSchedulePush) çalışsın
-  // G-41: navigator.onLine true iken durum 'syncing'de kalıyor (hata/çevrimdışı göstergesine geçmiyor); 'ok' olmamalı
+  // G-41 (kapandı): navigator.onLine true iken sunucu yanıt vermiyor; durum 'ok' olmamalı ve gösterge
+  // ~15 sn sonra "⟳ Senkronize ediliyor…"dan "Bağlantı bekleniyor"a dönmeli (önceden 45 sn sonra hâlâ senkronize ediliyor)
   expect(await page.evaluate(() => cloud.status)).not.toBe('ok');
+  await expect(page.locator('#sync-btn')).toHaveAttribute('data-sync-shown', 'waiting', { timeout: 25_000 });
+  await page.click('#sync-btn');
+  await expect(page.locator('#sync-menu-status')).toHaveText('⚠ Bağlantı bekleniyor — sunucuya ulaşılamıyor, bağlanınca gönderilecek');
+  await page.keyboard.press('Escape');
+  expect(await page.evaluate(() => cloud.status), 'yalnızca gösterim').toBe('syncing');
   for (const t of ['Analiz', '📊 Review', 'Journal']) await gotoTab(page, t);
   await expect(card(page, 'BTC')).toBeVisible();
   expect((await readIDB(page)).map(t => t.symbol)).toEqual(['BTC']);
