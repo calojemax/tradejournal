@@ -6,7 +6,6 @@ import { DB_NAME, DB_VERSION, STORE_NAME } from './keys.js';
 import { readLegacyTrades } from './legacy.js';
 
 let dbInstance = null;
-let dbReady = false;
 
 function openDB() {
   if (dbInstance) return Promise.resolve(dbInstance);
@@ -19,7 +18,7 @@ function openDB() {
         db.createObjectStore(STORE_NAME);
       }
     };
-    req.onsuccess = e => { dbInstance = e.target.result; dbReady = true; resolve(dbInstance); };
+    req.onsuccess = e => { dbInstance = e.target.result; resolve(dbInstance); };
     req.onerror = e => reject(e.target.error);
   });
 }

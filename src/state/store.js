@@ -26,14 +26,13 @@ export let selectedDir = 'long';
 export let selectedTradeStatus = 'open';
 export let entryOutcome = null;
 export let entryPnl = null;
-export let selectedOutcome = null;
 export let selectedPlan = null;
 export let selectedSetupQuality = null;
 export let selectedMistakes = [];
 export let screenshotData = null;
 export let editingTradeId = null;
 
-// ── Kapanış modalı (activeCloseId hiç okunmuyor; kapanış kimliğinin asıl kaynağı window.CLOSE_ID — bkz. Kart 4 raporu) ──
+// ── Kapanış modalı: kapanış kimliğinin tek kaynağı (Kart 8: window.CLOSE_ID kaldırıldı; recalcClose/closeTrade buradan okur) ──
 export let activeCloseId = null;
 
 // ── Satır içi kapanış incelemesi (+ Ekle, KAPALI seçiliyken) ──
@@ -55,7 +54,6 @@ export function setSelectedDir(v) { return (selectedDir = v); }
 export function setSelectedTradeStatus(v) { return (selectedTradeStatus = v); }
 export function setEntryOutcome(v) { return (entryOutcome = v); }
 export function setEntryPnl(v) { return (entryPnl = v); }
-export function setSelectedOutcome(v) { return (selectedOutcome = v); }
 export function setSelectedPlan(v) { return (selectedPlan = v); }
 export function setSelectedSetupQuality(v) { return (selectedSetupQuality = v); }
 export function setSelectedMistakes(v) { return (selectedMistakes = v); }

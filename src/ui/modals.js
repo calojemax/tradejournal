@@ -15,7 +15,6 @@ function closeAnyModal() {
   setActiveCloseId(null);
   setActiveAddPositionId(null);
   setActivePartialCloseId(null);
-  window.CLOSE_ID = null;
 }
 
 export function attachHandleListeners() {

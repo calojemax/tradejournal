@@ -1,8 +1,8 @@
-// TradeLog — Kapanış formu (kapanış kimliği window.CLOSE_ID).
+// TradeLog — Kapanış formu (kapanış kimliği: store.js activeCloseId — Kart 8'e kadar window.CLOSE_ID ile çift kaynaktı).
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
 
 import {
-  trades, selectedMistakes, closeScreenshotData, setSelectedMistakes, setActiveCloseId,
+  trades, selectedMistakes, closeScreenshotData, activeCloseId, setSelectedMistakes, setActiveCloseId,
 } from '../../state/store.js';
 import { showToast } from '../../ui/toast.js';
 import { saveData } from '../../storage/persist.js';
@@ -16,8 +16,7 @@ let cfPnl = null;
 let cfReview = { again: null, exit: null, plan: null };
 
 export function openCloseModal(id) {
-  // Store ID globally FIRST - before anything else
-  window.CLOSE_ID = id;
+  // Store ID FIRST - before anything else
   setActiveCloseId(id);
   cfOutcome = null;
   cfPnl = null;
@@ -42,8 +41,7 @@ export function openCloseModal(id) {
   removeCloseScreenshot();
 
   showDetail(id, true);
-  // Store ID globally - most reliable approach
-  window.CLOSE_ID = id;
+  setActiveCloseId(id);
 }
 
 export function setReview(key, val) {
@@ -57,7 +55,7 @@ export function setReview(key, val) {
 }
 
 export function recalcClose() {
-  const id = window.CLOSE_ID;
+  const id = activeCloseId;
   const t = trades.find(x => x.id === id || String(x.id) === String(id));
   if (!t) return;
   const exitPrice = parseFloat(document.getElementById('cf-exit').value);
@@ -114,7 +112,7 @@ export function recalcClose() {
 }
 
 export function closeTrade() {
-  const id = window.CLOSE_ID;
+  const id = activeCloseId;
   const t = trades.find(x => x.id === id || String(x.id) === String(id));
   if (!t) { showToast('⚠️ Modalı kapatıp tekrar aç. ID: ' + id, 'err'); return; }
 

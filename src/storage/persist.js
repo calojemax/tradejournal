@@ -7,7 +7,7 @@ import { showToast } from '../ui/toast.js';
 import { dbSaveTrades } from './idb.js';
 
 // Fire-and-forget save: writes to IndexedDB in background.
-// localStorage used as small backup (first 50 trades without screenshots) for safety.
+// localStorage used as small backup (first 100 trades without screenshots) for safety.
 let _pendingSaves = 0;
 export function saveData() {
   _pendingSaves++;
