@@ -51,7 +51,10 @@ export async function dbSaveTrades(tradesArray) {
 
 export async function initStorage() {
   const dbTrades = await dbLoadTrades();
-  if (dbTrades && dbTrades.length > 0) {
+  // G-14 (Kart 6): IndexedDB'de 'all' anahtarı VARSA (boş dizi dahil) kaynak odur. Eskiden yalnızca
+  // dolu dizi kabul ediliyordu; göçten sonra işlemler tek tek silinince [] kalıyor, eski tradelog_v3
+  // yeniden yükleniyor ve silinen işlemler geri dönüyordu. Göç yalnızca anahtar hiç yokken (null) yapılır.
+  if (Array.isArray(dbTrades)) {
     // IndexedDB has data, use it
     setTrades(dbTrades);
     console.log('[storage] Loaded', trades.length, 'trades from IndexedDB');
