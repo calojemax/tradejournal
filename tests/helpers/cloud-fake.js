@@ -53,6 +53,9 @@
   };
   window.addEventListener('online', () => { offlineQueue.splice(0).forEach(r => r()); });
   const later = fn => setTimeout(fn, 0);
+  // Kendi yazmamızın yankısı (hasPendingWrites) — bekleyen yankı sayısı testte 'durulma' için okunur
+  let pendingEchoes = 0;
+  const echo = fn => { pendingEchoes++; later(() => { pendingEchoes--; fn(); }); };
 
   function makeDoc(uid, id, data, pending) {
     return {
@@ -130,7 +133,7 @@
             col(uid).set(id, { ...obj });
             log.push({ op: 'set', uid, id, at: Date.now() });
             persist();
-            later(() => emit(uid, [{ type: existed ? 'modified' : 'added', doc: makeDoc(uid, id, obj, true) }]));
+            echo(() => emit(uid, [{ type: existed ? 'modified' : 'added', doc: makeDoc(uid, id, obj, true) }]));
           },
           async delete() {
             await wait();
@@ -138,7 +141,7 @@
             col(uid).delete(id);
             log.push({ op: 'delete', uid, id, at: Date.now() });
             persist();
-            if (old) later(() => emit(uid, [{ type: 'removed', doc: makeDoc(uid, id, old, true) }]));
+            if (old) echo(() => emit(uid, [{ type: 'removed', doc: makeDoc(uid, id, old, true) }]));
           },
         };
       },
@@ -209,6 +212,7 @@
     releaseServer() { const h = heldServer.splice(0); h.forEach(f => later(f)); return h.length; },
     get heldServerCount() { return heldServer.length; },
     get pendingOffline() { return offlineQueue.length; },
+    get pendingEchoes() { return pendingEchoes; },
     emitError(uid, code) {
       listeners.filter(l => l.active && l.uid === uid).forEach(l => { const e = new Error(code); e.code = code; l.err && l.err(e); });
     },
