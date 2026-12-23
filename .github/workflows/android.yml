@@ -1,0 +1,92 @@
+# TradeLog mağaza uygulaması (Capacitor) — Android debug APK (Aşama 3, Kart 3.1).
+#
+# Mevcut TWA iş akışından (build-apk.yml, paket com.tradelog.app) TAMAMEN ayrıdır; ona dokunmaz.
+# Bu iş akışı android/ klasöründeki Capacitor projesini (geçici paket adı capacitor.config.json'da)
+# derler. İmzalı AAB burada YOK (Kart 3.6). Secrets kullanılmaz.
+#
+# Sürüm gerekçeleri (docs/raporlar/asama3-kart31-capacitor.md):
+#   - Node 24: @capacitor/cli 9 "engines.node >= 24" ister.
+#   - Java 21: Capacitor 9 Android kütüphanesi Java 21 kaynak/hedef uyumluluğuyla derlenir (AGP 9.4.1).
+#   - Gradle: depodaki wrapper (android/gradlew, Gradle 9.8.2); setup-gradle yalnızca önbellek ve
+#     wrapper doğrulaması için. Runner'daki gradle komutu kullanılmaz.
+#   - Eylemler SHA'ya sabit (yorumda sürüm), runner imajı sabit etiket (ubuntu-24.04).
+name: Android (Capacitor) debug APK
+
+on:
+  push:
+    branches: [app-store]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  assemble-debug:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Bağımlılıklar (npm ci)
+        run: npm ci
+
+      - name: Android kimliği capacitor.config.json ile tutarlı mı
+        run: node scripts/android-kimlik.mjs --check
+
+      - name: Web derlemesi (vite build → dist/)
+        run: npm run build
+
+      - name: Capacitor eşitleme (dist/ → android/app/src/main/assets/public)
+        run: npx cap sync android
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # Lisansları kabul eder; derleme sırasında eksik SDK platformunu AGP kendisi indirir.
+      # Eski "tools" paketi istenmez (bkz. docs/raporlar/apk-is-akisi-inceleme.md).
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platform-tools'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Debug APK (assembleDebug)
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: APK denetimi (paket adı, SDK düzeyleri, 16 KB sayfa hizası)
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          test -f "$apk"
+          bt=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          "$bt/aapt2" dump badging "$apk" | grep -E "^(package|sdkVersion|targetSdkVersion|application-label|launchable-activity)" | tee badging.txt
+          grep -q "targetSdkVersion:'36'" badging.txt
+          so=$(unzip -l "$apk" | grep -c '\.so$' || true)
+          echo "Yerel kütüphane (.so) sayısı: $so"
+          if [ "$so" -gt 0 ]; then "$bt/zipalign" -c -P 16 -v 4 "$apk"; fi
+          {
+            echo '### TradeLog Android debug APK'
+            echo '```'
+            cat badging.txt
+            echo "APK: $(basename "$apk") ($(du -h "$apk" | cut -f1)), .so sayısı: $so"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tradelog-android-debug
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
