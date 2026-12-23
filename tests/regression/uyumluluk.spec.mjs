@@ -265,7 +265,7 @@ test.describe('A2-08 geri dönüş: büyük görselli işlem (G-17) eski main il
       let s = 12345; for (let i = 0; i < d.data.length; i++) { s = (s * 1103515245 + 12345) & 0x7fffffff; d.data[i] = i % 4 === 3 ? 255 : (s >>> 16) & 255; }
       x.putImageData(d, 0, 0); return c.toDataURL('image/png');
     });
-    // Not: testInfo.outputPath Türkçe karakterli test adından klasör üretir; dosya seçimi ASCII yolla yapılır
+    // A2-33 çözüldü (playwright.config: tarayıcıya UTF-8 yerel ayarı); geçici dosya yine de os.tmpdir() altında
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tl-a208-')), 'gurultu.png');
     fs.writeFileSync(file, Buffer.from(png.split(',')[1], 'base64'));
     await addTradeUi(page, { date: '2026-12-21', market: 'Kripto', preset: 'XRP', dir: 'long', entry: 2, sl: 1.9, tp: 2.3, pos: 500,

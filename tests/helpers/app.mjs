@@ -126,8 +126,8 @@ export function card(page, symbol) {
 }
 
 /** Kırpma modalına görsel yükleyip ✓ UYGULA'ya basar. */
-export async function cropAndApply(page, inputSel) {
-  await page.setInputFiles(inputSel, IMG);
+export async function cropAndApply(page, inputSel, file = IMG) {
+  await page.setInputFiles(inputSel, file);
   await expect(page.locator('#crop-modal')).toBeVisible();
   await expect(page.locator('#crop-modal .cropper-container')).toBeVisible();
   await page.waitForFunction(() => typeof cropperInstance !== 'undefined' && cropperInstance && cropperInstance.ready);

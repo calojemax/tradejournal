@@ -1,6 +1,7 @@
 // @ts-check
 import { defineConfig, devices } from '@playwright/test';
 import net from 'node:net';
+import { browserEnv } from './tests/helpers/browser-env.mjs';
 
 // Kart 3'ten itibaren kaynak index.html derlenmeden çalışmaz; testler derleme çıktısına karşı koşar.
 // BASE_URL verilirse testler o adrese karşı koşar ve yerel sunucu başlatılmaz
@@ -45,6 +46,7 @@ export default defineConfig({
     timezoneId: 'Europe/Istanbul',
     serviceWorkers: 'block',  // yalnızca pwa.spec 'allow' kullanır
     acceptDownloads: true,
+    launchOptions: browserEnv ? { env: browserEnv } : {},  // A2-33: UTF-8 yerel ayarı (tests/helpers/browser-env.mjs)
   },
   projects: [
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] } },
