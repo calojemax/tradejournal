@@ -161,3 +161,28 @@ ANDROID_E2E_YEREL=1 npx playwright test -c playwright.android.config.mjs      # 
 # Android SDK'lı makinede, emülatör ya da USB hata ayıklamalı cihaz bağlıyken:
 npx cap sync android && (cd android && ./gradlew assembleDebug) && bash scripts/android-e2e.sh
 ```
+
+## 10. İlk CI koşusu sonrası düzeltmeler (d87fb1a üzerine)
+
+**test.yml (run 51374075817): `[mobil-iphone14]` TR-221 "page.reload: WebKit encountered an internal error".**
+- Kök neden: **Playwright WebKit'in çevrimdışı öykünme sınırı**, SW hatası değil. `context.setOffline(true)` iken service worker'lı sayfada `reload` gezinmesi öykünme katmanında kesiliyor ve iç hata veriyor. Hata bir içerik denetiminden değil, `page.reload` çağrısının kendisinden geliyor. SW'ye kadar her şey (kayıt, `controller`, önbellek) WebKit'te de geçmişti.
+- Aynı `sw.js` (ağ önce, hata olursa önbellek; gezinmede `index.html` yedeği) Chromium'da geçiyor. Yeni eşdeğer test, bağlantı gerçekten koptuğunda da geçiyor.
+- **Yeni test: "TR-221 çevrimdışı açılış: sunucu kapalı (gerçek bağlantı kopması, öykünme yok)".** Uygulama teste özel bir sunucudan açılıyor (`tests/helpers/gecici-sunucu.mjs`). SW önbelleği doluyor. Ardından sunucu süreci **öldürülüyor** (bağlantı reddi) ve şunlar denetleniyor: yeniden yükleme, yeni sekmede soğuk açılış, stiller, fontlar, kayıtlar, çevrimdışı işlem ekleme ve dış istek olmaması.
+- Bütün projelerde koşuyor; WebKit dahil, `TR-221` adıyla iPhone projesine giriyor.
+- Negatif kontrol yapıldı: SW engellendiğinde (`serviceWorkers: 'block'`) test `net::ERR_CONNECTION_REFUSED` ile düşüyor. Yani geçmesi gerçekten SW'ye bağlı.
+- Asıl TR-221 (setOffline, `navigator.onLine === false`) Chromium projelerinde aynen koşuyor. Yalnızca WebKit'te gerekçesiyle atlanıyor.
+- [Doğrulanamadı] Yeni test yerelde yalnızca Chromium'da koşuldu (WebKit indirilemiyor). WebKit sonucu bir sonraki CI koşusunda görülecek.
+
+**android.yml (run 51374075827): A-01 "Failed to load resource: … 404".**
+- **"adb failed with exit code 1" satırları zararsız.** Bunlar android-emulator-runner'ın açılış yoklaması (`getprop sys.boot_completed`), emülatör daha "device offline"dayken atılıyor. Ardından "Boot completed in 50537 ms" geliyor. Bizim betiğimizle ilgisi yok.
+- **404 kaynağı: güçlü olasılık `https://localhost/favicon.ico`.** Artefakt bu ortamdan indirilemedi (blob sunucusu kapalı), konsol iletisi de URL taşımıyordu; bu yüzden [Doğrulanamadı].
+  - Gerekçe 1: `index.html`'de `<link rel="icon">` yok.
+  - Gerekçe 2: Capacitor 9 `WebViewLocalServer` `/favicon.ico` için bilerek gövdesiz yanıt döndürüyor. WebView bunu 404 sayıp konsola yazıyor.
+  - Gerekçe 3: Derlemedeki bütün göreli varlıklar (JS, CSS, font, manifest, ikon) `dist/`'te mevcut.
+  - Gerekçe 4: Aynı `dist/` Chromium'da 404 vermiyor; masaüstü Chrome favicon'u sayfa konsoluna yazmıyor.
+- **Uygulama davranışını etkilemez.** Kalıcı çözüm uygulama tarafında: `index.html`'e `<link rel="icon" href="icons/icon-192.png">`.
+- **Test düzeltmesi (`tests/android/cihaz.mjs`):**
+  - Konsol hataları artık URL'leriyle kaydediliyor. 4xx/5xx yanıtlar ayrıca listeleniyor.
+  - Yalnızca **tam olarak** `https://localhost/favicon.ico` için "Failed to load resource" iletisi `BILINEN_GURULTU` olarak denetimden düşülüyor ve özete "bilinen" diye yazılıyor.
+  - Başka her 404 ya da konsol hatası A-01..A-04'ü düşürmeye devam ediyor, artık URL'siyle.
+  - `ag-ozeti.json` ve logcat'teki WebView konsolu iş log'una da basılıyor. Artefakt indirilemese de tanı log'dan okunabiliyor.

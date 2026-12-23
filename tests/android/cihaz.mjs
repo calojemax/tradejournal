@@ -133,9 +133,9 @@ export function cihazOlustur() { return YEREL ? new YerelCihaz() : new AdbCihaz(
 
 /**
  * Açık uygulamaya CDP ile bağlanır; uygulama sayfasını (Capacitor: https://localhost/) bulur ve
- * olay dinleyicilerini kurar. ag/hatalar dizileri çağıranındır (kapat-aç boyunca birikir).
+ * olay dinleyicilerini kurar. ag/hatalar/bilinen/yanitlar dizileri çağıranındır (kapat-aç boyunca birikir).
  */
-export async function baglan(cihaz, { ag, hatalar }) {
+export async function baglan(cihaz, { ag, hatalar, bilinen = [], yanitlar = [] }) {
   const url = await cihaz.cdpUrl();
   await poll(() => fetch(`${url}/json/version`).then(r => r.ok), { timeout: 30_000, msg: 'CDP /json/version' });
   // noDefaults: varsayılan bağlama indirme davranışı vb. uygulanmaz (WebView'da Browser.setDownloadBehavior yok;
@@ -155,7 +155,28 @@ export async function baglan(cihaz, { ag, hatalar }) {
     const u = new URL(r.url());
     if (dis(u)) ag.push({ url: r.url(), yontem: r.method(), tur: r.resourceType(), sonuc: `başarısız: ${r.failure()?.errorText}` });
   });
-  page.on('console', m => { if (m.type() === 'error') hatalar.push(`konsol: ${m.text()}`); });
+  // 4xx/5xx yanıtlar URL'leriyle (konsoldaki "Failed to load resource" iletisi URL taşımayabilir).
+  ctx.on('response', r => { if (r.status() >= 400) yanitlar.push(`${r.status()} ${r.request().method()} ${r.url()}`); });
+  page.on('console', m => {
+    if (m.type() !== 'error') return;
+    const url = (m.location && m.location().url) || '';
+    const b = /^Failed to load resource/.test(m.text()) && BILINEN_GURULTU.find(x => x.url.test(url));
+    if (b) bilinen.push(`${m.text()} [${url}] — ${b.neden}`);
+    else hatalar.push(`konsol: ${m.text()}${url ? ` [${url}]` : ''}`);
+  });
   page.on('pageerror', e => hatalar.push(`sayfa: ${String(e && e.stack || e)}`));
   return { browser, page };
 }
+
+/**
+ * Uygulamadan değil yerel kabuktan gelen, bilinen konsol iletileri. DAR tutulur: tam URL eşleşmesi.
+ * Konsol hatası denetiminden düşülür ama ag-ozeti.json'da ve iş özetinde "bilinen" olarak listelenir.
+ *  - /favicon.ico: index.html'de <link rel="icon"> yok → WebView /favicon.ico ister. Capacitor 9
+ *    WebViewLocalServer bu yola bilerek GÖVDESİZ yanıt döndürür (`new WebResourceResponse("image/png", null, null)`,
+ *    WebViewLocalServer.java ~satır 525); WebView gövdesiz yanıtı 404 sayar ve konsola
+ *    "Failed to load resource: … 404" yazar. Uygulama davranışını etkilemez. Kalıcı çözüm (index.html'e
+ *    rel="icon" eklemek) uygulama ekibinde; eklendiğinde bu satır gereksizleşir.
+ */
+export const BILINEN_GURULTU = [
+  { url: /^https:\/\/localhost\/favicon\.ico$/, neden: 'Capacitor favicon gövdesiz yanıtı (index.html\'de rel="icon" yok)' },
+];

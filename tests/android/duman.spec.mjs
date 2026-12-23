@@ -17,12 +17,14 @@ const CIKTI = path.resolve('test-results/android');
 const cihaz = cihazOlustur();
 const ag = [];        // dış istekler (bütün koşu boyunca)
 const hatalar = [];   // konsol hataları ve sayfa hataları (bütün koşu boyunca)
+const bilinen = [];   // BILINEN_GURULTU'ya uyan konsol iletileri (cihaz.mjs; denetimden düşülür, raporlanır)
+const yanitlar = [];  // 4xx/5xx yanıtlar (URL'leriyle; tanı için)
 const sureler = {};   // ölçümler (ms)
 let oturum = null;    // { browser, page }
 
 async function yenidenBaglan() {
   if (oturum) await oturum.browser.close().catch(() => {});
-  oturum = await baglan(cihaz, { ag, hatalar });
+  oturum = await baglan(cihaz, { ag, hatalar, bilinen, yanitlar });
   return oturum.page;
 }
 
@@ -48,6 +50,8 @@ test.afterAll(async () => {
     disIstekler: ag,
     firebaseIstekleri: ag.filter(r => /googleapis\.com|firebase|gstatic\.com|google\.com/.test(r.url)),
     hatalar,
+    bilinenGurultu: bilinen,
+    hataliYanitlar: yanitlar,
   };
   fs.writeFileSync(path.join(CIKTI, 'ag-ozeti.json'), JSON.stringify(ozet, null, 2));
   await cihaz.bitir();
@@ -86,7 +90,7 @@ test('A-01 temiz açılış: uygulama açılıyor, yerel kabuk, girişsiz, konso
     await expect(page.locator('button.shot-btn', { hasText: 'Ekrandan Al' })).toHaveCount(0);
   }
   await goruntu(page, '01-acilis');
-  expect(hatalar, 'konsol/sayfa hatası olmamalı').toEqual([]);
+  expect(hatalar, `konsol/sayfa hatası olmamalı (4xx/5xx yanıtlar: ${JSON.stringify(yanitlar)})`).toEqual([]);
 });
 
 test('A-02 girişsiz işlem ekle → TAM KAPAT', async () => {

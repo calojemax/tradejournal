@@ -62,6 +62,14 @@ echo "Duman testi: $(( $(date +%s) - t1 )) s, çıkış kodu $rc" | tee -a "$OUT
 # Uygulamanın kendi süreç kayıtları (çökme/ANR araması için ayrı dosya)
 grep -E "AndroidRuntime|FATAL|ANR in|Capacitor|chromium" "$OUT/logcat.txt" > "$OUT/logcat-uygulama.txt" || true
 
+# Tanı iş log'unda da görünsün (artefakt indirilemeyen ortamlar için): ağ/hata özeti ve WebView konsolu.
+echo "::group::Ağ ve hata özeti (ag-ozeti.json)"
+cat "$OUT/ag-ozeti.json" 2>/dev/null || echo "ag-ozeti.json yok"
+echo "::endgroup::"
+echo "::group::logcat: Capacitor/WebView konsolu (son 200 satır)"
+grep -E "Capacitor|chromium|CONSOLE" "$OUT/logcat.txt" | tail -n 200 || true
+echo "::endgroup::"
+
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   {
     echo '### TradeLog Android emülatör duman testi'
@@ -79,6 +87,12 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
         console.log("");
         console.log("Konsol/sayfa hatası: " + o.hatalar.length);
         for (const h of o.hatalar.slice(0, 20)) console.log("- " + h.slice(0, 300).replace(/\n/g, " "));
+        console.log("");
+        console.log("Bilinen (kabuk kaynaklı, denetimden düşülen): " + (o.bilinenGurultu || []).length);
+        for (const h of (o.bilinenGurultu || []).slice(0, 10)) console.log("- " + h.slice(0, 300));
+        console.log("");
+        console.log("4xx/5xx yanıt: " + (o.hataliYanitlar || []).length);
+        for (const h of (o.hataliYanitlar || []).slice(0, 20)) console.log("- `" + h + "`");
       ' "$OUT/ag-ozeti.json"
     fi
   } >> "$GITHUB_STEP_SUMMARY"

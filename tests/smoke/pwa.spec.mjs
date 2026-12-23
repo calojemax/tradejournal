@@ -2,7 +2,8 @@
 // Bu dosya service worker'a izin verir (diğerleri 'block').
 import fs from 'node:fs';
 import * as XLSX from 'xlsx';
-import { test, expect, TODAY } from '../helpers/fixtures.mjs';
+import { test, expect, TODAY, installCloud } from '../helpers/fixtures.mjs';
+import { geciciSunucu } from '../helpers/gecici-sunucu.mjs';
 import {
   waitReady, getTrades, expectToast, gotoTab, card, addOpenTrade, pollIDB, openApp, cropAndApply, loadFixture,
 } from '../helpers/app.mjs';
@@ -39,7 +40,12 @@ test('TR-220 service worker kaydı ve önbellek', async ({ page, baseURL }) => {
   for (const a of list) expect(urls).toContain(new URL(a, baseURL).href);
 });
 
-test('TR-221 çevrimdışı açılış', async ({ page, context, net }) => {
+test('TR-221 çevrimdışı açılış', async ({ page, context, net, browserName }) => {
+  // Playwright WebKit sınırı: context.setOffline(true) iken service worker'lı sayfada page.reload()
+  // "WebKit encountered an internal error" ile düşüyor (Kart 3.8, ilk CI koşusu). Gezinme SW'ye ulaşmadan
+  // öykünme katmanında kesiliyor; aynı sw.js Chromium'da (bu test) ve sunucu gerçekten kapalıyken WebKit'te
+  // (aşağıdaki "sunucu kapalı" testi) çevrimdışı açılıyor. WebKit kapsamı o testte; burada atlanır.
+  test.skip(browserName === 'webkit', 'Playwright WebKit: setOffline + SW reload öykünme sınırı; eşdeğeri "TR-221 … sunucu kapalı" testi');
   await page.goto('./');
   await waitReady(page);
   await waitForSwControl(page);
@@ -66,6 +72,58 @@ test('TR-221 çevrimdışı açılış', async ({ page, context, net }) => {
   await pollIDB(page, d => d && d.length === 2);
   expect((await getTrades(page)).map(t => t.symbol)).toEqual(['ETH', 'BTC']);
   await context.setOffline(false);
+});
+
+// Öykünmesiz çevrimdışı: uygulama kendi (geçici) sunucusundan açılır, SW önbelleği dolar, sonra sunucu
+// süreci ÖLDÜRÜLÜR (bağlantı reddi). Bütün motorlarda koşar; WebKit'te TR-221'in yerini tutar.
+// navigator.onLine burada true kalır (ağ arayüzü açık, yalnızca sunucu yok); bunu yukarıdaki test denetler.
+test('TR-221 çevrimdışı açılış: sunucu kapalı (gerçek bağlantı kopması, öykünme yok)', async ({ browser, cloud }, info) => {
+  const sunucu = await geciciSunucu();
+  const u = info.project.use;
+  const ctx = await browser.newContext({
+    viewport: u.viewport, userAgent: u.userAgent, deviceScaleFactor: u.deviceScaleFactor, isMobile: u.isMobile,
+    hasTouch: u.hasTouch, locale: 'tr-TR', timezoneId: 'Europe/Istanbul', serviceWorkers: 'allow',
+  });
+  const dis = [];
+  try {
+    await installCloud(ctx, { cloud });
+    await ctx.route(url => url.origin !== sunucu.origin, r => { dis.push(r.request().url()); return r.abort('blockedbyclient'); });
+    const page = await ctx.newPage();
+    await page.goto(sunucu.url);
+    await waitReady(page);
+    await waitForSwControl(page);
+    await expect.poll(() => page.evaluate(() => caches.keys())).toContain(CACHE);
+    // Bütün derleme parçaları önbellekte olsun (kurulum bitti → activate → denetim; yine de yokla)
+    await expect.poll(async () => (await cachedUrls(page)).length).toBeGreaterThan(10);
+    await addOpenTrade(page, { symbol: 'BTC', entry: 100, sl: 95, tp: 110, pos: 1000 });
+    await expectToast(page, '⏳ Açık pozisyon kaydedildi!');
+    await pollIDB(page, d => d && d.length === 1);
+
+    await sunucu.kapat();
+    await expect(fetch(sunucu.url), 'sunucu gerçekten kapalı olmalı').rejects.toThrow();
+    await page.reload();
+    await waitReady(page);
+    expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(10, 10, 15)');
+    expect(await loadedFonts(page)).toEqual(FONTS.map(() => true));
+    await gotoTab(page, 'Journal');
+    await expect(card(page, 'BTC')).toBeVisible();
+    // Yeni sekmede ikinci açılış (soğuk gezinme, SW önbelleğinden)
+    const ikinci = await ctx.newPage();
+    await ikinci.goto(sunucu.url);
+    await waitReady(ikinci);
+    await expect(card(ikinci, 'BTC')).toHaveCount(1);
+    await ikinci.close();
+    // Sunucu yokken işlem eklenebilir
+    await gotoTab(page, '+ Ekle');
+    await addOpenTrade(page, { symbol: 'ETH', entry: 50 });
+    await expectToast(page, '⏳ Açık pozisyon kaydedildi!');
+    await pollIDB(page, d => d && d.length === 2);
+    expect((await getTrades(page)).map(t => t.symbol)).toEqual(['ETH', 'BTC']);
+    expect(dis, 'dış ağa istek olmamalı').toEqual([]);
+  } finally {
+    await ctx.close();
+    await sunucu.kapat();
+  }
 });
 
 // Kullanılan aileler ve ağırlıklar (eski Google Fonts bağlantısıyla aynı). Türkçe karakterli metin
