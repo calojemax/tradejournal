@@ -4,10 +4,18 @@
 import { test, expect } from '../helpers/fixtures.mjs';
 import {
   openApp, loadFixture, pollIDB, getTrades, expectToast, answerDialogs, gotoTab, card, lsGet, waitReady,
+  calcRows, fillTrade, clickSave,
 } from '../helpers/app.mjs';
 
 const F1 = loadFixture('f1-basic.json');
 const F2 = loadFixture('f2-legacy.json');
+const BTC = F1[0]; // açık long; giriş 100, SL 95, TP 110, poz 1000
+const cardBtn = (page, sym, label) => card(page, sym).locator('button.btn-close-trade', { hasText: label });
+const TOL = 0.015;
+const expectNear = (actual, expected, what) => {
+  expect(typeof actual, `${what}: sayı`).toBe('number');
+  expect(Math.abs(actual - expected), `${what}: ${actual} ≈ ${expected}`).toBeLessThanOrEqual(TOL);
+};
 
 // ── G-14 / TR-217 ──
 test.describe('G-14 IndexedDB boşken eski tradelog_v3 geri yüklenmez', () => {
@@ -63,5 +71,44 @@ test.describe('G-15 bozuk tradelog_v3 uygulamayı durdurmaz', () => {
     await expect(page.locator('#stat-total')).toHaveText('0');
     expect(await lsGet(page, 'tradelog_v3')).toBe('{bozuk');
     expect(errors.page).toEqual([]);
+  });
+});
+
+// ── G-02 / TR-065 ──
+test.describe('G-02 kısmi çıkış ön hesabı kalanı doğru gösterir', () => {
+  async function partialClose(page, price, size) {
+    await cardBtn(page, 'BTC', 'KISMİ ÇIKIŞ').click();
+    await page.fill('#pc-price', String(price));
+    await page.fill('#pc-size', String(size));
+    const rows = await calcRows(page, '#pc-calc');
+    const warn = await page.locator('#pc-calc', { hasText: 'Pozisyon tamamen kapanır' }).count();
+    return { rows, warn };
+  }
+  const save = page => page.locator('#partial-close-modal button', { hasText: 'KISMİ ÇIKIŞ KAYDET' }).click();
+
+  test('1000 → kısmi 500@110 → ikinci kısmi 200@110: "Kalan Pozisyon $300", uyarı yok; kayıt aynı', async ({ page }) => {
+    await openApp(page, { idb: [BTC] });
+    await gotoTab(page, 'Journal');
+    const first = await partialClose(page, 110, 500);
+    expect(first.rows['Kalan Pozisyon'].text).toBe('$500');
+    await save(page);
+    await expectToast(page, '✓ Kısmi çıkış · Kalan: $500 · Realize: +$50.00');
+    await expect(page.locator('#partial-close-modal')).not.toHaveClass(/open/);
+
+    const second = await partialClose(page, 110, 200);
+    await expect(page.locator('#partial-close-summary')).toContainText('Kalan Poz: $500');
+    expect(second.rows['Kısmi P&L'].text).toBe('+$20.00');
+    expect(second.rows['Kalan Pozisyon'].text).toBe('$300');
+    expect(second.rows['Kalan Pozisyon'].cls).toContain('open-col');
+    expect(second.warn).toBe(0);
+    await save(page);
+    await expectToast(page, '✓ Kısmi çıkış · Kalan: $300 · Realize: +$20.00');
+    const t = (await getTrades(page))[0];
+    expect(t).toMatchObject({ posSize: 300, originalPosSize: 1000, pnl: 70, isOpen: true });
+
+    // Kalanın tamamı girilince uyarı hâlâ çıkar
+    const last = await partialClose(page, 110, 300);
+    expect(last.rows['Kalan Pozisyon'].text).toBe('$0');
+    expect(last.warn).toBe(1);
   });
 });

@@ -150,7 +150,10 @@ export function recalcPartialClose() {
 
   const partials = t.partialExits || [];
   const closedSize = partials.reduce((s, p) => s + (p.size || 0), 0);
-  const remainingAfter = t.posSize - closedSize - closeSize;
+  // G-02 (Kart 6): posSize her kısmi çıkışta zaten kalana indiriliyor; eskiden kapanan miktar bir kez
+  // daha düşülüyordu. Kalan, modal özetindeki (openPartialCloseModal) formülle aynı hesaplanır.
+  const totalOriginal = t.originalPosSize || t.posSize + closedSize;
+  const remainingAfter = totalOriginal - closedSize - closeSize;
 
   box.className = 'calc-box has-data';
   box.innerHTML = `
