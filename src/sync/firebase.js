@@ -39,7 +39,7 @@ function cloudSaveSynced() {
 // Bir işlem "bulutla eşit" sayılır: tradeHash(t) === synced[id]  YA DA  fit[id].c === synced[id] && fit[id].l === tradeHash(t).
 // Küçültme gerekmeyen işlemlerde fit kaydı yoktur, davranış bayt bayt eskisi gibidir. Anahtar 'tradelog_sync_'
 // önekiyle başlamaz; cloudDropForeign onu başka hesabın senkron haritası sanmaz. Eski sürüm bu anahtarı okumaz:
-// geri dönülürse büyük görselli işlemler bir kez daha (eskisi gibi yerinde küçültülerek) gönderilir.
+// geri dönülürse buluta yeniden gönderim olmaz (A2-08 ölçümü), ama eski sürüm büyük görselli işlemlerde yerel görseli buluttaki küçültülmüş kopyayla değiştirir.
 let cloudFit = {};
 function cloudFitKey(uid) { return 'tradelog_fit_' + uid; }
 function readFit(uid) {
