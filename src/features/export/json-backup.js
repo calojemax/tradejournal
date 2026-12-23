@@ -1,14 +1,22 @@
 // TradeLog — JSON yedek indir / geri yükle.
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
+// Kart 3.3 (TR-244): yerel uygulamada indirme yerine önbelleğe yaz + paylaş (native-share.js). İçerik
+// aynı JSON.stringify(trades) dizgesi, UTF-8: web'deki dosyayla bayt bayt aynı. Web yolu değişmedi.
+// Geri yükleme yerelde de standart <input type=file> ile çalışır (Capacitor BridgeWebChromeClient
+// onShowFileChooser → sistem dosya seçici); değişiklik yok.
 
 import { trades } from '../../state/store.js';
 import { showToast } from '../../ui/toast.js';
 import { saveData } from '../../storage/persist.js';
 import { updateStats } from '../analytics/stats.js';
 import { renderTradeList } from '../trades/list.js';
+import { isNativePlatform } from '../../platform.js';
+import { shareFileNative } from './native-share.js';
 
 // ── JSON YEDEK ──
 export function downloadJsonBackup() {
+  // Yerel: dizge şimdi (eşzamanlı) üretilir — P&L onarımı yedeği aldıktan hemen sonra trades'i değiştirir.
+  if (isNativePlatform()) return shareJsonBackupNative(JSON.stringify(trades), trades.length);
   const blob = new Blob([JSON.stringify(trades)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -16,6 +24,18 @@ export function downloadJsonBackup() {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   showToast('✓ Yedek indirildi (' + trades.length + ' işlem)');
+}
+async function shareJsonBackupNative(json, count) {
+  try {
+    const r = await shareFileNative({
+      filename: 'tradelog-yedek-' + new Date().toISOString().slice(0, 10) + '.json',
+      data: json, encoding: 'utf8', title: 'TradeLog yedek',
+    });
+    showToast(r === 'shared' ? '✓ Yedek paylaşıldı (' + count + ' işlem)' : 'Yedek paylaşımı iptal edildi');
+  } catch (e) {
+    console.warn('[yedek] paylaşılamadı', e);
+    showToast('⚠️ Yedek kaydedilemedi: ' + (e && e.message || e), 'err');
+  }
 }
 export function restoreJsonBackup(input) {
   const file = input.files[0]; input.value = '';
