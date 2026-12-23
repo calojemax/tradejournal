@@ -2,7 +2,8 @@
 //
 // Eskiden iki klasik <script> bloğundaki üst düzey function/let/const adları global kapsamdaydı;
 // satır içi işleyiciler (onclick="setFilter('win')") ve testler onlara doğrudan erişiyordu.
-// app.js artık bir ES modülü: adları modül kapsamında kalır. Bu dosya gerekenleri window'a açar.
+// Kart 4'ten beri kod src/ altındaki ES modüllerinde; adlar modül kapsamında kalır. app.js onları yeniden
+// dışa aktaran ince bir dosya; bu dosya gerekenleri window'a açar.
 //
 //  - FUNCTIONS: index.html'deki ve JS şablon dizelerindeki 144 işleyicinin çağırdığı 58 fonksiyon
 //    (plan §1.7; TR-007 hepsinin window'da fonksiyon olduğunu denetler).
