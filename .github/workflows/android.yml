@@ -90,3 +90,66 @@ jobs:
           path: android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+  # Kart 3.8 — debug APK'yı x86_64 emülatörde (API 36, google_apis) kurup açan duman testi.
+  # Test yöntemi: WebView'a Chrome DevTools protokolüyle bağlanılır (adb forward →
+  # webview_devtools_remote_<pid>; debug derlemede Capacitor WebView hata ayıklamasını kendiliğinden
+  # açar) ve Playwright connectOverCDP ile tests/android/duman.spec.mjs koşar. Tarayıcı indirilmez.
+  # Emülatör uçak modunda: girişsiz yerel mod; gerçek Firebase'e istek gitmez (ağ özeti iş özetinde).
+  # Ayrıntı, beklenen süreler, bilinen sınırlar: docs/raporlar/asama3-kart38-android-test.md
+  emulator-smoke:
+    needs: assemble-debug
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      # Yalnızca @playwright/test (connectOverCDP) için; tarayıcı kurulmaz.
+      - name: Bağımlılıklar (npm ci)
+        run: npm ci
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tradelog-android-debug
+          path: android/app/build/outputs/apk/debug
+
+      # GitHub'ın Linux runner'larında KVM var ama varsayılan izinle erişilemez (x86_64 emülatör hızı için şart).
+      - name: KVM erişimi
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      # script: her satır ayrı kabukta koşar; bütün adımlar scripts/android-e2e.sh'de.
+      - name: Emülatör (API 36, x86_64) + duman testi
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          CI: '1'
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          force-avd-creation: true
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          disable-animations: true
+          script: bash scripts/android-e2e.sh android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Ekran görüntüleri ve kayıtlar
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tradelog-android-emulator
+          path: |
+            test-results/android/
+            test-results/android-pw/
+            playwright-report/android/
+          if-no-files-found: warn
+          retention-days: 14

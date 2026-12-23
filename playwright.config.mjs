@@ -43,7 +43,9 @@ const mobile = { testMatch: ['smoke/**/*.spec.mjs', 'regression/senkron.spec.mjs
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.mjs',
-  testIgnore: ['prod/**'],    // tests/prod: üretim derlemesi (dist/), ayrı yapılandırma (playwright.prod.config.mjs)
+  // tests/prod: üretim derlemesi (dist/), ayrı yapılandırma (playwright.prod.config.mjs)
+  // tests/android: emülatördeki APK'ya CDP ile (Kart 3.8, playwright.android.config.mjs)
+  testIgnore: ['prod/**', 'android/**'],
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,                 // altın taban: tekrar deneme yok, dalgalanma görünür olsun
