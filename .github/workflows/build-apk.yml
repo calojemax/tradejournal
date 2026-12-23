@@ -19,11 +19,20 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Setup Android SDK (runner'da hazır gelen SDK)
-        run: |
-          echo "ANDROID_HOME=$ANDROID_SDK_ROOT" >> $GITHUB_ENV
-          echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "$ANDROID_SDK_ROOT/platform-tools" >> $GITHUB_PATH
+      # setup-android v4: varsayılan paket listesinden Google'ın artık sunmadığı
+      # 'tools' paketi çıkarıldı (v3'te "Failed to find package 'tools'" hatası).
+      # Sürüm SHA ile sabitlendi (v4.0.4).
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platform-tools'
+
+      # Runner'daki Gradle (9.x) yerine sabit Gradle 8.2 kullan; AGP 8.2.0 ile
+      # uyumlu sürüm budur. Aşağıdaki "gradle wrapper" adımı bu Gradle ile çalışır.
+      - name: Setup Gradle 8.2
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          gradle-version: '8.2'
 
       - name: Accept Android licenses
         run: yes | sdkmanager --licenses || true
@@ -32,11 +41,13 @@ jobs:
         run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
       - name: Install imagemagick
-        run: sudo apt-get install -y imagemagick
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
 
       - name: Download app icon
         run: |
-          curl -L "https://calojemax.github.io/tradejournal/icons/icon-512.png" -o icon.png 2>/dev/null
+          curl -fsSL --retry 3 "https://calojemax.github.io/tradejournal/icons/icon-512.png" -o icon.png
           ls -la icon.png
 
       - name: Create TWA Android Project
