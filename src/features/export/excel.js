@@ -10,6 +10,7 @@ import { showToast } from '../../ui/toast.js';
 import { loadXlsx } from '../../lib/lazy-deps.js';
 import { isNativePlatform } from '../../platform.js';
 import { shareFileNative } from './native-share.js';
+import { todayLocal } from '../../lib/date.js';
 
 // ── EXCEL ──
 export async function exportToExcel() {
@@ -71,7 +72,7 @@ export async function exportToExcel() {
   ws1['!cols'] = Array(24).fill({wch:16});
   XLSX.utils.book_append_sheet(wb, ws1, 'İşlemler');
   XLSX.utils.book_append_sheet(wb, ws2, 'Özet');
-  const filename = `TradeJournal_${new Date().toISOString().slice(0,10)}.xlsx`;
+  const filename = `TradeJournal_${todayLocal()}.xlsx`;
   if (isNativePlatform()) {
     try {
       const r = await shareFileNative({

@@ -3,13 +3,14 @@
 
 import { trades } from '../../state/store.js';
 import { escapeHtml as esc } from '../../lib/escape.js';
+import { localTimestamp } from '../../lib/date.js';
 
 // ── EQUITY CURVE ──
 export function renderEquityCurve() {
   const el = document.getElementById('equity-curve');
   if (!el) return;
   const closed = trades.filter(t => !t.isOpen && t.pnl != null)
-    .sort((a,b) => new Date(a.date + ' ' + (a.time||'00:00')) - new Date(b.date + ' ' + (b.time||'00:00')));
+    .sort((a,b) => localTimestamp(a.date, a.time||'00:00') - localTimestamp(b.date, b.time||'00:00'));  // G-31
   if (closed.length === 0) { el.innerHTML = '<div style="color:var(--muted);font-size:12px;padding:10px 0">Kapanmış trade yok</div>'; return; }
 
   let cum = 0;

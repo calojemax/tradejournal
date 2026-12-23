@@ -12,10 +12,10 @@ import { onMarketChange } from './features/trades/symbols.js';
 import { loadDraft, attachDraftListeners } from './features/trades/draft.js';
 import { attachHandleListeners } from './ui/modals.js';
 import { loadCompactPref } from './ui/compact.js';
+import { todayLocal } from './lib/date.js';
 
 export async function init() {
-  const now = new Date();
-  document.getElementById('f-date').value = now.toISOString().slice(0,10);
+  document.getElementById('f-date').value = todayLocal();  // G-09: yerel gün (UTC değil)
   // Load trades from IndexedDB (async). Falls back to localStorage if IndexedDB unavailable.
   await initStorage();
   renderTradeList();

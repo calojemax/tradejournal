@@ -11,6 +11,7 @@ import { updateStats } from '../analytics/stats.js';
 import { renderTradeList } from './list.js';
 import { escapeHtml as esc } from '../../lib/escape.js';
 import { partialExitPnl } from '../../lib/pnl.js';
+import { todayLocal } from '../../lib/date.js';
 
 // ── CLOSE TRADE ──
 // ── ADD POSITION (KADEME) ──
@@ -30,7 +31,7 @@ export function openAddPositionModal(id) {
 
   document.getElementById('ap-price').value = '';
   document.getElementById('ap-size').value = '';
-  document.getElementById('ap-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('ap-date').value = todayLocal();  // G-09
   document.getElementById('ap-calc').className = 'calc-box';
   document.getElementById('ap-calc').innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → yeni ortalama hesaplanır</div>';
   document.getElementById('add-position-modal').classList.add('open');
@@ -158,7 +159,7 @@ export function openPartialCloseModal(id) {
 
   document.getElementById('pc-price').value = '';
   document.getElementById('pc-size').value = remainingSize > 0 ? '' : '';
-  document.getElementById('pc-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('pc-date').value = todayLocal();  // G-09
   document.getElementById('pc-note').value = '';
   document.getElementById('pc-calc').className = 'calc-box';
   document.getElementById('pc-calc').innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → kısmi P&L hesaplanır</div>';

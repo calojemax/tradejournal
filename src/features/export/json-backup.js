@@ -12,6 +12,7 @@ import { updateStats } from '../analytics/stats.js';
 import { renderTradeList } from '../trades/list.js';
 import { isNativePlatform } from '../../platform.js';
 import { shareFileNative } from './native-share.js';
+import { todayLocal } from '../../lib/date.js';
 
 // ── JSON YEDEK ──
 export function downloadJsonBackup() {
@@ -20,7 +21,7 @@ export function downloadJsonBackup() {
   const blob = new Blob([JSON.stringify(trades)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = 'tradelog-yedek-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.download = 'tradelog-yedek-' + todayLocal() + '.json';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   showToast('✓ Yedek indirildi (' + trades.length + ' işlem)');
@@ -28,7 +29,7 @@ export function downloadJsonBackup() {
 async function shareJsonBackupNative(json, count) {
   try {
     const r = await shareFileNative({
-      filename: 'tradelog-yedek-' + new Date().toISOString().slice(0, 10) + '.json',
+      filename: 'tradelog-yedek-' + todayLocal() + '.json',
       data: json, encoding: 'utf8', title: 'TradeLog yedek',
     });
     showToast(r === 'shared' ? '✓ Yedek paylaşıldı (' + count + ' işlem)' : 'Yedek paylaşımı iptal edildi');

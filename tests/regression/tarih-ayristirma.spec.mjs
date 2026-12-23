@@ -1,18 +1,18 @@
-// TR-242 / G-31 — "YYYY-MM-DD HH:MM" tarih ayrıştırma (iOS Safari riski). Kart 3.8.
+// TR-242 / G-31 — "YYYY-MM-DD HH:MM" tarih ayrıştırma (iOS Safari riski). Kart 3.8; Kart A3-16'da kapandı.
 //
-// Kod: src/features/review/review.js (Review dönem süzgeci) ve src/features/analytics/charts.js (Equity
-// sıralaması) `new Date(date + ' ' + time)` kullanır. Bu ISO DIŞI bir biçimdir (boşluklu); ECMAScript
-// ayrıştırmayı motora bırakır. Eski Safari/JavaScriptCore bunu Invalid Date (NaN) yapıyordu: Review süzgeci
-// bütün işlemleri dışarıda bırakır, Equity sıralaması bozulur.
+// Eskiden src/features/review/review.js (Review dönem süzgeci) ve src/features/analytics/charts.js (Equity
+// sıralaması) `new Date(date + ' ' + time)` kullanıyordu: ISO DIŞI (boşluklu) biçim, ayrıştırma motora kalmış;
+// eski Safari/JavaScriptCore Invalid Date (NaN) veriyordu. Kart A3-16'dan beri okuma src/lib/date.js
+// (parseLocalDateTime / localTimestamp) ile, bileşenler elle ayrılıp YEREL saatle yapılıyor. Saklanan biçim
+// değişmedi.
 //
 // İki test:
-//   1) Gerçek motor: mobil-iphone14 projesi WebKit kuruluysa (CI'da test.yml kurar) WebKit'te koşar.
-//      Motor bu biçimi ayrıştıramıyorsa test "beklenen başarısızlık" (test.fail) olarak işaretlenir ve
-//      notu (annotation) koşu raporunda görünür; ayrıştırabiliyorsa davranış tam doğrulanır.
+//   1) Gerçek motor: mobil-iphone14 projesi WebKit kuruluysa (CI'da test.yml kurar) WebKit'te koşar. Motorun
+//      boşluklu biçimi ayrıştırıp ayrıştıramadığı yalnızca not (annotation) olarak yazılır; uygulama bu
+//      ayrıştırmaya artık dayanmadığı için Review ve Equity her durumda doğru olmalı.
 //      Yerelde WebKit indirilemiyorsa (bu ortamda indirme sunucusu kapalı) proje Chromium'la koşar.
 //   2) Eski Safari benzetimi: Date, "YYYY-MM-DD HH:MM" için NaN döndürecek şekilde sarılır (motordan
-//      bağımsız). G-31 açık olduğu sürece BAŞARISIZ olması beklenir (test.fail). src/ düzeltildiğinde test
-//      geçer ve Playwright "beklenmedik geçiş" diye kırmızı verir: o zaman test.fail kaldırılmalı.
+//      bağımsız). Review 7 gün süzgeci ve Equity Max DD doğru kalmalı (G-31 düzeltildi; test.fail kaldırıldı).
 import { test, expect, FIXED_NOW } from '../helpers/fixtures.mjs';
 import { openApp, loadFixture, gotoTab } from '../helpers/app.mjs';
 
@@ -40,7 +40,7 @@ async function expectReviewAndEquity(page) {
   const rc = page.locator('#review-content');
   await expect(rc).toContainText('Son 7 Gün');
   const cards = rc.locator('.analytics-grid .analytics-card');
-  await expect(cards.nth(0).locator('.a-val'), 'Review son 7 gün: 3 işlem (G-31: Invalid Date hepsini dışarıda bırakır)').toHaveText('3');
+  await expect(cards.nth(0).locator('.a-val'), 'Review son 7 gün: 3 işlem (G-31: Invalid Date hepsini dışarıda bırakıyordu)').toHaveText('3');
   await expect(cards.nth(0).locator('.a-sub')).toHaveText('2 kapalı / 1 açık');
   await expect(cards.nth(2).locator('.a-val')).toHaveText('+$30.00');
 
@@ -65,14 +65,12 @@ test('TR-242 G-31 gerçek motor: "YYYY-MM-DD HH:MM" kayıtları Review ve Equity
     description: `${browserName}: new Date('2026-12-19 14:30') → ${gecersiz ? 'Invalid Date' : 'geçerli'}` +
       `${!gecersiz && motor.bosluklu !== motor.iso ? ' (ISO yerel saatten FARKLI)' : ''}`,
   });
-  test.fail(gecersiz, `G-31 açık: ${browserName} motoru boşluklu tarihi ayrıştıramıyor (src/ düzeltilene kadar beklenen başarısızlık)`);
   if (!gecersiz) expect(motor.bosluklu, 'boşluklu biçim yerel saat olarak ayrıştırılmalı').toBe(motor.iso);
   await expectReviewAndEquity(page);
 });
 
 test('TR-242 G-31 eski Safari benzetimi: Date boşluklu biçimi reddederken Review ve Equity doğru kalmalı', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop-chromium', 'motordan bağımsız benzetim: tek projede yeterli');
-  test.fail(true, 'G-31 açık: review.js / charts.js ISO dışı biçim kullanıyor. Düzeltilince bu satır kaldırılmalı.');
   // Sabit saatten (fixtures: page.clock) SONRA kurulur; onun Date'ini sarar.
   await page.addInitScript(() => {
     const Asil = Date;

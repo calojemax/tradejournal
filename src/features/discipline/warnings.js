@@ -2,6 +2,7 @@
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
 
 import { trades } from '../../state/store.js';
+import { todayLocal, localTimestamp } from '../../lib/date.js';
 
 // ── DISCIPLINE WARNINGS ──
 export function updateDisciplineWarnings() {
@@ -9,7 +10,7 @@ export function updateDisciplineWarnings() {
   if (!container) return;
   const warnings = [];
 
-  const today = new Date().toISOString().slice(0,10);
+  const today = todayLocal();  // G-09: yerel gün
   const todaysTrades = trades.filter(t => t.date === today);
   if (todaysTrades.length >= 3) {
     warnings.push({ icon: '🚨', text: `Bugün ${todaysTrades.length} trade açtın. Overtrading riski.`, color: 'red' });
@@ -24,8 +25,7 @@ export function updateDisciplineWarnings() {
   // Last trade was loss → revenge risk
   const lastClosed = trades.filter(t => !t.isOpen).slice(-1)[0];
   if (lastClosed && lastClosed.outcome === 'loss') {
-    const lastDate = lastClosed.date + ' ' + (lastClosed.time || '00:00');
-    const lastTime = new Date(lastDate).getTime();
+    const lastTime = localTimestamp(lastClosed.date, lastClosed.time || '00:00');  // G-31
     const hoursSince = (Date.now() - lastTime) / 3600000;
     if (hoursSince < 2) {
       warnings.push({ icon: '🛑', text: 'Son trade kayıptı (< 2 saat önce). İntikam tradesinden kaçın.', color: 'red' });

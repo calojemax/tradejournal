@@ -3,6 +3,7 @@
 
 import { trades } from '../../state/store.js';
 import { escapeHtml as esc } from '../../lib/escape.js';
+import { localTimestamp } from '../../lib/date.js';
 
 // ── WEEKLY/MONTHLY/ALL REVIEW ──
 let reviewPeriod = 7;
@@ -23,7 +24,7 @@ export function renderReview() {
   const cutoff = isAll ? 0 : now - reviewPeriod * 24 * 3600 * 1000;
   const periodTrades = trades.filter(t => {
     if (isAll) return true;
-    const ts = new Date((t.date || '') + ' ' + (t.time || '00:00')).getTime();
+    const ts = localTimestamp(t.date || '', t.time || '00:00');  // G-31: Safari'de de yerel saat
     return ts >= cutoff;
   });
   const closed = periodTrades.filter(t => !t.isOpen);

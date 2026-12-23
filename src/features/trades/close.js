@@ -11,6 +11,7 @@ import { renderTradeList } from './list.js';
 import { removeCloseScreenshot } from '../images/screenshots.js';
 import { showDetail } from './detail.js';
 import { computeClosePnl } from '../../lib/pnl.js';
+import { todayLocal } from '../../lib/date.js';
 
 let cfOutcome = null;
 let cfPnl = null;
@@ -30,7 +31,7 @@ export function openCloseModal(id) {
 
   document.getElementById('cf-exit').value = '';
   document.getElementById('cf-note').value = '';
-  document.getElementById('cf-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('cf-date').value = todayLocal();  // G-09
   document.getElementById('close-calc-box').className = 'calc-box';
   document.getElementById('close-calc-box').innerHTML = '<div class="calc-empty">Kapanış fiyatı gir → P&L ve sonuç otomatik hesaplanır</div>';
 

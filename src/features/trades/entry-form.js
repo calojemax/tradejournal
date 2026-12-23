@@ -7,6 +7,7 @@ import {
 } from '../../state/store.js';
 import { checkLiveRiskWarnings } from '../discipline/warnings.js';
 import { computeClosePnl } from '../../lib/pnl.js';
+import { todayLocal } from '../../lib/date.js';
 
 export function setTradeStatus(status) {
   setSelectedTradeStatus(status);
@@ -17,8 +18,7 @@ export function setTradeStatus(status) {
   const reviewSection = document.getElementById('close-review-inline');
   if (reviewSection) reviewSection.style.display = status === 'closed' ? 'block' : 'none';
   if (status === 'closed') {
-    const now = new Date();
-    document.getElementById('f-exit-date').value = now.toISOString().slice(0,10);
+    document.getElementById('f-exit-date').value = todayLocal();  // G-09
   }
 }
 
