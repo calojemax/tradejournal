@@ -46,7 +46,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-10 | Firestore/Storage kurallarını repoya ekleme (`firestore.rules`, `firebase.json`) — konsoldaki mevcut kuralla karşılaştırma | KV | 0,5 | A1-05, CEO girdisi | ⬜ |
 | A2-11 | Görsel boyut sınırı/sıkıştırma sertleştirmesi (1 MiB riskine ara önlem) | KV | 0,5 | A2-04 | ⬜ |
 | A2-12 | Tam regresyon koşusu ve Aşama 2 test raporu | TK | 1 | A2-03..A2-11, A2-14..A2-19 | ⬜ |
-| A2-14 | Hesap değiştirmede veri sızıntısı (G-19 / Firebase P0) — acil düzeltme `hotfix-p0` (83a7cd3); main'e push CEO'nun yeni açık onayını bekliyor (kural 1) | KV | 1 | — | 🟦 |
+| A2-14 | Hesap değiştirmede veri sızıntısı (G-19 / Firebase P0) — acil düzeltme `hotfix-p0` (83a7cd3); main'e alındı 2026-12-23 (8e2fdd9, CEO onayıyla), Pages dağıtımı başarılı | KV | 1 | — | 🟦 |
 | A2-15 | P&L hataları G-01/G-03/G-04/G-05 — acil düzeltme `hotfix-p0` (bda35a7..db4d7cc); kalanlar: G-02, giriş/büyüklük değişiminde yeniden hesap, TR-066 | MW + TK | 1,5 | — | 🟦 |
 | A2-21 | Eski bozuk kayıtlar için "P&L'i yeniden hesapla" aracı (önizlemeli, onaylı) + sızan kayıt tespit önerisi | MW + KV | 1 | A2-15 | ⬜ |
 | A2-16 | Yerel görsel orijinalinin bulut küçültmesiyle ezilmesi (G-17) | KV | 0,5 | A2-04 | ⬜ |
@@ -54,6 +54,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-18 | Firestore kalıcı önbellek + artımlı senkron (her açılışta tüm koleksiyon iniyor, kota riski) | KV | 1 | A2-06 | ⬜ |
 | A2-19 | manifest `start_url`/`scope` düzeltmesi, eksik `screenshots/` | MW | 0,25 | A2-01 | ⬜ |
 | A2-20 | Pages kaynağını "branch"ten Actions'a çevirme hazırlığı (CEO onayı + repo ayarı gerekir, main'e dokunur) | MW + CEO | 0,5 | A2-09 | ⛔ |
+| A2-23 | [Önceden var olan sorun] "Build TradeLog APK" iş akışı: 12-09 ve 12-15 koşuları "Setup Android SDK" adımında sdkmanager hatasıyla başarısız; elle tetiklenen güncel sürüm (f4c0e58) hiç koşmadı. app-store'da inceleme, main'e dokunmadan | MOB | 0,5 | — | 🟦 |
 | A2-13 | Aşama 2 raporu, CEO onayı | Patron | 0,25 | A2-12, A2-14..A2-19 | ⬜ |
 
 ## Aşama 3 — Capacitor ve Android
