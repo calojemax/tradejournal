@@ -33,20 +33,21 @@ jobs:
       - name: Chromium kurulumu
         run: npx playwright install --with-deps chromium
 
-      # Kart 3'ten beri kaynak index.html derlenmeden çalışmaz: testler yalnızca dist/'e karşı.
-      - name: Derleme (vite build)
-        run: npm run build
+      # Kart 3'ten beri kaynak index.html derlenmeden çalışmaz: testler derleme çıktısına karşı.
+      # Kart 5: üretim derlemesi (dist/) + test derlemesi (dist-test/: Firebase SDK yerine taklit).
+      - name: Derleme (vite build, üretim + test)
+        run: npm run build && npm run build:test
 
-      # dist/index.html artık kaynakla aynı değil (CSS/JS gömülü). Yerine: sw.js, manifest.json,
-      # icons/ bayt bayt aynı mı + index.html sözleşmesi (manifest/ikon/CDN, src/ ve assets/ yok).
+      # İki çıktıda da: manifest/icons bayt bayt aynı, sw.js = kök + BUILD_ASSETS, dış bağlantı yok,
+      # Cropper/SheetJS tembel parçada; üretimde taklit yok, testte gerçek SDK yok.
       - name: Derleme çıktısı denetimi
         run: npm run check:dist
 
-      - name: Testler (dist)
+      - name: Testler (dist-test)
         run: npx playwright test
         env:
           CI: '1'
-          STATIC_DIR: dist
+          STATIC_DIR: dist-test
 
       - name: Rapor (başarısızsa)
         if: failure()

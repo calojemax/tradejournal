@@ -1,4 +1,4 @@
-// Ortak Playwright fikstürleri: CDN yönlendirme, Firebase taklidi, sabit saat, hata toplama.
+// Ortak Playwright fikstürleri: dış istek kesme/denetimi, Firebase taklidi, sabit saat, hata toplama.
 import { test as base, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,46 +6,39 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const FIXTURES = path.join(here, '..', 'fixtures');
-const VENDOR = path.join(FIXTURES, 'vendor');
 
 // Bütün testler bu ana sabitlenir (İstanbul 10:00 = 07:00 UTC; G-09 bu saatte görünmez).
 export const FIXED_NOW = new Date('2026-12-21T10:00:00+03:00');
 export const TODAY = '2026-12-21';
 
-const read = f => fs.readFileSync(f);
-const CDN_FILES = [
-  // cdnjs → tests/fixtures/vendor (npm paketlerinden alınan aynı sürümler; bkz. vendor/README.md)
-  { re: /cdnjs\.cloudflare\.com\/ajax\/libs\/cropperjs\/1\.6\.1\/cropper\.min\.js/, file: 'cropper.min.js', type: 'text/javascript' },
-  { re: /cdnjs\.cloudflare\.com\/ajax\/libs\/cropperjs\/1\.6\.1\/cropper\.min\.css/, file: 'cropper.min.css', type: 'text/css' },
-  { re: /cdnjs\.cloudflare\.com\/ajax\/libs\/xlsx\/0\.18\.5\/xlsx\.full\.min\.js/, file: 'xlsx.full.min.js', type: 'text/javascript' },
-];
-const FAKE_CLOUD_JS = read(path.join(here, 'cloud-fake.js'));
+const FAKE_CLOUD_JS = fs.readFileSync(path.join(here, 'cloud-fake.js'), 'utf8');
 
 /**
- * Dış istekleri yönlendirir. Aynı origin'e (uygulama) dokunmaz.
- * - Google Fonts → boş CSS (ağdan bağımsız, konsolda hata yok)
- * - cdnjs Cropper/SheetJS → yerel vendor kopyası
- * - gstatic Firebase → cloud='fake' ise taklit, 'none' ise istek kesilir (SDK yüklenemedi senaryosu)
- * - diğer her dış istek → kesilir
- * net.offline true iken bütün dış istekler kesilir (çevrimdışı senaryoları).
+ * Dış istekleri keser ve kaydeder. Aynı origin'e (uygulama) dokunmaz.
+ * Kart 5'ten beri uygulamanın hiçbir dış bağımlılığı yok (Firebase compat, Cropper, SheetJS ve
+ * fontlar pakette); bu yüzden dış istek beklenmez: `page` fikstürü test sonunda listenin boş
+ * olduğunu doğrular (gstatic, cdnjs, fonts.googleapis/gstatic dahil hiçbir dış adres).
+ * net.offline true iken kesme nedeni 'internetdisconnected' olur (çevrimdışı senaryoları).
  */
-export async function installNetwork(target, { cloud, net, baseURL }) {
+export async function installNetwork(target, { net, baseURL, external = [] }) {
   const appOrigin = new URL(baseURL).origin;
   await target.route(url => url.origin !== appOrigin, async route => {
-    const url = route.request().url();
-    if (net.offline) return route.abort('internetdisconnected');
-    if (/fonts\.(googleapis|gstatic)\.com/.test(url)) {
-      return route.fulfill({ status: 200, contentType: 'text/css', body: '' });
-    }
-    const cdn = CDN_FILES.find(c => c.re.test(url));
-    if (cdn) return route.fulfill({ status: 200, contentType: cdn.type, body: read(path.join(VENDOR, cdn.file)) });
-    if (/www\.gstatic\.com\/firebasejs\//.test(url)) {
-      if (cloud === 'none') return route.abort('failed');
-      if (/firebase-app-compat\.js/.test(url)) return route.fulfill({ status: 200, contentType: 'text/javascript', body: FAKE_CLOUD_JS });
-      return route.fulfill({ status: 200, contentType: 'text/javascript', body: '/* fake: bkz. firebase-app-compat */' });
-    }
-    return route.abort('blockedbyclient');
+    external.push(route.request().url());
+    return route.abort(net.offline ? 'internetdisconnected' : 'blockedbyclient');
   });
+  return external;
+}
+
+/**
+ * Firebase taklidi: test derlemesinde (dist-test) src/sync/firebase-sdk.js yerine
+ * tests/helpers/firebase-sdk.fake.js var ve window.firebase'i dışa aktarıyor. window.firebase'i
+ * cloud-fake.js kurar; sayfa betiklerinden önce çalışsın diye addInitScript ile enjekte edilir
+ * (eskiden gstatic'teki firebase-app-compat.js isteği bu dosyayla karşılanıyordu).
+ * cloud='none' → enjekte edilmez → SDK yok yolu.
+ */
+export async function installCloud(target, { cloud, cloudInit }) {
+  if (cloudInit) await target.addInitScript(init => { window.__FAKE_CLOUD_INIT__ = init; }, cloudInit);
+  if (cloud === 'fake') await target.addInitScript({ content: FAKE_CLOUD_JS });
 }
 
 export const test = base.extend({
@@ -68,11 +61,21 @@ export const test = base.extend({
     await use(errors);
   },
 
-  page: async ({ page, cloud, cloudInit, fixedClock, net, baseURL }, use) => {
+  // Testin denediği dış isteklerin listesi (hepsi kesilir; test sonunda boş olmalı).
+  externalRequests: async ({}, use) => { await use([]); },
+
+  page: async ({ page, cloud, cloudInit, fixedClock, net, baseURL, externalRequests }, use) => {
     if (fixedClock) await page.clock.install({ time: FIXED_NOW });
-    if (cloudInit) await page.addInitScript(init => { window.__FAKE_CLOUD_INIT__ = init; }, cloudInit);
-    await installNetwork(page, { cloud, net, baseURL });
+    await installCloud(page, { cloud, cloudInit });
+    await installNetwork(page, { net, baseURL, external: externalRequests });
+    // Yönlendirmeyi atlayabilecek istekler (ör. service worker'ın kendi istekleri) de sayılır.
+    const appOrigin = new URL(baseURL).origin;
+    page.context().on('request', r => {
+      const u = new URL(r.url());
+      if (/^https?:$/.test(u.protocol) && u.origin !== appOrigin) externalRequests.push(r.url());
+    });
     await use(page);
+    expect(externalRequests, 'dış ağa istek olmamalı (CDN/Google Fonts/gstatic kaldırıldı)').toEqual([]);
   },
 });
 

@@ -1,9 +1,12 @@
-// TradeLog — Kırpma modalı (Cropper CDN globali).
+// TradeLog — Kırpma modalı (Cropper.js, tembel yüklenir).
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
+// Kart 5: Cropper CDN globali yerine loadCropper() (npm cropperjs@1.6.1, ayrı parça).
 
 import {
   cropperInstance, setScreenshotData, setCropperInstance, setCloseScreenshotData,
 } from '../../state/store.js';
+import { loadCropper } from '../../lib/lazy-deps.js';
+import { showToast } from '../../ui/toast.js';
 
 let cropTarget = null; // 'entry' or 'close'
 
@@ -23,14 +26,19 @@ function _openCropper(src) {
   const img = document.getElementById('crop-image');
   img.src = src;
   if (cropperInstance) { cropperInstance.destroy(); setCropperInstance(null); }
-  img.onload = () => {
+  const cropperReady = loadCropper();
+  img.onload = () => cropperReady.then(Cropper => {
+    if (modal.style.display === 'none' || img.getAttribute('src') !== src) return; // beklerken iptal edildi / başka görsel
     setCropperInstance(new Cropper(img, {
       viewMode: 1, dragMode: 'move', autoCropArea: 1,
       restore: false, guides: true, center: true,
       highlight: false, cropBoxMovable: true, cropBoxResizable: true,
       toggleDragModeOnDblclick: false, background: false,
     }));
-  };
+  }, e => {
+    console.error('[crop] Cropper yüklenemedi', e);
+    showToast('⚠️ Kırpma aracı yüklenemedi (internet?)', 'err');
+  });
 }
 
 export function confirmCrop() {

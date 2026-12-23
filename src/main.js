@@ -2,9 +2,9 @@
 // Sıra eski iki klasik betikle aynı: önce modüllerin üst düzey kodu (durum deposu, belge
 // dinleyicileri, overlay dokunma ve geri tuşu IIFE'leri…) import sırasında çalışır, sonra window
 // köprüsü kurulur, en son init().
-// <script type="module"> ertelenmiş (defer) çalışır: HTML tamamen ayrıştırılmış, head'deki
-// CDN betikleri (Cropper, XLSX, Firebase compat) yüklenmiş olur; eski betikler de <body>
-// sonundaydı, yani DOM ve CDN globalleri açısından sıra değişmedi.
+// <script type="module"> ertelenmiş (defer) çalışır: HTML tamamen ayrıştırılmış olur; eski
+// betikler de <body> sonundaydı. Kart 5'ten beri CDN globali yok: Firebase compat statik import
+// (sync/firebase-sdk.js), Cropper ve SheetJS ilk kullanımda dinamik import (lib/lazy-deps.js).
 // ui/modal-history.js yalnızca yan etkisi için (geri tuşu → modal kapatma) içe aktarılıyor;
 // hiçbir modül ondan ad almıyor.
 import { init } from './init.js';

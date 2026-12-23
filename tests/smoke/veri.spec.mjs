@@ -1,5 +1,6 @@
 // P0 duman — 2.13 Excel/JSON, sıfırlama; 2.17 Yerel depolama ve göç
 import fs from 'node:fs';
+import * as XLSX from 'xlsx';
 import { test, expect, TODAY } from '../helpers/fixtures.mjs';
 import {
   openApp, loadFixture, readIDB, pollIDB, getTrades, expectToast, answerDialogs, gotoTab, card,
@@ -14,13 +15,11 @@ test('TR-151 Excel indirme ve içerik', async ({ page }) => {
   await openApp(page, { idb: F1 });
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button.btn-export:has-text("EXCEL")')]);
   expect(dl.suggestedFilename()).toBe(`TradeJournal_${TODAY}.xlsx`);
-  const b64 = fs.readFileSync(await dl.path()).toString('base64');
-  // SheetJS sayfada (vendor kopyası) yüklü; ayrıştırmayı orada yapıyoruz → ek bağımlılık yok
-  const book = await page.evaluate(b64 => {
-    const wb = XLSX.read(b64, { type: 'base64' });
-    const rows = n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null });
-    return { names: wb.SheetNames, trades: rows('İşlemler'), summary: rows('Özet') };
-  }, b64);
+  // Kart 5: SheetJS artık sayfada global değil (tembel modül); dosya Node'da aynı paketle
+  // (npm xlsx@0.18.5, uygulamanın bağımlılığı) ayrıştırılır.
+  const wb = XLSX.read(fs.readFileSync(await dl.path()), { type: 'buffer' });
+  const sheet = n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null });
+  const book = { names: wb.SheetNames, trades: sheet('İşlemler'), summary: sheet('Özet') };
   expect(book.names).toEqual(['İşlemler', 'Özet']);
   const [header, ...rows] = book.trades;
   expect(header).toHaveLength(29);

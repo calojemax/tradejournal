@@ -1,14 +1,16 @@
 // @ts-check
 import { defineConfig, devices } from '@playwright/test';
 
-// Kart 3'ten itibaren kaynak index.html derlenmeden çalışmaz; testler varsayılan olarak
-// derleme çıktısına (dist/) karşı koşar. Önce `npm run build` (ya da doğrudan `npm test`).
+// Kart 3'ten itibaren kaynak index.html derlenmeden çalışmaz; testler derleme çıktısına karşı koşar.
 // BASE_URL verilirse testler o adrese karşı koşar ve yerel sunucu başlatılmaz
 // (ör. BASE_URL=http://127.0.0.1:4173/tradejournal/ npx playwright test).
-// STATIC_DIR yerel sunucunun sunacağı klasör (varsayılan: dist).
+// STATIC_DIR yerel sunucunun sunacağı klasör (varsayılan: dist-test). Kart 5'ten beri testler
+// `vite build --mode test` çıktısına karşı koşar: üretim derlemesinden (dist/) tek farkı Firebase
+// compat SDK'sı yerine taklidin (tests/helpers/firebase-sdk.fake.js) gömülmesidir; bunu
+// scripts/check-dist.mjs iki klasörde de denetler. Önce `npm run build:test` (ya da `npm test`).
 // Varsayılan port 4174: eskiden kaynağı 4173'te sunan bir sunucu açık kalmışsa
 // (reuseExistingServer) testler yanlışlıkla ona karşı koşmasın.
-const STATIC_DIR = process.env.STATIC_DIR || 'dist';
+const STATIC_DIR = process.env.STATIC_DIR || 'dist-test';
 const PORT = Number(process.env.PORT || 4174);
 const BASE_PATH = process.env.BASE_PATH || '/tradejournal/';
 const externalBase = process.env.BASE_URL;

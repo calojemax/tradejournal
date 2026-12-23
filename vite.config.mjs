@@ -1,13 +1,16 @@
-// TradeLog — Vite yapılandırması (Aşama 2, Kart 3: CSS ayrımı + tek legacy modül).
+// TradeLog — Vite yapılandırması (Aşama 2, Kart 5: CDN bağımlılıkları pakette, tembel parçalar).
 //
-//  - Kökteki index.html Vite girişidir: stiller src/styles/main.css'ten, uygulama kodu
-//    src/main.js → src/legacy/app.js ES modülünden gelir. CDN <script src> etiketleri ve
-//    Google Fonts HTML'de kalır (Vite dış URL'lere dokunmaz).
+//  - Kökteki index.html Vite girişidir: stiller src/styles/{fonts,main}.css'ten, uygulama kodu
+//    src/main.js'ten gelir. Firebase compat, Cropper.js, SheetJS ve fontlar npm paketlerinden
+//    derlenir; HTML'de dış (CDN / Google Fonts) bağlantı kalmadı.
+//  - Cropper.js (+CSS) ve SheetJS dinamik import ile ayrı parçalarda (src/lib/lazy-deps.js).
 //  - manifest.json ve icons/icon-192.png bağlantıları kaynakta `vite-ignore` ile işaretli;
 //    Vite bunları hash'lemez, özniteliği çıktıdan siler, href aynen kalır.
-//  - sw.js, manifest.json, icons/ dist/ köküne AYNI yollarla kopyalanır (`copyRootFiles`).
-//    public/ klasörüne taşınmaz: kökteki dosyalar main'deki canlı Pages yayınını besliyor.
-//  - Derlenen JS/CSS dist/index.html'e gömülür (`inlineEntryAssets`, gerekçesi aşağıda).
+//  - manifest.json, icons/ dist/ köküne AYNI yollarla kopyalanır (`copyRootFiles`). public/ klasörüne
+//    taşınmaz: kökteki dosyalar main'deki canlı Pages yayınını besliyor.
+//  - dist/sw.js = kökteki sw.js + derlenen dosyaların listesi (`swPrecache`, gerekçesi aşağıda).
+//  - `vite build --mode test` → dist-test/: tek fark src/sync/firebase-sdk.js yerine Firebase test
+//    taklidinin konmasıdır (`firebaseTestDouble`). Playwright testleri bu çıktıya karşı koşar.
 import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,8 +18,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
-// dist/ köküne aynen kopyalanacak dosya ve klasörler (yol değişmez).
-const ROOT_COPIES = ['sw.js', 'manifest.json', 'icons'];
+// dist/ köküne aynen kopyalanacak dosya ve klasörler (yol değişmez). sw.js ayrıca ele alınır.
+const ROOT_COPIES = ['manifest.json', 'icons'];
 
 function listFiles(rel) {
   const abs = path.join(root, rel);
@@ -43,50 +46,53 @@ function copyRootFiles() {
   };
 }
 
-// Derlenen giriş JS'ini ve CSS'ini dist/index.html'e satır içi gömer (geçici, Kart 3).
-// Neden: sw.js (kökteki canlı dosya, değiştirilmiyor) yalnızca './', './index.html' ve
-// './manifest.json'ı önbelleğe alıyor. assets/*.js|css ayrı dosya kalırsa ilk ziyaretten
-// sonra çevrimdışı açılışta stiller ve uygulama kodu gelmez (ölçüldü: CSS 0 kural).
-// Gömme ile index.html eskisi gibi kendi kendine yeterli kalır. SW önbellek listesi
-// derlemeden üretilince (vite-plugin-pwa / injectManifest kartı) bu eklenti kaldırılır.
-function inlineEntryAssets() {
+// Kökteki sw.js yalnızca './', './index.html', './manifest.json'ı kuruluşta önbelleğe alır; diğer
+// aynı-origin GET'leri ilk istekte (network-first) önbelleğe girer. Ancak ilk ziyarette sayfa SW
+// denetiminden ÖNCE yüklenir (giriş JS/CSS'i önbelleğe girmez — Kart 3'te ölçüldü) ve tembel
+// parçalar (Cropper, SheetJS) ile o ekranda kullanılmayan font dosyaları hiç istenmez. Bu yüzden
+// derlemedeki her dosya dist/sw.js'teki BUILD_ASSETS listesine yazılır ve kuruluşta önceden
+// önbelleğe alınır. .woff (woff2'nin eski yedeği; woff2 destekleyen tarayıcı indirmez) listeye girmez.
+const SW_PLACEHOLDER = 'const BUILD_ASSETS = [];';
+export const precacheable = (name) => name.startsWith('assets/') && !name.endsWith('.woff') && !name.endsWith('.map');
+
+function swPrecache() {
   return {
-    name: 'tradelog:inline-entry-assets',
+    name: 'tradelog:sw-precache',
     apply: 'build',
     enforce: 'post',
+    buildStart() { this.addWatchFile(path.join(root, 'sw.js')); },
     generateBundle(_opts, bundle) {
-      const html = bundle['index.html'];
-      if (!html || html.type !== 'asset') this.error('index.html çıktısı bulunamadı');
-      let out = String(html.source);
-      const take = (rel) => {
-        const name = rel.replace(/^\.\//, '');
-        const item = bundle[name];
-        if (!item) this.error(`gömülecek dosya bulunamadı: ${name}`);
-        delete bundle[name];
-        return item.type === 'chunk' ? item.code : String(item.source);
-      };
-      out = out.replace(/<link rel="stylesheet" crossorigin href="(\.\/assets\/[^"]+\.css)">/g, (_m, href) => {
-        const css = take(href);
-        if (/<\/style/i.test(css)) this.error(`${href} içinde </style var; gömülemez`);
-        return `<style>${css}</style>`;
-      });
-      out = out.replace(/<script type="module" crossorigin src="(\.\/assets\/[^"]+\.js)"><\/script>/g, (_m, src) => {
-        const code = take(src);
-        if (/<\/script/i.test(code)) this.error(`${src} içinde </script var; gömülemez`);
-        return `<script type="module">${code}</script>`;
-      });
-      if (/assets\//.test(out)) this.error('index.html hâlâ assets/ referansı içeriyor (gömülemeyen dosya var)');
-      const left = Object.keys(bundle).filter((n) => n.startsWith('assets/'));
-      if (left.length) this.error(`gömülmeyen derleme çıktısı kaldı: ${left.join(', ')} — sw.js önbelleği bunları kapsamıyor`);
-      html.source = out;
+      const src = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+      if (src.split(SW_PLACEHOLDER).length !== 2) this.error(`sw.js içinde tam bir kez "${SW_PLACEHOLDER}" bekleniyordu`);
+      const assets = Object.keys(bundle).filter(precacheable).sort().map((n) => './' + n);
+      if (!assets.length) this.error('önbelleğe alınacak derleme çıktısı bulunamadı');
+      const out = src.replace(SW_PLACEHOLDER, `const BUILD_ASSETS = ${JSON.stringify(assets)};`);
+      this.emitFile({ type: 'asset', fileName: 'sw.js', source: out });
     },
   };
 }
 
-export default defineConfig({
+// Test derlemesi: Firebase compat SDK'sının yerine tarayıcı içi taklit (tests/helpers/firebase-sdk.fake.js).
+// Testler gerçek Firebase'e hiç bağlanmaz; taklit eskiden gstatic isteği yönlendirilerek veriliyordu.
+const FIREBASE_SDK = path.join(root, 'src/sync/firebase-sdk.js');
+const FIREBASE_FAKE = path.join(root, 'tests/helpers/firebase-sdk.fake.js');
+function firebaseTestDouble() {
+  return {
+    name: 'tradelog:firebase-test-double',
+    apply: 'build',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (!importer || !source.includes('firebase-sdk')) return null;
+      const r = await this.resolve(source, importer, { ...options, skipSelf: true });
+      return r && path.normalize(r.id) === FIREBASE_SDK ? FIREBASE_FAKE : null;
+    },
+  };
+}
+
+export default defineConfig(({ mode }) => ({
   base: './',
   build: {
-    outDir: 'dist',
+    outDir: mode === 'test' ? 'dist-test' : 'dist',
     emptyOutDir: true,
     // Kaynak kod en fazla ES2020 sözdizimi kullanıyor (?. ve ??). Küçültücü varsayılan hedefte
     // &&= / ||= (ES2021) üretiyordu; bu, desteklenen tarayıcı tabanını sessizce yükseltirdi.
@@ -96,6 +102,15 @@ export default defineConfig({
     // ama aynı bölge eski (satır içi) sürümde de koşudan koşuya değişiyor; yani kanıt kesin değil.
     // Maliyeti ~0,8 KB gzip. CSS bölme kartında (K8) görsel karşılaştırmayla açılması önerilir.
     cssMinify: false,
+    // Font dosyaları (woff2 ~10–25 KB) da ayrı dosya kalsın; satır içi base64 CSS'i şişirir.
+    assetsInlineLimit: 0,
+    rolldownOptions: {
+      output: {
+        // Firebase compat (npm, ~%85'i ilk yük JS'i) ayrı parça: uygulama kodu değişince kullanıcı
+        // Firebase'i yeniden indirmez. Yine statik bağımlılık (ilk yükte, eskisi gibi senkron hazır).
+        codeSplitting: { groups: [{ name: 'firebase', test: /node_modules[\\/](firebase|@firebase)[\\/]/ }] },
+      },
+    },
   },
-  plugins: [copyRootFiles(), inlineEntryAssets()],
-});
+  plugins: [...(mode === 'test' ? [firebaseTestDouble()] : []), copyRootFiles(), swPrecache()],
+}));

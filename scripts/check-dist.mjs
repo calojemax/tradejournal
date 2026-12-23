@@ -1,64 +1,122 @@
-// dist/ denetimi (CI ve `npm run check:dist`). Kart 3'ten itibaren dist/index.html kaynakla
-// aynı değil (CSS/JS derlenip gömülüyor); bunun yerine canlıyı ilgilendiren sözleşme denetlenir:
-//  1. sw.js, manifest.json, icons/** dist/ kökünde aynı yolda ve bayt bayt aynı.
-//  2. index.html: manifest/ikon bağlantıları aynen, CDN etiketleri yerinde, src/ veya assets/
-//     referansı yok (her şey gömülü → sw.js önbelleği çevrimdışı açılış için yeterli).
+// dist/ denetimi (CI ve `npm run check:dist`). Kart 5'ten itibaren (CDN'ler pakette, tembel parçalar):
+//   node scripts/check-dist.mjs [klasör=dist] [--test]
+//  1. manifest.json, icons/** klasör kökünde aynı yolda ve bayt bayt aynı; icons/'ta fazladan dosya yok.
+//  2. sw.js = kökteki sw.js + BUILD_ASSETS listesi (başka hiçbir fark yok); önbellek adı tradelog-v4;
+//     liste assets/ altındaki her dosyayı (.woff hariç) içeriyor, olmayan dosya içermiyor.
+//     → çevrimdışı açılışta uygulama, stiller, fontlar, kırpma ve Excel parçaları önbellekte.
+//  3. index.html: manifest/ikon/SW kaydı aynen; dış (http/https) betik/stil/font bağlantısı yok
+//     (CDN'ler ve Google Fonts kaldırıldı); src/ referansı yok; başvurulan her assets/ dosyası var.
+//  4. CSS'te dış url() yok; fontlar (Space Mono 400/700, Syne 400–800) woff2 olarak pakette.
+//  5. Cropper ve SheetJS ayrı (tembel) parçalarda: index.html onları yüklemez/ön-yüklemez.
+//  6. Firebase: üretim derlemesinde (dist) npm compat 10.12.2 ilk yük parçalarında ve test taklidi
+//     YOK; --test derlemesinde (dist-test) taklit VAR, gerçek SDK yok. Böylece iki derlemenin
+//     tek farkı Firebase modülüdür.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const dist = path.join(root, 'dist');
+const args = process.argv.slice(2);
+const isTest = args.includes('--test');
+const distName = args.find((a) => !a.startsWith('--')) || 'dist';
+const dist = path.join(root, distName);
 const problems = [];
 const fail = (m) => problems.push(m);
+const TEST_MARKER = '__TRADELOG_FIREBASE_TEST_DOUBLE__';
 
-function listFiles(rel) {
-  const abs = path.join(root, rel);
+function listFiles(base, rel) {
+  const abs = path.join(base, rel);
   return fs.statSync(abs).isDirectory()
-    ? fs.readdirSync(abs).sort().flatMap((n) => listFiles(path.posix.join(rel, n)))
+    ? fs.readdirSync(abs).sort().flatMap((n) => listFiles(base, path.posix.join(rel, n)))
     : [rel];
 }
-for (const entry of ['sw.js', 'manifest.json', 'icons']) {
-  for (const f of listFiles(entry)) {
+
+// 1. manifest + ikonlar
+for (const entry of ['manifest.json', 'icons']) {
+  for (const f of listFiles(root, entry)) {
     const out = path.join(dist, f);
-    if (!fs.existsSync(out)) fail(`dist/${f} yok`);
-    else if (!fs.readFileSync(out).equals(fs.readFileSync(path.join(root, f)))) fail(`dist/${f} kökteki ${f} ile aynı değil`);
+    if (!fs.existsSync(out)) fail(`${distName}/${f} yok`);
+    else if (!fs.readFileSync(out).equals(fs.readFileSync(path.join(root, f)))) fail(`${distName}/${f} kökteki ${f} ile aynı değil`);
   }
 }
 const extra = fs.existsSync(path.join(dist, 'icons'))
   ? fs.readdirSync(path.join(dist, 'icons')).filter((n) => !fs.existsSync(path.join(root, 'icons', n)))
   : [];
-if (extra.length) fail(`dist/icons fazladan dosya: ${extra.join(', ')}`);
+if (extra.length) fail(`${distName}/icons fazladan dosya: ${extra.join(', ')}`);
 
+// 2. sw.js
+const assetFiles = fs.existsSync(path.join(dist, 'assets')) ? listFiles(dist, 'assets') : [];
+const rootSw = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+const distSw = fs.existsSync(path.join(dist, 'sw.js')) ? fs.readFileSync(path.join(dist, 'sw.js'), 'utf8') : '';
+if (!distSw) fail(`${distName}/sw.js yok`);
+if (!rootSw.includes("const CACHE_NAME = 'tradelog-v4';")) fail("sw.js: önbellek adı 'tradelog-v4' değil");
+const m = distSw.match(/^const BUILD_ASSETS = (\[.*\]);$/m);
+if (!m) fail(`${distName}/sw.js: BUILD_ASSETS listesi enjekte edilmemiş`);
+else {
+  if (distSw.replace(m[0], 'const BUILD_ASSETS = [];') !== rootSw) fail(`${distName}/sw.js: BUILD_ASSETS dışında kökteki sw.js'ten farklı`);
+  const listed = JSON.parse(m[1]);
+  const want = assetFiles.filter((f) => !f.endsWith('.woff')).map((f) => './' + f);
+  const missing = want.filter((f) => !listed.includes(f));
+  const ghost = listed.filter((f) => !want.includes(f));
+  if (missing.length) fail(`sw.js önbellek listesinde eksik: ${missing.join(', ')}`);
+  if (ghost.length) fail(`sw.js önbellek listesinde olmayan dosya: ${ghost.join(', ')}`);
+}
+
+// 3. index.html
 const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
-const must = [
+for (const s of [
   '<link rel="manifest" href="manifest.json"',
   '<link rel="apple-touch-icon" href="icons/icon-192.png"',
   "navigator.serviceWorker.register('sw.js')",
-  'https://fonts.googleapis.com/css2?family=Space+Mono',
-  '<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>',
-  '<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">',
-  '<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>',
-  '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>',
-  '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>',
-  '<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>',
-  '<style>',
-  '<script type="module">',
-];
-for (const s of must) if (!html.includes(s)) fail(`dist/index.html şunu içermiyor: ${s}`);
+]) if (!html.includes(s)) fail(`${distName}/index.html şunu içermiyor: ${s}`);
 for (const [re, why] of [
   [/vite-ignore/, 'vite-ignore özniteliği çıktıda kalmış'],
   [/(src|href)="[^"]*\bsrc\//, 'kaynak (src/) referansı kalmış'],
-  [/(src|href)="[^"]*\bassets\//, 'assets/ referansı var (sw.js önbelleğinde olmaz)'],
-]) if (re.test(html)) fail(`dist/index.html: ${why}`);
-const modules = html.match(/<script type="module">/g) || [];
-if (modules.length !== 1) fail(`dist/index.html: 1 gömülü modül betiği bekleniyordu, ${modules.length} var`);
-if (/<script>\s*\/\/ ═+/.test(html)) fail('dist/index.html: eski satır içi uygulama betiği kalmış');
-const left = fs.readdirSync(dist).filter((n) => !['index.html', 'sw.js', 'manifest.json', 'icons'].includes(n));
-if (left.length) fail(`dist/ kökünde beklenmeyen çıktı: ${left.join(', ')}`);
+  [/<(script|link)\b[^>]*\b(src|href)="(https?:)?\/\//i, 'dış betik/stil bağlantısı var'],
+  [/fonts\.googleapis|fonts\.gstatic|cdnjs\.cloudflare|www\.gstatic\.com\/firebasejs/, 'CDN / Google Fonts adresi kalmış'],
+]) if (re.test(html)) fail(`${distName}/index.html: ${why}`);
+const refs = [...html.matchAll(/(?:src|href)="\.\/(assets\/[^"]+)"/g)].map((x) => x[1]);
+for (const r of refs) if (!assetFiles.includes(r)) fail(`${distName}/index.html → ${r} yok`);
+if (!refs.some((r) => r.endsWith('.js'))) fail(`${distName}/index.html: giriş betiği (assets/*.js) yok`);
+if (!refs.some((r) => r.endsWith('.css'))) fail(`${distName}/index.html: stil dosyası (assets/*.css) yok`);
+if (/<script>\s*\/\/ ═+/.test(html)) fail(`${distName}/index.html: eski satır içi uygulama betiği kalmış`);
+
+// 4. CSS ve fontlar
+const read = (f) => fs.readFileSync(path.join(dist, f), 'utf8');
+const css = assetFiles.filter((f) => f.endsWith('.css'));
+for (const f of css) if (/url\(\s*["']?(https?:)?\/\//.test(read(f))) fail(`${distName}/${f}: dış url() var`);
+const fonts = assetFiles.filter((f) => f.endsWith('.woff2'));
+for (const w of ['400', '700']) if (!fonts.some((f) => f.includes(`space-mono-latin-${w}-normal`))) fail(`Space Mono ${w} woff2 yok`);
+for (const w of ['400', '500', '600', '700', '800']) if (!fonts.some((f) => f.includes(`syne-latin-${w}-normal`))) fail(`Syne ${w} woff2 yok`);
+if (!css.some((f) => /font-family:\s*['"]Space Mono['"]/.test(read(f)) && /font-family:\s*['"]Syne['"]/.test(read(f)))) fail('@font-face (Space Mono / Syne) ilk yük CSS\'inde yok');
+
+// 5. Tembel parçalar
+const js = assetFiles.filter((f) => f.endsWith('.js'));
+const initial = new Set(refs.filter((r) => r.endsWith('.js')));
+const cropperChunk = js.find((f) => read(f).includes('cropper-container'));
+const xlsxChunk = js.find((f) => /\.version\s*=\s*[`"']0\.18\.5[`"']/.test(read(f)));
+if (!cropperChunk) fail('Cropper.js parçası bulunamadı');
+else if (initial.has(cropperChunk)) fail(`Cropper ilk yükte (${cropperChunk}); tembel olmalı`);
+if (!xlsxChunk) fail('SheetJS 0.18.5 parçası bulunamadı');
+else if (initial.has(xlsxChunk)) fail(`SheetJS ilk yükte (${xlsxChunk}); tembel olmalı`);
+if (!css.some((f) => f.includes('cropper') && read(f).includes('.cropper-container'))) fail('Cropper CSS parçası bulunamadı');
+
+// 6. Firebase
+const initialCode = [...initial].map(read).join('\n');
+const allCode = js.map(read).join('\n');
+if (isTest) {
+  if (!initialCode.includes(TEST_MARKER)) fail('test derlemesinde Firebase taklidi yok');
+  if (allCode.includes('identitytoolkit.googleapis.com')) fail('test derlemesinde gerçek Firebase SDK var');
+} else {
+  if (allCode.includes(TEST_MARKER)) fail('ÜRETİM derlemesinde Firebase TEST TAKLİDİ var');
+  if (!initialCode.includes('10.12.2')) fail('Firebase compat 10.12.2 ilk yük parçalarında yok');
+}
+
+const left = fs.readdirSync(dist).filter((n) => !['index.html', 'sw.js', 'manifest.json', 'icons', 'assets'].includes(n));
+if (left.length) fail(`${distName}/ kökünde beklenmeyen çıktı: ${left.join(', ')}`);
 
 if (problems.length) {
-  console.error('dist denetimi BAŞARISIZ:\n - ' + problems.join('\n - '));
+  console.error(`${distName} denetimi BAŞARISIZ:\n - ` + problems.join('\n - '));
   process.exit(1);
 }
-console.log('dist denetimi tamam: sw.js, manifest.json, icons/ aynı; index.html sözleşmesi sağlanıyor.');
+console.log(`${distName} denetimi tamam${isTest ? ' (test derlemesi)' : ''}: manifest/icons aynı; sw.js = kök + ${assetFiles.filter((f) => !f.endsWith('.woff')).length} önbellek girdisi; dış bağlantı yok; Cropper/SheetJS tembel; Firebase ${isTest ? 'taklit' : 'compat 10.12.2'}.`);

@@ -1,6 +1,7 @@
 // Firebase compat (10.12.2) tarayıcı içi taklidi — TEST-LISTESI.md §6.4 seçenek A.
-// gstatic'teki firebase-app-compat.js isteği bu dosyayla karşılanır; auth/firestore
-// compat dosyaları boş döner. Uygulamanın kullandığı yüzey:
+// Kart 5'ten beri: fixtures.mjs bu dosyayı addInitScript ile sayfa betiklerinden önce çalıştırır;
+// test derlemesindeki tests/helpers/firebase-sdk.fake.js window.firebase'i uygulamaya verir
+// (eskiden gstatic'teki firebase-app-compat.js isteği bu dosyayla karşılanıyordu). Uygulamanın kullandığı yüzey:
 //   firebase.initializeApp, firebase.auth() {getRedirectResult, onAuthStateChanged,
 //   signInWithPopup, signInWithRedirect, signOut}, firebase.auth.GoogleAuthProvider,
 //   firebase.firestore().collection('users').doc(uid).collection('trades')

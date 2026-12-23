@@ -1,0 +1,12 @@
+/* TradeLog — yazı tipleri (Aşama 2, Kart 5). Eskiden Google Fonts:
+   family=Space+Mono:wght@400;700&family=Syne:wght@400;500;600;700;800&display=swap
+   Aynı aileler ve ağırlıklar @fontsource paketlerinden (font-display: swap, unicode-range ile
+   alt kümeler: tarayıcı yalnızca gereken woff2'yi indirir). Dosyalar dist/assets/ altında,
+   sw.js'te önceden önbelleğe alınır → çevrimdışı da aynı yazı tipi. */
+@import '@fontsource/space-mono/400.css';
+@import '@fontsource/space-mono/700.css';
+@import '@fontsource/syne/400.css';
+@import '@fontsource/syne/500.css';
+@import '@fontsource/syne/600.css';
+@import '@fontsource/syne/700.css';
+@import '@fontsource/syne/800.css';
