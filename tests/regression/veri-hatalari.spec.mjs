@@ -7,7 +7,7 @@ import {
   calcRows, fillTrade, clickSave,
 } from '../helpers/app.mjs';
 
-import { USER_A, signInViaUi, settleCloud, openSyncMenu, cloudStatus, dumpCloud } from '../helpers/cloud.mjs';
+import { USER_A, signInViaUi, settleCloud, openSyncMenu, cloudStatus, dumpCloud, syncedMap } from '../helpers/cloud.mjs';
 
 const F1 = loadFixture('f1-basic.json');
 const F2 = loadFixture('f2-legacy.json');
@@ -269,5 +269,76 @@ test.describe('G-13 kullanıcı kaynaklı alanlar kaçışlı basılır', () => 
     expect(html).toMatchSnapshot('f1-journal.html');
     await card(page, 'ETH').click();
     expect(await page.locator('#modal-body').innerHTML()).toMatchSnapshot('f1-eth-detay.html');
+  });
+});
+
+// ── G-17 / TR-199: bulut için küçültme yerel orijinali ezmez ──
+test.describe('G-17 buluta giden kopya küçülür, yerel görsel orijinal kalır', () => {
+  const UID = USER_A.uid;
+  test.use({ cloudInit: { persist: true } });
+
+  /** Sayfada ~3 MB'lık PNG data URL üretir (gürültülü; 950 KB sınırını aşar). */
+  const bigPng = page => page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 1000; c.height = 800;
+    const g = c.getContext('2d'); const img = g.createImageData(1000, 800);
+    let s = 12345; const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) & 255;
+    for (let i = 0; i < img.data.length; i += 4) { img.data[i] = rnd(); img.data[i + 1] = rnd(); img.data[i + 2] = rnd(); img.data[i + 3] = 255; }
+    g.putImageData(img, 0, 0);
+    return c.toDataURL('image/png');
+  });
+  const writesFor = async (page, id) => (await page.evaluate(() => window.__fakeCloud.log())).filter(w => w.id === String(id)).length;
+
+  test('giriş → gönderim: bulutta ≤ 950 KB JPEG, yerelde (bellek + IndexedDB) orijinal PNG; döngü yok; yenilemede ve çıkışta yanlış alarm yok', async ({ page }) => {
+    await openApp(page);
+    const png = await bigPng(page);
+    expect(png.length).toBeGreaterThan(950_000);
+    const BIG = { ...F1[2], screenshot: png };
+    await openApp(page, { idb: [BIG, F1[0]] });
+    await signInViaUi(page);
+
+    const doc = (await dumpCloud(page, UID))[String(BIG.id)];
+    expect(doc).toBeTruthy();
+    expect(new TextEncoder().encode(JSON.stringify(JSON.parse(doc.data))).length).toBeLessThanOrEqual(950_000);
+    expect(JSON.parse(doc.data).screenshot.startsWith('data:image/jpeg')).toBe(true);
+    // Yerel kopya orijinal kalır
+    const local = (await getTrades(page)).find(t => t.id === BIG.id);
+    expect(local.screenshot === png, 'yerel görsel orijinal').toBe(true);
+    const db = await pollIDB(page, d => d && d.find(t => t.id === BIG.id)?._u, 'IndexedDB _u yazıldı');
+    expect(db.find(t => t.id === BIG.id).screenshot === png, 'IndexedDB görsel orijinal').toBe(true);
+    // Senkron haritası bulut dokümanının hash'ini tutar (TR-204 sözleşmesi aynı)
+    const { cyrb53 } = await import('../helpers/cloud.mjs');
+    expect((await syncedMap(page, UID))[BIG.id]).toBe(cyrb53(doc.data));
+
+    // Gereksiz yeniden gönderim döngüsü yok: "Şimdi eşitle" ve bekleme sonrası yazma sayısı 1
+    expect(await writesFor(page, BIG.id)).toBe(1);
+    await openSyncMenu(page);
+    await page.click('#sync-menu button:has-text("Şimdi eşitle")');
+    await settleCloud(page);
+    await page.waitForTimeout(1600);
+    expect(await writesFor(page, BIG.id)).toBe(1);
+
+    // Yenileme (oturum sürer): ilk anlık görüntü yereli bulutun küçük kopyasıyla ezmez, yeniden yazmaz
+    await page.reload();
+    await waitReady(page);
+    await expect.poll(() => cloudStatus(page)).toBe('ok');
+    await settleCloud(page);
+    await page.waitForTimeout(1600);
+    expect((await getTrades(page)).find(t => t.id === BIG.id).screenshot === png, 'yerel görsel orijinal').toBe(true);
+    expect(await writesFor(page, BIG.id)).toBe(0); // taklidin yazma günlüğü sayfayla sıfırlanır
+
+    // Yerel düzenleme yine gönderilir (kirli algısı çalışıyor)
+    await page.evaluate(id => { trades.find(t => t.id === id).note = 'düzenlendi'; }, BIG.id);
+    await page.evaluate(() => cloudSyncNow());
+    await expect.poll(() => writesFor(page, BIG.id)).toBe(1);
+    await settleCloud(page);
+    expect((await getTrades(page)).find(t => t.id === BIG.id).screenshot === png, 'yerel görsel orijinal').toBe(true);
+
+    // Çıkış: "gönderilmemiş değişiklik" uyarısı çıkmaz (yalnızca ilk onay)
+    const dialogs = answerDialogs(page, ['accept', 'dismiss']);
+    await openSyncMenu(page);
+    await page.click('#sync-menu-auth');
+    await expect(page.locator('#sync-btn')).toHaveText('☁ GİRİŞ');
+    expect(dialogs.map(d => d.message)).toEqual(['Çıkış yapılsın mı?\nVerilerin hesabında kalır; bu cihazdaki görünüm temizlenir, tekrar girince geri gelir.']);
+    expect(await lsGet(page, `tradelog_fit_${UID}`)).toBeNull();
   });
 });
