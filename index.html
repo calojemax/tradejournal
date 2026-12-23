@@ -181,6 +181,11 @@
   .outcome-btn.loss.active { background: var(--red); color: var(--text); }
   .outcome-btn.be.active { background: var(--muted); color: var(--bg); }
 
+  .card-exits { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface2); font-family: 'Space Mono', monospace; font-size: 11px; line-height: 1.6; color: var(--text); max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+  .card-exits .ce-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; min-width: 0; }
+  .card-exits .ce-row > span { min-width: 0; }
+  .card-exits .ce-exit { color: var(--muted); }
+  .card-exits .ce-total { border-top: 1px solid var(--border); margin-top: 4px; padding-top: 4px; }
   .three-toggle { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
   .t3-btn {
     padding: 11px 4px; text-align: center; font-weight: 700; font-size: 9px;
@@ -3065,6 +3070,27 @@ function setFilter(f, btn) {
   renderTradeList();
 }
 
+// Kısmi çıkışlı işlemin çıkış özeti: toplam pozisyon, her çıkış, ortalama çıkış (tutar ağırlıklı), toplam P&L
+function exitSummary(t) {
+  const partials = (t.partialExits || []).map((p, i) => ({ label: `${i + 1}.`, price: Number(p.price), size: Number(p.size) || 0, pnl: Number(p.pnl) || 0, date: p.date }));
+  const exits = partials.slice();
+  const rest = (typeof t.posSize === 'number' && t.posSize > 0) ? t.posSize : 0;
+  if (!t.isOpen && rest > 0 && t.exitPrice) {
+    const realized = partials.reduce((s, p) => s + p.pnl, 0);
+    exits.push({ label: 'Kapanış', price: Number(t.exitPrice), size: rest, pnl: (Number(t.pnl) || 0) - realized, date: t.exitDate, final: true });
+  }
+  const exitSize = exits.reduce((s, e) => s + e.size, 0);
+  const avgExit = exitSize > 0 ? exits.reduce((s, e) => s + e.price * e.size, 0) / exitSize : null;
+  const totalPos = partials.reduce((s, p) => s + p.size, 0) + rest;
+  const totalPnl = t.isOpen ? partials.reduce((s, p) => s + p.pnl, 0) : (Number(t.pnl) || 0);
+  return { exits, avgExit, totalPos, totalPnl, multiEntry: !!(t.entries && t.entries.length > 1) };
+}
+function fmtPrice(n) {
+  if (n == null || !isFinite(n)) return '—';
+  return String(parseFloat(Number(n).toFixed(Math.abs(n) >= 100 ? 2 : 6)));
+}
+function fmtSigned(n) { return `${n >= 0 ? '+' : '−'}$${Math.abs(n).toFixed(2)}`; }
+
 function renderTradeList() {
   const list = document.getElementById('trade-list');
   const filtered = trades.filter(t => {
@@ -3103,10 +3129,18 @@ function renderTradeList() {
       calcLine = `R:R 1:${t.rr}`;
     }
 
-    // Partial exits summary line
-    const partialLine = (t.partialExits && t.partialExits.length > 0)
-      ? `<div class="card-calc" style="color:var(--accent)">📤 ${t.partialExits.length} kısmi çıkış · Realize: ${t.partialExits.reduce((s,p)=>s+p.pnl,0)>=0?'+':''}$${t.partialExits.reduce((s,p)=>s+p.pnl,0).toFixed(2)}</div>`
-      : '';
+    // Partial exits summary line (açık işlem) / kapanmış işlemde ayrıntılı çıkış özeti
+    let partialLine = '';
+    if (t.partialExits && t.partialExits.length > 0 && isOpen) {
+      partialLine = `<div class="card-calc" style="color:var(--accent)">📤 ${t.partialExits.length} kısmi çıkış · Realize: ${t.partialExits.reduce((s,p)=>s+p.pnl,0)>=0?'+':''}$${t.partialExits.reduce((s,p)=>s+p.pnl,0).toFixed(2)}</div>`;
+    } else if (t.partialExits && t.partialExits.length > 0) {
+      const sm = exitSummary(t);
+      partialLine = `<div class="card-exits">
+        <div class="ce-row"><span>${sm.multiEntry ? 'Ort. giriş' : 'Giriş'}: <b>${esc(fmtPrice(t.entry))}</b></span><span>Toplam poz: <b>${esc(fmtUsd(sm.totalPos))}</b></span></div>
+        ${sm.exits.map(e => `<div class="ce-row ce-exit"><span>📤 ${esc(e.label)} ${esc(fmtPrice(e.price))} · ${esc(fmtUsd(e.size))}</span><span class="${e.pnl >= 0 ? 'pos' : 'neg'}">${esc(fmtSigned(e.pnl))}</span></div>`).join('')}
+        <div class="ce-row ce-total"><span>Ort. çıkış: <b>${esc(fmtPrice(sm.avgExit))}</b></span><span>Toplam P&amp;L: <b class="${sm.totalPnl >= 0 ? 'pos' : 'neg'}">${esc(fmtSigned(sm.totalPnl))}</b></span></div>
+      </div>`;
+    }
 
     return `<div class="trade-card ${isOpen?'open':t.outcome}" onclick="showDetail(${t.id}, false)">
       <div class="card-top">
@@ -3197,8 +3231,8 @@ function showDetail(id, openClose = false) {
   const priceFields = [];
   if (t.entry) {
     const entryDisp = t.entries && t.entries.length > 1
-      ? `${t.entry} <span style="color:var(--muted);font-size:10px">(${t.entries.length}×)</span>`
-      : String(t.entry);
+      ? `${esc(t.entry)} <span style="color:var(--muted);font-size:10px">(${t.entries.length}×)</span>`
+      : esc(t.entry);
     priceFields.push({ k: 'Giriş', v: entryDisp });
   }
   if (t.sl) priceFields.push({ k: 'SL', v: String(t.sl) });
@@ -3232,10 +3266,14 @@ function showDetail(id, openClose = false) {
   if (t.partialExits && t.partialExits.length > 0) {
     groups.push({ type: 'sep', label: '── Kısmi Çıkışlar', color: 'var(--accent)' });
     t.partialExits.forEach((p, i) => {
-      groups.push({ type: 'full', k: `Kısmi ${i+1}`, v: `${p.price}  ·  $${p.size?.toLocaleString()}  ·  <span class="${p.pnl>=0?'pos':'neg'}">${p.pnl>=0?'+':''}$${p.pnl.toFixed(2)}</span>${p.note?' · '+esc(p.note):''}` });
+      groups.push({ type: 'full', k: `Kısmi ${i+1}`, v: `${esc(p.price)}  ·  $${esc(p.size?.toLocaleString())}  ·  <span class="${p.pnl>=0?'pos':'neg'}">${p.pnl>=0?'+':''}$${p.pnl.toFixed(2)}</span>${p.note?' · '+esc(p.note):''}` });
     });
     const totalRealized = t.partialExits.reduce((s,p)=>s+p.pnl, 0);
     groups.push({ type: 'row', fields: [{ k: 'Toplam Realize', v: `${totalRealized>=0?'+':''}$${totalRealized.toFixed(2)}`, cls: totalRealized >= 0 ? 'pos' : 'neg' }] });
+    if (!t.isOpen) {
+      const sm = exitSummary(t);
+      groups.push({ type: 'row', fields: [{ k: 'Toplam Poz', v: esc(fmtUsd(sm.totalPos)) }, { k: 'Ort. Çıkış', v: esc(fmtPrice(sm.avgExit)) }] });
+    }
     groups.push({ type: 'html', html: `<button type="button" id="btn-partial-edit" onclick="openPartialEditModal(${Number(t.id)})" style="width:100%;margin:8px 0 4px;padding:9px;border-radius:10px;border:1px solid var(--accent);background:transparent;color:var(--accent);font-size:11px;font-family:'Space Mono',monospace;font-weight:700;cursor:pointer">✎ KISMİ ÇIKIŞLARI DÜZENLE</button>` });
   }
   // Review + mistakes
