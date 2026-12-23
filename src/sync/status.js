@@ -42,7 +42,7 @@ function renderSyncStatus() {
   // G-20: girişsiz yedek düğmesi yalnızca oturum kapalıyken görünür
   const backupBtn = document.getElementById('backup-btn');
   if (backupBtn) backupBtn.style.display = cloud.user ? 'none' : '';
-  const colors = { ok: 'var(--green)', syncing: 'var(--orange)', waiting: 'var(--red)', offline: 'var(--red)', error: 'var(--red)' };
+  const colors = { ok: 'var(--green)', syncing: 'var(--orange)', waiting: 'var(--red)', offline: 'var(--red)', error: 'var(--red)', deleting: 'var(--red)' };
   if (!cloud.user) {
     btn.innerHTML = '☁ GİRİŞ';
     btn.style.borderColor = 'var(--accent)'; btn.style.color = 'var(--accent)';
@@ -54,6 +54,8 @@ function renderSyncStatus() {
     ok: '✓ Senkronize', syncing: '⟳ Senkronize ediliyor…',
     waiting: '⚠ Bağlantı bekleniyor — sunucuya ulaşılamıyor, bağlanınca gönderilecek',
     offline: '⚠ Çevrimdışı — bağlanınca gönderilecek', error: '⚠ Senkronizasyon hatası', off: '',
+    // Kart 3.4: hesap silme sürüyor ya da yarım kaldı (senkron durduruldu)
+    deleting: '⚠ Hesap silme sürüyor ya da yarım kaldı — senkron durduruldu',
   };
   const st = document.getElementById('sync-menu-status');
   if (st) { st.textContent = labels[shown] || ''; st.style.color = colors[shown] || 'var(--muted)'; }

@@ -763,6 +763,7 @@
   <button class="btn-export sync-menu-btn" onclick="document.getElementById('json-restore-input').click()">⬆ Yedekten geri yükle</button>
   <button class="btn-export sync-menu-btn" id="pnl-repair-btn" onclick="openPnlRepair()">🧮 P&amp;L'i yeniden hesapla</button>
   <button class="btn-export sync-menu-btn cloud-only" id="sync-menu-auth" onclick="cloudSignOut()" style="border-color:var(--red);color:var(--red)">Çıkış yap</button>
+  <button class="btn-export sync-menu-btn cloud-only" id="account-delete-btn" onclick="openAccountDeletion()" style="border-color:transparent;color:var(--muted);font-size:10px;margin-top:12px">🗑 Hesabımı sil…</button>
   <input type="file" id="json-restore-input" accept="application/json,.json" style="display:none" onchange="restoreJsonBackup(this)">
 </div>
 

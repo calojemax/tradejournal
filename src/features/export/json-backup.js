@@ -1,5 +1,5 @@
 // TradeLog — JSON yedek indir / geri yükle.
-// Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
+// Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi (Kart 3.4: isteğe bağlı liste + dönüş değeri).
 // Kart 3.3 (TR-244): yerel uygulamada indirme yerine önbelleğe yaz + paylaş (native-share.js). İçerik
 // aynı JSON.stringify(trades) dizgesi, UTF-8: web'deki dosyayla bayt bayt aynı. Web yolu değişmedi.
 // Geri yükleme yerelde de standart <input type=file> ile çalışır (Capacitor BridgeWebChromeClient
@@ -15,16 +15,20 @@ import { shareFileNative } from './native-share.js';
 import { todayLocal } from '../../lib/date.js';
 
 // ── JSON YEDEK ──
-export function downloadJsonBackup() {
+// Kart 3.4: isteğe bağlı `list` (hesap silmede yerel + yalnızca bulutta olan işlemler); verilmezse eskisi gibi
+// `trades`. Dönüş (yeni, eski çağıranlar yok sayar): web 'downloaded'; yerel 'shared' | 'cancelled' | 'error' (söz).
+export function downloadJsonBackup(list) {
+  const data = Array.isArray(list) ? list : trades;
   // Yerel: dizge şimdi (eşzamanlı) üretilir — P&L onarımı yedeği aldıktan hemen sonra trades'i değiştirir.
-  if (isNativePlatform()) return shareJsonBackupNative(JSON.stringify(trades), trades.length);
-  const blob = new Blob([JSON.stringify(trades)], { type: 'application/json' });
+  if (isNativePlatform()) return shareJsonBackupNative(JSON.stringify(data), data.length);
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'tradelog-yedek-' + todayLocal() + '.json';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  showToast('✓ Yedek indirildi (' + trades.length + ' işlem)');
+  showToast('✓ Yedek indirildi (' + data.length + ' işlem)');
+  return 'downloaded';
 }
 async function shareJsonBackupNative(json, count) {
   try {
@@ -33,9 +37,11 @@ async function shareJsonBackupNative(json, count) {
       data: json, encoding: 'utf8', title: 'TradeLog yedek',
     });
     showToast(r === 'shared' ? '✓ Yedek paylaşıldı (' + count + ' işlem)' : 'Yedek paylaşımı iptal edildi');
+    return r === 'shared' ? 'shared' : 'cancelled';
   } catch (e) {
     console.warn('[yedek] paylaşılamadı', e);
     showToast('⚠️ Yedek kaydedilemedi: ' + (e && e.message || e), 'err');
+    return 'error';
   }
 }
 export function restoreJsonBackup(input) {

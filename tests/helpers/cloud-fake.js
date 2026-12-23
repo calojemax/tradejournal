@@ -11,6 +11,10 @@
 //              collection(db,'users',uid,'trades'), doc(col,id) | doc(db,'users',uid,'trades',id),
 //              onSnapshot(col, opts, next, err), setDoc, deleteDoc, getDocFromCache, terminate,
 //              clearIndexedDbPersistence
+// Kart 3.4 (hesap silme): auth deleteUser, reauthenticateWithPopup/Credential (kullanıcıda metadata.lastSignInTime);
+//              firestore writeBatch (en çok 500 işlem, gerçek sınır), getDocsFromServer, getDocFromServer,
+//              doc(db,'users',uid) (kullanıcı kök belgesi; init.userDocs ile tohumlanır).
+// Kart 3.4 / A3-15: SDK kapısının tembel yüklemesi için __loads (kaç kez yüklendi) ve __hasPersistedSession.
 // Testin kontrol yüzeyi: window.__fakeCloud (aşağıda).
 // Başlangıç durumu window.__FAKE_CLOUD_INIT__ ile verilebilir:
 //   { user, docs: {uid: {id: {data,u}}},
@@ -50,6 +54,11 @@
   const offlineQueue = [];   // çevrimdışıyken bekleyen yazmaların çözücüleri
   const heldServer = [];     // cacheFirst:'hold' ile bekletilen sunucu anlık görüntüleri
   let currentUser = init.user || null;
+  const userDocs = {};       // uid -> {..} (users/{uid} kök belgesi; uygulama yazmaz)
+  Object.entries(init.userDocs || {}).forEach(([uid, d]) => { userDocs[uid] = { ...d }; });
+  const del = { requireRecentLogin: false, deleted: [], reauths: 0, reauthError: null, batches: [], hangCommits: false,
+    heldCommits: [], failNextCommit: null, failNextList: null, userDocDenied: !!init.userDocDenied, failDeleteUser: null };
+  const withMeta = u => ({ ...u, metadata: { creationTime: new Date(Date.now() - 86400000).toUTCString(), lastSignInTime: new Date().toUTCString() } });
   let popupUser = { uid: 'uid-A', email: 'a@test.local', displayName: 'Test A' };
   let popupError = null;
   let popupErrorNow = null;  // beklemeden (çevrimdışı kuyruğa girmeden) fırlatılacak giriş hatası
@@ -98,9 +107,13 @@
     if (!init.persist) return;
     try { localStorage.setItem(PERSIST_KEY, JSON.stringify({ docs: dumpAll(), user: currentUser })); } catch (e) {}
   }
+  let inflight = 0;           // sunucu onayı bekleyen yazmalar (waitForPendingWrites)
   const wait = async () => {
-    await new Promise(r => setTimeout(r, latency));
-    if (!navigator.onLine) await new Promise(r => offlineQueue.push(r));
+    inflight++;
+    try {
+      await new Promise(r => setTimeout(r, latency));
+      if (!navigator.onLine) await new Promise(r => offlineQueue.push(r));
+    } finally { inflight--; }
   };
   window.addEventListener('online', () => { offlineQueue.splice(0).forEach(r => r()); });
   const later = fn => setTimeout(fn, 0);
@@ -279,7 +292,7 @@
       if (popupErrorNow) { const c = popupErrorNow; popupErrorNow = null; throw authError(c); }
       await wait();
       if (popupError) { const c = popupError; popupError = null; throw authError(c); }
-      currentUser = { ...popupUser };
+      currentUser = withMeta(popupUser);
       persist();
       later(emitAuth);
       return { user: currentUser };
@@ -291,12 +304,40 @@
     async signInWithCredential(auth, cred) {
       if (!cred || cred.providerId !== 'google.com' || !cred.idToken) throw authError('auth/invalid-credential');
       await wait();
-      currentUser = { ...popupUser };
+      currentUser = withMeta(popupUser);
       persist();
       later(emitAuth);
       return { user: currentUser };
     },
     async signOut() { currentUser = null; persist(); later(emitAuth); },
+    // ── Kart 3.4 ──
+    async deleteUser(user) {
+      if (!user || !currentUser || user.uid !== currentUser.uid) throw authError('auth/user-token-expired');
+      await wait();
+      if (del.failDeleteUser) { const c = del.failDeleteUser; del.failDeleteUser = null; throw authError(c); }
+      const t = Date.parse(currentUser.metadata && currentUser.metadata.lastSignInTime);
+      if (del.requireRecentLogin || !(t && Date.now() - t < 5 * 60 * 1000)) throw authError('auth/requires-recent-login');
+      del.deleted.push(currentUser.uid);
+      currentUser = null; persist(); later(emitAuth);
+    },
+    async reauthenticateWithPopup(user, provider) {
+      if (!(provider instanceof GoogleAuthProvider)) throw authError('auth/argument-error');
+      if (!authObj || !authObj.resolver) throw authError('auth/argument-error');
+      window.__fakeCloud.lastProviderParams = { ...provider.params };
+      await wait();
+      if (del.reauthError) { const c = del.reauthError; del.reauthError = null; throw authError(c); }
+      if (!currentUser || !user || user.uid !== currentUser.uid) throw authError('auth/user-mismatch');
+      if (popupUser.uid !== currentUser.uid) throw authError('auth/user-mismatch');
+      del.reauths++;
+      del.requireRecentLogin = false;
+      currentUser = { ...currentUser, metadata: { ...(currentUser.metadata || {}), lastSignInTime: new Date().toUTCString() } };
+      persist();
+      return { user: currentUser };
+    },
+    async reauthenticateWithCredential(user, cred) {
+      if (!cred || !cred.idToken) throw authError('auth/invalid-credential');
+      return authFns.reauthenticateWithPopup(user, Object.assign(new GoogleAuthProvider(), {}));
+    },
   };
   function initializeAuth(app, deps) {
     if (authObj) throw authError('auth/already-initialized');
@@ -356,6 +397,7 @@
   // Yollar: yalnızca users/{uid}/trades ve users/{uid}/trades/{id}
   function parsePath(segs) {
     const parts = segs.flatMap(x => String(x).split('/')).filter(Boolean);
+    if (parts.length === 2 && parts[0] === 'users' && parts[1]) return parts; // Kart 3.4: users/{uid} kök belgesi
     if (parts[0] !== 'users' || parts[2] !== 'trades' || !parts[1] || parts.length > 4) throw new Error('[fakeCloud] beklenmeyen yol: ' + parts.join('/'));
     return parts;
   }
@@ -373,6 +415,7 @@
       }
       checkDb(parent);
       const p = parsePath(segs);
+      if (p.length === 2) return { type: 'document', firestore: parent, uid: p[1], id: null, userRoot: true };
       if (p.length !== 4) throw new Error('[fakeCloud] belge yolu bekleniyordu: ' + p.join('/'));
       return { type: 'document', firestore: parent, uid: p[1], id: p[3] };
     },
@@ -390,6 +433,63 @@
       if (!ref || ref.type !== 'document') throw new Error('[fakeCloud] deleteDoc: belge bekleniyordu');
       checkDb(ref.firestore);
       return tradesRef(ref.uid).doc(ref.id).delete();
+    },
+    // ── Kart 3.4 ──
+    async getDocsFromServer(ref) {
+      if (!ref || ref.type !== 'collection') throw new Error('[fakeCloud] getDocsFromServer: koleksiyon bekleniyordu');
+      checkDb(ref.firestore); checkAlive(); ensureStarted();
+      await new Promise(r => setTimeout(r, latency));
+      if (!navigator.onLine) throw fsError('unavailable', 'Failed to get documents from server. (client is offline)');
+      if (del.failNextList) { const c = del.failNextList; del.failNextList = null; throw fsError(c); }
+      const entries = [...col(ref.uid).entries()];
+      entries.forEach(([, d]) => readDoc(d));
+      return { docs: entries.map(([id, d]) => ({ id, data: () => ({ ...d }), exists: () => true })), size: entries.length, empty: !entries.length };
+    },
+    async getDocFromServer(ref) {
+      if (!ref || ref.type !== 'document') throw new Error('[fakeCloud] getDocFromServer: belge bekleniyordu');
+      checkDb(ref.firestore); checkAlive(); ensureStarted();
+      await new Promise(r => setTimeout(r, latency));
+      if (!navigator.onLine) throw fsError('unavailable', 'Failed to get document from server. (client is offline)');
+      if (ref.userRoot && del.userDocDenied) throw fsError('permission-denied', 'Missing or insufficient permissions.');
+      const d = ref.userRoot ? userDocs[ref.uid] : col(ref.uid).get(ref.id);
+      return { id: ref.userRoot ? ref.uid : ref.id, exists: () => !!d, data: () => (d ? { ...d } : undefined) };
+    },
+    async waitForPendingWrites(db) {
+      checkDb(db);
+      while (inflight > 0) await new Promise(r => setTimeout(r, 20));
+    },
+    writeBatch(db) {
+      checkDb(db);
+      const ops = [];
+      let committed = false;
+      return {
+        delete(ref) {
+          if (committed) throw fsError('failed-precondition', 'A write batch can no longer be used after commit() has been called.');
+          if (!ref || ref.type !== 'document') throw new Error('[fakeCloud] batch.delete: belge bekleniyordu');
+          ops.push({ op: 'delete', ref }); return this;
+        },
+        async commit() {
+          if (committed) throw fsError('failed-precondition', 'A write batch can no longer be used after commit() has been called.');
+          committed = true;
+          checkAlive(); ensureStarted();
+          if (ops.length > 500) throw fsError('invalid-argument', 'Maximum 500 writes allowed per request');
+          if (del.failNextCommit) { const c = del.failNextCommit; del.failNextCommit = null; throw fsError(c); }
+          if (del.hangCommits) { inflight++; await new Promise(r => del.heldCommits.push(r)); inflight--; } // ağ kesildi: onay gelmez
+          await wait();
+          del.batches.push(ops.length);
+          const byUid = {};
+          ops.forEach(({ ref }) => {
+            if (ref.userRoot) { delete userDocs[ref.uid]; log.push({ op: 'delete-user-doc', uid: ref.uid, at: Date.now() }); return; }
+            const old = col(ref.uid).get(ref.id);
+            col(ref.uid).delete(ref.id);
+            if (!terminated) cachePut(ref.uid, ref.id, null);
+            log.push({ op: 'batch-delete', uid: ref.uid, id: ref.id, at: Date.now() });
+            if (old) (byUid[ref.uid] = byUid[ref.uid] || []).push({ type: 'removed', doc: makeDoc(ref.uid, ref.id, old, true) });
+          });
+          persist();
+          Object.entries(byUid).forEach(([uid, ch]) => echo(() => emit(uid, ch)));
+        },
+      };
     },
     async getDocFromCache(ref) {
       if (!ref || ref.type !== 'document') throw new Error('[fakeCloud] getDocFromCache: belge bekleniyordu');
@@ -426,6 +526,8 @@
   };
 
   window.__fakeFirebaseSdk = {
+    __loads: { auth: 0, firestore: 0 },
+    __hasPersistedSession: () => !!currentUser,
     SDK_VERSION,
     initializeApp: (cfg, name) => ({ name: name || '[DEFAULT]', options: { ...cfg } }),
     onLog(fn, opts) { logHandler = fn ? { fn, level: opts && opts.level } : null; },
@@ -496,7 +598,24 @@
     /** initializeAuth çağrıları: kalıcılık sırası ve yönlendirme çözücüsü (adlarıyla) */
     get authInit() { return JSON.parse(JSON.stringify(authInit)); },
     lastProviderParams: null,
-    signInAs(u) { currentUser = { ...u }; persist(); emitAuth(); },
+    signInAs(u) { currentUser = withMeta(u); persist(); emitAuth(); },
+    // ── Kart 3.4: hesap silme kontrolleri ──
+    /** SDK kapısının alt modülleri kaç kez yüklendi: { auth, firestore } */
+    get sdkLoads() { return { ...window.__fakeFirebaseSdk.__loads }; },
+    /** deleteUser bir sonraki çağrıda auth/requires-recent-login versin (yeniden kimlik doğrulamaya kadar) */
+    requireRecentLogin(v = true) { del.requireRecentLogin = !!v; },
+    /** Oturumdaki kullanıcının son giriş zamanını ms kadar geriye al */
+    ageSignIn(ms) { if (currentUser) { currentUser = { ...currentUser, metadata: { ...(currentUser.metadata || {}), lastSignInTime: new Date(Date.now() - ms).toUTCString() } }; persist(); } },
+    failReauth(code) { del.reauthError = code; },
+    failNextCommit(code) { del.failNextCommit = code; },
+    failNextList(code) { del.failNextList = code; },
+    failDeleteUser(code) { del.failDeleteUser = code; },
+    /** true: toplu yazma onayları gelmez (ağ kesildi); false: bekleyenler bırakılır */
+    hangCommits(v) { del.hangCommits = !!v; if (!v) del.heldCommits.splice(0).forEach(r => r()); },
+    get deletion() { return { deleted: del.deleted.slice(), reauths: del.reauths, batches: del.batches.slice(), heldCommits: del.heldCommits.length }; },
+    userDoc(uid) { return userDocs[uid] ? { ...userDocs[uid] } : null; },
+    /** Auth kullanıcısı var mı (silinmemiş): oturumdaki kullanıcı ya da silinenler listesinde olmayan */
+    isDeleted(uid) { return del.deleted.includes(uid); },
     signOutNow() { currentUser = null; persist(); emitAuth(); },
     remoteSet(uid, id, data, u) {
       id = String(id);

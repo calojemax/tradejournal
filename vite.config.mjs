@@ -21,7 +21,8 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 
 // dist/ köküne aynen kopyalanacak dosya ve klasörler (yol değişmez). sw.js ayrıca ele alınır.
 // screenshots/: manifest.json'daki ekran görüntüsü (Kart 8, scripts/make-screenshot.mjs üretir).
-const ROOT_COPIES = ['manifest.json', 'icons', 'screenshots'];
+// hesap-silme.html: Play'in uygulama dışı hesap silme sayfası (Kart 3.4; tek başına, betiksiz statik sayfa).
+const ROOT_COPIES = ['manifest.json', 'icons', 'screenshots', 'hesap-silme.html'];
 
 function listFiles(rel) {
   const abs = path.join(root, rel);
@@ -125,11 +126,24 @@ export default defineConfig(({ mode }) => ({
     cssMinify: false,
     // Font dosyaları (woff2 ~10–25 KB) da ayrı dosya kalsın; satır içi base64 CSS'i şişirir.
     assetsInlineLimit: 0,
+    // Kart 3.4 / A3-15: Firebase artık ilk yükte değil (src/sync/firebase-sdk.js kapısı, dinamik import). Firestore
+    // parçası tek bir üst akış modülünden (@firebase/firestore dist/common-*.esm.js, 1,25 MB küçültülmemiş) geliyor ve
+    // küçültülünce ~550 KB; paketleyici bir modülü bölemez. Bu parça YALNIZCA oturum açıkken tembel yüklenir ve SW
+    // ön önbelleğindedir. Uyarı sınırı bu yüzden 600 KB; ilk yük bütçesini ayrıca scripts/check-dist.mjs denetler
+    // (ilk yük JS'inde Firebase yok, toplam ≤ 160 KB ham). Sınırı aşan YENİ bir parça yine uyarı verir.
+    chunkSizeWarningLimit: 600,
     rolldownOptions: {
       output: {
-        // Firebase (npm modüler; Kart 3.2a öncesi compat, ilk yük JS'inin ~%85'i) ayrı parça: uygulama kodu değişince kullanıcı
-        // Firebase'i yeniden indirmez. Yine statik bağımlılık (ilk yükte, eskisi gibi senkron hazır).
-        codeSplitting: { groups: [{ name: 'firebase', test: /node_modules[\\/](firebase|@firebase)[\\/]/ }] },
+        // Firebase üç ayrı, tembel parçada (uygulama kodu değişince kullanıcı Firebase'i yeniden indirmez):
+        //   firebase-firestore: yalnızca oturum açıkken; firebase-auth: oturum varsa hemen, yoksa boşta;
+        //   firebase-app: ikisinin ortak çekirdeği (@firebase/app, util, component, logger, idb).
+        codeSplitting: {
+          groups: [
+            { name: 'firebase-firestore', priority: 1, test: /node_modules[\\/](@firebase[\\/](firestore|webchannel-wrapper)|firebase[\\/]firestore)[\\/]|src[\\/]sync[\\/]firebase-sdk-firestore\.js$/ },
+            { name: 'firebase-auth', priority: 2, test: /node_modules[\\/](@firebase[\\/]auth|firebase[\\/]auth)[\\/]|src[\\/]sync[\\/]firebase-sdk-auth\.js$/ },
+            { name: 'firebase-app', priority: 3, test: /node_modules[\\/](@firebase[\\/](app|util|component|logger)|firebase[\\/]app|idb)[\\/]/ },
+          ],
+        },
       },
     },
   },

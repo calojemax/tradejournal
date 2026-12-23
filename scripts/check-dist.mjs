@@ -10,9 +10,12 @@
 //  4. CSS'te dış url() yok; fontlar (Space Mono 400/700, Syne 400–800) woff2 olarak pakette.
 //  5. Cropper ve SheetJS ayrı (tembel) parçalarda: index.html onları yüklemez/ön-yüklemez. SheetJS parçası
 //     kurulu xlsx sürümünü (Kart 11: 0.20.3, ≥ 0.20.2) taşır.
-//  6. Firebase: üretim derlemesinde (dist) kurulu npm firebase sürümü (Kart 3.2a: modüler 13.5.1) ilk yük
-//     parçalarında ve test taklidi YOK; --test derlemesinde (dist-test) taklit VAR, gerçek SDK yok. Böylece iki derlemenin
-//     tek farkı Firebase modülüdür.
+//  6. Firebase: üretim derlemesinde (dist) kurulu npm firebase sürümü (Kart 3.2a: modüler 13.5.1) pakette ve test
+//     taklidi YOK; --test derlemesinde (dist-test) taklit VAR, gerçek SDK yok. Böylece iki derlemenin tek farkı Firebase
+//     modülüdür. Kart 3.4 / A3-15: Firebase (Auth ve Firestore) İLK YÜKTE YOK — index.html'in yüklediği/ön-yüklediği
+//     betiklerde ve onların statik içe aktarımlarında Firebase kodu bulunmaz; Firestore ve Auth ayrı parçalarda.
+//     İlk yük JS bütçesi: ≤ 160 KB ham (bugün ~118 KB).
+//  7. Kart 3.4: hesap-silme.html (Play için uygulama dışı silme sayfası) kökte, kaynakla bayt bayt aynı, dış bağlantı yok.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,7 +38,7 @@ function listFiles(base, rel) {
 }
 
 // 1. manifest + ikonlar
-for (const entry of ['manifest.json', 'icons', 'screenshots']) {
+for (const entry of ['manifest.json', 'icons', 'screenshots', 'hesap-silme.html']) {
   for (const f of listFiles(root, entry)) {
     const out = path.join(dist, f);
     if (!fs.existsSync(out)) fail(`${distName}/${f} yok`);
@@ -119,21 +122,46 @@ else if (initial.has(xlsxChunk)) fail(`SheetJS ilk yükte (${xlsxChunk}); tembel
 if (!css.some((f) => f.includes('cropper') && read(f).includes('.cropper-container'))) fail('Cropper CSS parçası bulunamadı');
 
 // 6. Firebase
+// İlk yük = index.html'deki betik/ön-yükleme + bunların STATİK içe aktarımları (dinamik import() hariç), kapanışıyla.
+const staticImports = (f) => [...read(f).matchAll(/(?:^|[;\s}])(?:import|export)\s*(?:[\w$*{},\s]+from\s*)?["']\.\/([^"']+\.js)["']/g)].map((x) => 'assets/' + x[1]);
+const queue = [...initial];
+while (queue.length) { for (const d of staticImports(queue.shift())) if (!initial.has(d) && assetFiles.includes(d)) { initial.add(d); queue.push(d); } }
 const initialCode = [...initial].map(read).join('\n');
+const INITIAL_BUDGET = 160 * 1024;
+const initialBytes = [...initial].reduce((n, f) => n + fs.statSync(path.join(dist, f)).size, 0);
+if (initialBytes > INITIAL_BUDGET) fail(`ilk yük JS'i ${initialBytes} B > bütçe ${INITIAL_BUDGET} B`);
 const allCode = js.map(read).join('\n');
 if (isTest) {
   if (!initialCode.includes(TEST_MARKER)) fail('test derlemesinde Firebase taklidi yok');
   if (allCode.includes('identitytoolkit.googleapis.com')) fail('test derlemesinde gerçek Firebase SDK var');
 } else {
   if (allCode.includes(TEST_MARKER)) fail('ÜRETİM derlemesinde Firebase TEST TAKLİDİ var');
-  if (![`"${FIREBASE_VERSION}"`, `\`${FIREBASE_VERSION}\``, `'${FIREBASE_VERSION}'`].some((q) => initialCode.includes(q))) fail(`Firebase ${FIREBASE_VERSION} ilk yük parçalarında yok`);
+  if (![`"${FIREBASE_VERSION}"`, `\`${FIREBASE_VERSION}\``, `'${FIREBASE_VERSION}'`].some((q) => allCode.includes(q))) fail(`Firebase ${FIREBASE_VERSION} pakette yok`);
+  // A3-15: Firebase ilk yükte yok. İşaretler: Auth → identitytoolkit uç noktası; Firestore → kendi günlük önekli hata metni;
+  // ortak çekirdek → registerVersion('firebase', …) kaydı.
+  const markers = { auth: 'identitytoolkit.googleapis.com', firestore: 'Could not reach Cloud Firestore backend', app: FIREBASE_VERSION };
+  for (const [k, m] of Object.entries(markers)) if (initialCode.includes(m)) fail(`Firebase (${k}) ilk yük parçalarında var; tembel olmalı`);
+  const authChunks = js.filter((f) => read(f).includes(markers.auth));
+  const fsChunks = js.filter((f) => read(f).includes(markers.firestore));
+  if (!authChunks.length) fail('Firebase Auth parçası bulunamadı');
+  if (!fsChunks.length) fail('Firestore parçası bulunamadı');
+  if (authChunks.some((f) => fsChunks.includes(f))) fail(`Auth ve Firestore aynı parçada (${authChunks.join(', ')}): girişsiz kullanıcı Firestore'u indirirdi`);
+  for (const f of authChunks) if (staticImports(f).some((d) => fsChunks.includes(d))) fail(`Auth parçası (${f}) Firestore parçasını statik içe aktarıyor`);
 }
 
-const left = fs.readdirSync(dist).filter((n) => !['index.html', 'sw.js', 'manifest.json', 'icons', 'screenshots', 'assets'].includes(n));
+// 7. hesap-silme.html: dış bağlantı/betik yok (tek başına açılır)
+const delPage = fs.existsSync(path.join(dist, 'hesap-silme.html')) ? fs.readFileSync(path.join(dist, 'hesap-silme.html'), 'utf8') : '';
+if (!delPage) fail(`${distName}/hesap-silme.html yok`);
+else {
+  if (/<(script|link)\b[^>]*\b(src|href)="(https?:)?\/\//i.test(delPage)) fail('hesap-silme.html: dış betik/stil bağlantısı var');
+  if (!/href="\.\/(index\.html)?\?hesap-sil=1"/.test(delPage)) fail('hesap-silme.html: uygulamadaki silme penceresine bağlantı (./?hesap-sil=1) yok');
+}
+
+const left = fs.readdirSync(dist).filter((n) => !['index.html', 'sw.js', 'manifest.json', 'icons', 'screenshots', 'assets', 'hesap-silme.html'].includes(n));
 if (left.length) fail(`${distName}/ kökünde beklenmeyen çıktı: ${left.join(', ')}`);
 
 if (problems.length) {
   console.error(`${distName} denetimi BAŞARISIZ:\n - ` + problems.join('\n - '));
   process.exit(1);
 }
-console.log(`${distName} denetimi tamam${isTest ? ' (test derlemesi)' : ''}: manifest/icons aynı; sw.js = kök + ${assetFiles.filter((f) => !f.endsWith('.woff')).length} önbellek girdisi; dış bağlantı yok; Cropper/SheetJS tembel; Firebase ${isTest ? 'taklit' : FIREBASE_VERSION}.`);
+console.log(`${distName} denetimi tamam${isTest ? ' (test derlemesi)' : ''}: manifest/icons aynı; sw.js = kök + ${assetFiles.filter((f) => !f.endsWith('.woff')).length} önbellek girdisi; dış bağlantı yok; Cropper/SheetJS tembel; Firebase ${isTest ? 'taklit' : FIREBASE_VERSION + ' (ilk yükte yok)'}; ilk yük JS ${initialBytes} B (${[...initial].length} dosya).`);

@@ -17,7 +17,7 @@ export { openPnlRepair } from '../features/data/pnl-repair-ui.js';
 export { exportToExcel } from '../features/export/excel.js';
 export { resetAllData } from '../storage/reset.js';
 export { cloudSignOut, cloudSyncNow } from '../sync/firebase.js';
-export { syncButtonClick, backupButtonClick } from '../ui/sync-menu.js';
+export { syncButtonClick, backupButtonClick, openAccountDeletion } from '../ui/sync-menu.js';
 export { cancelCrop, confirmCrop, openCropModal, openCropModalForClose } from '../features/images/cropper.js';
 export {
   handleCloseScreenshot, handleScreenshot, removeCloseScreenshot, removeScreenshot,

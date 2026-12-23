@@ -5,7 +5,7 @@
 // Kart 4'ten beri kod src/ altındaki ES modüllerinde; adlar modül kapsamında kalır. app.js onları yeniden
 // dışa aktaran ince bir dosya; bu dosya gerekenleri window'a açar.
 //
-//  - FUNCTIONS: index.html'deki ve JS şablon dizelerindeki 144 işleyicinin çağırdığı 58 fonksiyon (+ Kart 6: backupButtonClick; + Kart 10: openPnlRepair)
+//  - FUNCTIONS: index.html'deki ve JS şablon dizelerindeki 144 işleyicinin çağırdığı 58 fonksiyon (+ Kart 6: backupButtonClick; + Kart 10: openPnlRepair; + Kart 3.4: openAccountDeletion)
 //    (plan §1.7; TR-007 hepsinin window'da fonksiyon olduğunu denetler).
 //  - STATE: salt okunur getter'lar (Object.defineProperty). Değer her okumada src/state/store.js'teki
 //    canlı bağdan gelir; setTrades(…) gibi yeniden atamalar anında görünür. Hiçbir satır içi
@@ -24,7 +24,7 @@ export const FUNCTIONS = [
   'confirmChecklist', 'confirmCrop', 'confirmPartialClose', 'deleteTrade', 'discardDraft', 'downloadJsonBackup',
   'editTrade', 'exportToExcel', 'handleCloseScreenshot', 'handleInlineCloseScreenshot', 'handleScreenshot',
   'onMarketChange', 'onSymbolPresetChange', 'openAddPositionModal', 'openCloseModal', 'openCropModal',
-  'openCropModalForClose', 'openPartialCloseModal', 'openPnlRepair', 'pasteImageTo', 'recalc', 'recalcAddPosition', 'recalcClose',
+  'openAccountDeletion', 'openCropModalForClose', 'openPartialCloseModal', 'openPnlRepair', 'pasteImageTo', 'recalc', 'recalcAddPosition', 'recalcClose',
   'recalcEntry', 'recalcPartialClose', 'removeCloseScreenshot', 'removeInlineCloseScreenshot', 'removeScreenshot',
   'resetAllData', 'restoreJsonBackup', 'saveTrade', 'selectFibLevel', 'setDir', 'setFilter', 'setInlineReview', 'setPlan',
   'setReview', 'setReviewPeriod', 'setSetupQuality', 'setTradeStatus', 'showDetail', 'switchPage', 'syncButtonClick',
