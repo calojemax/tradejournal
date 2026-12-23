@@ -10,8 +10,8 @@
 //  4. CSS'te dış url() yok; fontlar (Space Mono 400/700, Syne 400–800) woff2 olarak pakette.
 //  5. Cropper ve SheetJS ayrı (tembel) parçalarda: index.html onları yüklemez/ön-yüklemez. SheetJS parçası
 //     kurulu xlsx sürümünü (Kart 11: 0.20.3, ≥ 0.20.2) taşır.
-//  6. Firebase: üretim derlemesinde (dist) npm compat 10.12.2 ilk yük parçalarında ve test taklidi
-//     YOK; --test derlemesinde (dist-test) taklit VAR, gerçek SDK yok. Böylece iki derlemenin
+//  6. Firebase: üretim derlemesinde (dist) kurulu npm firebase sürümü (Kart 3.2a: modüler 13.5.1) ilk yük
+//     parçalarında ve test taklidi YOK; --test derlemesinde (dist-test) taklit VAR, gerçek SDK yok. Böylece iki derlemenin
 //     tek farkı Firebase modülüdür.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,6 +25,7 @@ const dist = path.join(root, distName);
 const problems = [];
 const fail = (m) => problems.push(m);
 const TEST_MARKER = '__TRADELOG_FIREBASE_TEST_DOUBLE__';
+const FIREBASE_VERSION = JSON.parse(fs.readFileSync(path.join(root, 'node_modules/firebase/package.json'), 'utf8')).version;
 
 function listFiles(base, rel) {
   const abs = path.join(base, rel);
@@ -125,7 +126,7 @@ if (isTest) {
   if (allCode.includes('identitytoolkit.googleapis.com')) fail('test derlemesinde gerçek Firebase SDK var');
 } else {
   if (allCode.includes(TEST_MARKER)) fail('ÜRETİM derlemesinde Firebase TEST TAKLİDİ var');
-  if (!initialCode.includes('10.12.2')) fail('Firebase compat 10.12.2 ilk yük parçalarında yok');
+  if (![`"${FIREBASE_VERSION}"`, `\`${FIREBASE_VERSION}\``, `'${FIREBASE_VERSION}'`].some((q) => initialCode.includes(q))) fail(`Firebase ${FIREBASE_VERSION} ilk yük parçalarında yok`);
 }
 
 const left = fs.readdirSync(dist).filter((n) => !['index.html', 'sw.js', 'manifest.json', 'icons', 'screenshots', 'assets'].includes(n));
@@ -135,4 +136,4 @@ if (problems.length) {
   console.error(`${distName} denetimi BAŞARISIZ:\n - ` + problems.join('\n - '));
   process.exit(1);
 }
-console.log(`${distName} denetimi tamam${isTest ? ' (test derlemesi)' : ''}: manifest/icons aynı; sw.js = kök + ${assetFiles.filter((f) => !f.endsWith('.woff')).length} önbellek girdisi; dış bağlantı yok; Cropper/SheetJS tembel; Firebase ${isTest ? 'taklit' : 'compat 10.12.2'}.`);
+console.log(`${distName} denetimi tamam${isTest ? ' (test derlemesi)' : ''}: manifest/icons aynı; sw.js = kök + ${assetFiles.filter((f) => !f.endsWith('.woff')).length} önbellek girdisi; dış bağlantı yok; Cropper/SheetJS tembel; Firebase ${isTest ? 'taklit' : FIREBASE_VERSION}.`);
