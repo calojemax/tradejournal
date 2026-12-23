@@ -30,15 +30,24 @@ const baseURL = externalBase || `http://127.0.0.1:${PORT}${BASE_PATH}`;
 
 // Mobil projeler (Kart A2-12, TEST-LISTESI W3): P0 duman seti (TEST-LISTESI §3) Pixel 7 ve iPhone 14
 // cihaz tanımlarıyla (isMobile, hasTouch, viewport, UA). iPhone 14 WebKit kuruluysa WebKit'te, değilse
-// Chromium + iPhone 14 viewport/UA ile koşar (bu ortamda ve CI'de yalnızca Chromium kurulu).
+// Chromium + iPhone 14 viewport/UA ile koşar. Kart 3.8'den beri CI (test.yml) WebKit'i kurar; yerelde
+// WebKit indirilemiyorsa (ör. indirme sunucusu kapalı ortam) proje Chromium'a düşer ve bu, koşu başında
+// bir kez yazılır (aşağıda). Zorunlu kılmak için REQUIRE_WEBKIT=1 (CI'da açık): WebKit yoksa koşu durur.
 // Yalnızca mobil: `npm run test:mobile`. Masaüstü: `--project=desktop-chromium`.
 const P0_SMOKE = ['001', '002', '003', '004', '007', '010', '011', '012', '015', '016', '030', '034', '035', '050', '051',
   '052', '055', '060', '061', '063', '070', '071', '072', '073', '080', '086', '089', '100', '120', '121', '130', '140', '151',
   '156', '160', '172', '210', '212', '220', '221',
   /* taklit bulut */ '152', '153', '161', '181', '185', '190', '191', '192', '193', '194', '195', '196', '198'];
-const P0_SMOKE_GREP = new RegExp(`\\bTR-(${P0_SMOKE.join('|')})\\b`);
+// Kart 3.8: TR-242 (G-31, iOS tarih ayrıştırma; P1) mobil projelerde de koşar: iPhone 14 projesinde WebKit'e
+// özgü motor davranışını yakalamak için (tests/regression/tarih-ayristirma.spec.mjs).
+const MOBIL_EK = ['242'];
+const P0_SMOKE_GREP = new RegExp(`\\bTR-(${[...P0_SMOKE, ...MOBIL_EK].join('|')})\\b`);
 const hasWebkit = (() => { try { return fs.existsSync(webkit.executablePath()); } catch { return false; } })();
-const mobile = { testMatch: ['smoke/**/*.spec.mjs', 'regression/senkron.spec.mjs'], grep: P0_SMOKE_GREP };
+if (!hasWebkit) {
+  if (process.env.REQUIRE_WEBKIT === '1') throw new Error('REQUIRE_WEBKIT=1 ama WebKit kurulu değil: npx playwright install --with-deps webkit');
+  if (!process.env.TEST_WORKER_INDEX) console.log('[playwright.config] WebKit kurulu değil: mobil-iphone14 projesi Chromium + iPhone 14 viewport/UA ile koşuyor (G-31 gerçek motor testi WebKit\'i kapsamıyor).');
+}
+const mobile = { testMatch: ['smoke/**/*.spec.mjs', 'regression/senkron.spec.mjs', 'regression/tarih-ayristirma.spec.mjs'], grep: P0_SMOKE_GREP };
 
 export default defineConfig({
   testDir: './tests',

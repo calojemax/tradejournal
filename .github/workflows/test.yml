@@ -18,7 +18,7 @@ concurrency:
 jobs:
   playwright:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25          # Kart 3.8: + WebKit kurulumu ve iPhone projesi WebKit'te
     steps:
       - uses: actions/checkout@v4
 
@@ -32,6 +32,12 @@ jobs:
 
       - name: Chromium kurulumu
         run: npx playwright install --with-deps chromium
+
+      # Kart 3.8: WebKit kuruluysa playwright.config mobil-iphone14 projesini kendiliğinden WebKit'e alır
+      # (iOS Safari motoru; G-31 tarih ayrıştırma testi TR-242 dahil). Test adımındaki REQUIRE_WEBKIT=1,
+      # kurulum sessizce başarısız olursa projenin Chromium'a düşmesini engeller (koşu hata verir).
+      - name: WebKit kurulumu
+        run: npx playwright install --with-deps webkit
 
       # Kart 3'ten beri kaynak index.html derlenmeden çalışmaz: testler derleme çıktısına karşı.
       # Kart 5: üretim derlemesi (dist/) + test derlemesi (dist-test/: Firebase SDK yerine taklit).
@@ -55,13 +61,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      # Masaüstü Chromium (tam takım) + mobil projeler (Pixel 7, iPhone 14 viewport'u; P0 duman seti).
-      # CI'de yalnızca Chromium kurulu: iPhone 14 projesi Chromium + iPhone 14 viewport/UA ile koşar.
+      # Masaüstü Chromium (tam takım) + mobil projeler (Pixel 7: Chromium; iPhone 14: WebKit; P0 duman seti + TR-242).
       - name: Testler (dist-test)
         run: npx playwright test
         env:
           CI: '1'
           STATIC_DIR: dist-test
+          REQUIRE_WEBKIT: '1'
 
       # Kart A2-12: üretim derlemesi (dist/, GERÇEK Firebase SDK'lı) ağ tamamen kapalı bir tarayıcıda:
       # konsol hatası yok, girişsiz yerel mod, çevrimdışı ikinci açılış, Firebase'e erişilemezken çökme yok.
