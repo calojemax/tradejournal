@@ -54,18 +54,18 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-18 | Firestore kalıcı önbellek (compat enablePersistence, tek sekme; hesaplar arası temizlik; yeni anahtar `tradelog_fscache_owner`) — sahte bulutta ikinci açılış okuması 20→0; gerçek Firestore'da tasarruf [Doğrulanamadı]; cihazda +250-325 MB [Tahmin] (Kart 7a) | KV | 1 | A2-06 | ✅ |
 | A2-19 | manifest start_url/scope "./" (id aynı), screenshots/screen1.png örnek veriyle üretildi (Kart 8) | MW | 0,25 | A2-01 | ✅ |
 | A2-20 | Pages kaynağını "branch"ten Actions'a çevirme hazırlığı (CEO onayı + repo ayarı gerekir, main'e dokunur) | MW + CEO | 0,5 | A2-09 | ⛔ |
-| A2-23 | [Önceden var olan sorun] "Build TradeLog APK": kök neden setup-android@v3'ün artık sunulmayan 'tools' paketini istemesi. Onarım apk-inceleme dalında (fb87e6e) ve app-store'da (c5b3a0d); CI koşusu 51284410058 başarılı, TradeLog-APK oluştu. main'e alınması CEO onayı bekliyor | MOB | 0,5 | — | ✅ |
+| A2-23 | [Önceden var olan sorun] "Build TradeLog APK": kök neden setup-android@v3'ün artık sunulmayan 'tools' paketini istemesi. Onarım apk-inceleme dalında (fb87e6e) ve app-store'da (c5b3a0d); CI koşusu 51284410058 başarılı, TradeLog-APK oluştu. main'e alındı (9a41759, CEO onayıyla; iş akışı tetiklenmedi) | MOB | 0,5 | — | ✅ |
 | A2-24 | Aday hata (G-37): çevrimdışıyken yapılacak iş yoksa cloudPush durumu "✓ Senkronize" gösteriyor (TR-198 dalgalanmasının kökü) | KV | 0,25 | A2-04 | ✅ |
 | A2-25 | Kod temizliği: `activeCloseId`/`window.CLOSE_ID` çift kaynağı; ölü değişkenler (selectedOutcome, selectedEmotion, dbReady, dirMovePct, eMap); saveData yorum düzeltmesi | MW | 0,25 | A2-04 | ✅ |
 | A2-26 | Test altyapısı: paralel worktree'lerde port çakışması — her koşuya ayrı PORT, yerelde reuseExistingServer kapatma | TK | 0,1 | — | ✅ |
 | A2-27 | TR-066 ürün kararı (CEO, 2026-12-23): kalandan büyük kısmi çıkış → uyar ve engelle, soru sorma; birim $ olarak kaldı (CEO bilgilendirildi, itiraz yok) | KV | 0,25 | A2-04 | ✅ |
 | A2-28 | G-20 / TR-157 ürün kararı (CEO, 2026-12-23): girişsiz kullanıcıya JSON yedek (aynı biçim, geri yüklenebilir) | KV | 0,25 | A2-04 | ✅ |
-| A2-29 | SheetJS 0.18.5 bilinen açıklar (CVE-2023-30533, CVE-2024-22363; uygulama yalnızca yazıyor, risk düşük): resmi tarball ile yükseltme kararı — cdn.sheetjs.com bu ortamdan erişilemiyor | MW + CEO | 0,5 | A2-05 | ⬜ |
-| A2-30 | Ürün kararı gerekli: kısmi çıkışlı işlemde giriş fiyatı düzenlenince eski kısmi P&L'ler eski girişe göre kalıyor | CEO | — | — | ⬜ |
-| A2-31 | Görselleri Firestore belgesinden çıkarma (Storage) ya da `u` alanına göre artımlı çekme (silme için mezar taşı alanı = veri yapısı eklemesi) — kalıcı maliyet çözümü; CEO kararı + kural 2/3 | KV + CEO | 2 | A2-18 | ⬜ |
+| A2-29 | SheetJS güvenli sürüme yükseltme (CEO kararı: mağazadan önce) — cdn.sheetjs.com izni eklendi | MW | 0,5 | A2-05 | 🟦 |
+| A2-30 | CEO kararı: kısmi çıkışlı işlemde giriş fiyatı değişince kısmi P&L'ler yeni girişle yeniden hesaplanır + "Kısmi çıkışların kâr/zararı yeniden hesaplandı" bilgisi | MW | 0,5 | — | 🟦 |
+| A2-31 | CEO kararı: görseller yüklenirken küçült/sıkıştır (gerçek Firestore'a göç yok); Storage'a taşıma Aşama 3'te planlanır, Blaze ayrı CEO kararı | KV | 1 | A2-18 | 🟦 |
 | A2-32 | manifest ikonlarında "any maskable" ayrımı (G-23 kalanı) — ayrı maskable ikon | MW | 0,25 | A2-19 | ✅ |
 | A2-33 | Türkçe yol + kırpma: uygulama hatası değil, konteyner yerel ayarı (LC_ALL=C.UTF-8 ile çözüldü, test eklendi) | TK | 0,25 | — | ✅ |
-| A2-13 | Aşama 2 raporu (`docs/raporlar/asama2-rapor.md`), CEO onayı bekliyor | Patron | 0,25 | A2-12 | 🟦 |
+| A2-13 | Aşama 2 raporu (`docs/raporlar/asama2-rapor.md`), CEO onayladı 2026-12-23 | Patron | 0,25 | A2-12 | ✅ |
 
 ## Aşama 3 — Capacitor ve Android
 
