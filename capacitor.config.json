@@ -1,0 +1,9 @@
+{
+  "appId": "com.calojemax.tradelog",
+  "appName": "TradeLog",
+  "webDir": "dist",
+  "backgroundColor": "#0a0a0f",
+  "android": {
+    "backgroundColor": "#0a0a0f"
+  }
+}
