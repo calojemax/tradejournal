@@ -82,7 +82,9 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A3-08 | Görselleri Firebase Storage'a taşıma tasarımı ve emülatörde göç testi — gerçek veride göç YOK (kural 2), canlıya alma ayrı CEO kararı | KV | 2,5 | A2-10, A3-03 | ⬜ |
 | A3-09 | GitHub Actions: imzalı AAB (Secrets'tan keystore), sürüm numarası otomasyonu | MOB | 1 | A3-02, CEO Secrets | 🟦 |
 | A3-10 | Android cihaz/emülatör regresyonu (mobil-elle vakalar) + test raporu | TK | 1,5 | A3-02..A3-09 | ⬜ |
-| A3-11 | Mevcut TWA'nın yanında ayrı paketle çalışma ve ileride geçiş planı (kural 5: ayrı paket, TWA olduğu gibi kalır) | MOB + MU | 0,25 | A3-00 | 🟦 |
+| A3-11 | TWA ile yan yana çalışma ve geçiş planı — docs/raporlar/asama3-kart39-yan-yana.md (Kart 3.9) | MOB + MU | 0,25 | A3-00 | ✅ |
+| A3-13 | Girişsiz TWA kullanıcısı için veri taşıma yolu canlıda yok ("⇅ YEDEK" yalnızca app-store'da). Seçenekler: B1 app-store'u main'e almak (A2-20 sonrası), B2 yalnızca düğme yaması main'e, B3 kullanıcı bir kez giriş yapar — CEO kararı | CEO + MW | 0,25 | — | ⬜ |
+| A3-14 | İki istemci aynı buluta yazınca çakışma riskleri (Ç1–Ç8; `_u` gönderim anında konuyor, çevrimdışı düzenleme ezilebilir, silinen işlem geri gelebilir) — iyileştirme kartı açılsın mı (CEO), emülatörde iki istemci testi | KV + TK | 1,5 | A3-03 | ⬜ |
 | A3-12 | Aşama 3 raporu, CEO onayı | Patron | 0,25 | A3-10 | ⬜ |
 
 ## Aşama 4 — Google Play yayını
