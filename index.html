@@ -770,6 +770,7 @@
     </div>
 
     <button class="btn-submit" onclick="saveTrade()">KAYDET →</button>
+    <button type="button" id="btn-cancel-edit" onclick="cancelEdit()" style="display:none;width:100%;margin-top:8px;padding:10px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--muted);font-size:11px;font-family:'Space Mono',monospace;font-weight:700;cursor:pointer">✕ DÜZENLEMEYİ İPTAL ET</button>
   </div>
 
   <!-- JOURNAL PAGE -->
@@ -1762,11 +1763,21 @@ function resetInlineReview() {
 }
 
 // ── TASLAK OTOMATİK KAYIT ──
+// Yeni işlem: DRAFT_KEY ('tradelog_draft', değişmedi). Düzenleme: 'tradelog_edit_draft_{id}' (yeni anahtar).
+// Görseller taslağa konmaz: sıkıştırılmış görsel 200–600 KB; iki görsel her tuş vuruşunda yazılınca
+// localStorage kotası (~5 MB, uygulamanın diğer anahtarlarıyla ortak) dolar ve taslak hiç kaydedilemez.
 const DRAFT_KEY = 'tradelog_draft';
+const EDIT_DRAFT_PREFIX = 'tradelog_edit_draft_';
+let draftDirty = false;
 
-function saveDraft() {
-  if (editingTradeId) return; // Düzenleme modunda taslak kaydetme
-  const draft = {
+function editDraftKey(id) { return EDIT_DRAFT_PREFIX + id; }
+// Taslaktan sonra işlem başka yoldan değiştiyse (kısmi çıkış, kademe, kapanış) taslak sessizce uygulanmaz
+function tradeDraftStamp(t) {
+  return t ? JSON.stringify([t.posSize, t.entry, !!t.isOpen, (t.partialExits || []).length, (t.entries || []).length, t.exitPrice || null]) : '';
+}
+
+function collectDraft() {
+  return {
     symbol: document.getElementById('f-symbol').value,
     date: document.getElementById('f-date').value,
     time: '',
@@ -1789,86 +1800,186 @@ function saveDraft() {
     setupQuality: selectedSetupQuality,
     strategies: getSelectedStrategies(),
     emotion_val: document.getElementById('f-emotion').value,
+    review: { ...inlineReview },
+    inlineMistakes: [...inlineMistakes],
+    closeNote: (document.getElementById('icf-note') || {}).value || '',
+    savedAt: new Date().toISOString(),
   };
-  localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+}
+
+function saveDraft() {
+  try {
+    const draft = collectDraft();
+    if (editingTradeId) {
+      draft.editingId = editingTradeId;
+      draft.stamp = tradeDraftStamp(trades.find(t => t.id === editingTradeId));
+      localStorage.setItem(editDraftKey(editingTradeId), JSON.stringify(draft));
+    } else {
+      if (!draft.symbol && !draft.entry && !draft.note && !draft.posSize && !draft.sl && !draft.tp) return; // boş form
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+    }
+    draftDirty = false;
+  } catch (e) { console.warn('[taslak] kaydedilemedi', e); }
+}
+function flushDraft() { if (draftDirty) saveDraft(); }
+
+function clearCurrentDraft() {
+  if (editingTradeId) localStorage.removeItem(editDraftKey(editingTradeId));
+  else localStorage.removeItem(DRAFT_KEY);
+  draftDirty = false;
+}
+
+function showDraftBanner(html, buttons) {
+  removeDraftBanner();
+  const banner = document.createElement('div');
+  banner.id = 'draft-banner';
+  banner.style.cssText = 'background:rgba(255,149,0,0.15);border:1px solid var(--orange);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;font-size:12px;color:var(--orange)';
+  const btnCss = "border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;font-family:'Space Mono',monospace;cursor:pointer";
+  banner.innerHTML = `<span style="min-width:0">${html}</span><div style="display:flex;gap:8px;flex-wrap:wrap">${buttons.map((b, i) =>
+    `<button type="button" id="${b.id}" style="${btnCss};${i === 0 ? 'background:var(--orange);color:var(--bg);border:none' : 'background:transparent;color:var(--muted);border:1px solid var(--border)'}">${b.label}</button>`).join('')}</div>`;
+  const content = document.getElementById('page-add');
+  content.insertBefore(banner, content.firstChild);
+  buttons.forEach(b => { document.getElementById(b.id).onclick = b.onclick; });
+}
+function removeDraftBanner() {
+  const banner = document.getElementById('draft-banner');
+  if (banner) banner.remove();
 }
 
 function loadDraft() {
+  // Yeni işlem taslağı
   const raw = localStorage.getItem(DRAFT_KEY);
-  if (!raw) return;
-  try {
-    const d = JSON.parse(raw);
-    if (!d.symbol && !d.entry && !d.note) return; // Boş taslak, yükleme
-    
-    // Taslak bildir
-    const banner = document.createElement('div');
-    banner.id = 'draft-banner';
-    banner.style.cssText = 'background:rgba(255,149,0,0.15);border:1px solid var(--orange);border-radius:10px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--orange)';
-    banner.innerHTML = `<span>📝 Kaydedilmemiş taslak var</span><div style="display:flex;gap:8px"><button onclick="applyDraft()" style="background:var(--orange);color:var(--bg);border:none;border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;font-family:'Space Mono',monospace;cursor:pointer">DEVAM ET</button><button onclick="discardDraft()" style="background:transparent;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:5px 10px;font-size:11px;font-weight:700;font-family:'Space Mono',monospace;cursor:pointer">SİL</button></div>`;
-    const content = document.getElementById('page-add');
-    content.insertBefore(banner, content.firstChild);
-  } catch(e) {}
+  if (raw) {
+    try {
+      const d = JSON.parse(raw);
+      if (d.symbol || d.entry || d.note) {
+        showDraftBanner('📝 Kaydedilmemiş taslak var <span style="color:var(--muted);font-size:10px">(görsel taslağa kaydedilmez)</span>',
+          [{ id: 'draft-continue', label: 'DEVAM ET', onclick: applyDraft }, { id: 'draft-discard', label: 'SİL', onclick: discardDraft }]);
+        return;
+      }
+    } catch (e) {}
+  }
+  // Yarım kalan düzenleme taslağı (en yenisi)
+  const edits = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (!k || !k.startsWith(EDIT_DRAFT_PREFIX)) continue;
+    try {
+      const d = JSON.parse(localStorage.getItem(k));
+      const t = trades.find(x => String(x.id) === k.slice(EDIT_DRAFT_PREFIX.length));
+      if (t) edits.push({ k, d, t });
+    } catch (e) {}
+  }
+  if (!edits.length) return;
+  edits.sort((a, b) => String(b.d.savedAt || '').localeCompare(String(a.d.savedAt || '')));
+  const { k, t } = edits[0];
+  showDraftBanner(`✏️ Yarım kalan düzenleme: <b>${esc(t.symbol)}</b> ${esc(t.date || '')}`,
+    [{ id: 'draft-continue', label: 'DEVAM ET', onclick: () => editTrade({ stopPropagation() {} }, t.id) },
+     { id: 'draft-discard', label: 'SİL', onclick: () => { localStorage.removeItem(k); removeDraftBanner(); loadDraft(); } }]);
+}
+
+function applyDraftData(d) {
+  if (d.market) { document.getElementById('f-market').value = d.market; onMarketChange(); }
+  if (d.symbol) {
+    const sel = document.getElementById('f-symbol-select');
+    const preset = SYMBOL_PRESETS[d.market];
+    if (preset && preset.includes(d.symbol)) {
+      sel.value = d.symbol;
+      document.getElementById('f-symbol').value = d.symbol;
+      document.getElementById('symbol-custom-wrap').style.display = 'none';
+    } else {
+      if (preset) sel.value = '__other__';
+      document.getElementById('symbol-custom-wrap').style.display = '';
+      document.getElementById('f-symbol').value = d.symbol;
+    }
+  }
+  const setIf = (id, v, always) => { if (always || v) document.getElementById(id).value = v || ''; };
+  const always = !!d.editingId; // düzenlemede boşaltılmış alanlar da geri gelir
+  setIf('f-date', d.date, false);
+  setIf('f-trade-number', d.tradeNumber, always);
+  setIf('f-entry', d.entry, always);
+  setIf('f-sl', d.sl, always);
+  setIf('f-tp', d.tp, always);
+  setIf('f-possize', d.posSize, always);
+  setIf('f-note', d.note, always);
+  if (d.tf) document.getElementById('f-tf').value = d.tf;
+  if (d.emotion_val || always) document.getElementById('f-emotion').value = d.emotion_val || '';
+  setIf('strategy-other-text', d.otherText, always);
+  setIf('fib-level-custom', d.fibLevel, always);
+  if (d.dir) setDir(d.dir);
+  if (d.plan !== undefined && (d.plan || always)) setPlan(d.plan || null);
+  if (d.setupQuality !== undefined && (d.setupQuality || always)) setSetupQuality(d.setupQuality || null);
+  if (d.tradeStatus) setTradeStatus(d.tradeStatus);
+  if (d.exit || always) document.getElementById('f-exit').value = d.exit || '';
+  if (d.exitDate) document.getElementById('f-exit-date').value = d.exitDate;
+  if (d.strategies) setSelectedStrategies(d.strategies);
+  if (d.review) ['again', 'exit', 'plan'].forEach(k => { if (d.review[k] !== undefined) setInlineReview(k, d.review[k]); });
+  if (Array.isArray(d.inlineMistakes)) {
+    inlineMistakes = [...d.inlineMistakes];
+    document.querySelectorAll('#inline-mistake-list .mistake-item').forEach(m => m.classList.toggle('selected', inlineMistakes.includes(m.dataset.val)));
+  }
+  if (d.closeNote !== undefined && (d.closeNote || always)) { const n = document.getElementById('icf-note'); if (n) n.value = d.closeNote || ''; }
+  recalc();
+  recalcEntry();
 }
 
 function applyDraft() {
   const raw = localStorage.getItem(DRAFT_KEY);
   if (!raw) return;
-  try {
-    const d = JSON.parse(raw);
-    if (d.market) { document.getElementById('f-market').value = d.market; onMarketChange(); }
-    if (d.symbol) {
-      const sel = document.getElementById('f-symbol-select');
-      const preset = SYMBOL_PRESETS[d.market];
-      if (preset && preset.includes(d.symbol)) {
-        sel.value = d.symbol;
-        document.getElementById('f-symbol').value = d.symbol;
-      } else {
-        if (preset) sel.value = '__other__';
-        document.getElementById('symbol-custom-wrap').style.display = '';
-        document.getElementById('f-symbol').value = d.symbol;
-      }
-    }
-    if (d.date) document.getElementById('f-date').value = d.date;
-    if (d.tradeNumber) document.getElementById('f-trade-number').value = d.tradeNumber;
-    if (d.entry) document.getElementById('f-entry').value = d.entry;
-    if (d.sl) document.getElementById('f-sl').value = d.sl;
-    if (d.tp) document.getElementById('f-tp').value = d.tp;
-    if (d.posSize) document.getElementById('f-possize').value = d.posSize;
-    if (d.note) document.getElementById('f-note').value = d.note;
-    if (d.tf) document.getElementById('f-tf').value = d.tf;
-    if (d.emotion_val) document.getElementById('f-emotion').value = d.emotion_val;
-    if (d.otherText) document.getElementById('strategy-other-text').value = d.otherText;
-    if (d.fibLevel) document.getElementById('fib-level-custom').value = d.fibLevel;
-    if (d.dir) setDir(d.dir);
-    if (d.plan) setPlan(d.plan);
-    if (d.setupQuality) setSetupQuality(d.setupQuality);
-    if (d.tradeStatus) setTradeStatus(d.tradeStatus);
-    if (d.exit) document.getElementById('f-exit').value = d.exit;
-    if (d.exitDate) document.getElementById('f-exit-date').value = d.exitDate;
-    if (d.strategies) setSelectedStrategies(d.strategies);
-    recalc();
-    recalcEntry();
-  } catch(e) {}
-  const banner = document.getElementById('draft-banner');
-  if (banner) banner.remove();
+  try { applyDraftData(JSON.parse(raw)); } catch (e) {}
+  removeDraftBanner();
   showToast('✓ Taslak yüklendi');
 }
 
 function discardDraft() {
   localStorage.removeItem(DRAFT_KEY);
-  const banner = document.getElementById('draft-banner');
-  if (banner) banner.remove();
+  removeDraftBanner();
+}
+
+// Düzenleme açılınca o işlemin taslağı varsa kaldığı yerden devam edilir
+function restoreEditDraft(t) {
+  const raw = localStorage.getItem(editDraftKey(t.id));
+  if (!raw) return false;
+  let d;
+  try { d = JSON.parse(raw); } catch (e) { return false; }
+  const stale = d.stamp && d.stamp !== tradeDraftStamp(t);
+  const discard = () => { localStorage.removeItem(editDraftKey(t.id)); removeDraftBanner(); resetForm(); editTrade({ stopPropagation() {} }, t.id); };
+  if (stale) {
+    showDraftBanner('⚠️ Bu işlemin kaydedilmemiş düzenlemesi var ama işlem o sırada başka yoldan değişti (kısmi çıkış, kademe ya da kapanış). Taslak uygulanmadı.',
+      [{ id: 'draft-continue', label: 'YİNE DE UYGULA', onclick: () => { applyDraftData(d); removeDraftBanner(); draftDirty = true; flushDraft(); } },
+       { id: 'draft-discard', label: 'TASLAĞI SİL', onclick: discard }]);
+    return false;
+  }
+  applyDraftData(d);
+  showDraftBanner('📝 Kaydedilmemiş düzenlemen geri yüklendi <span style="color:var(--muted);font-size:10px">(görsel taslağa kaydedilmez)</span>',
+    [{ id: 'draft-discard', label: 'ORİJİNALİ GETİR', onclick: discard }]);
+  return true;
+}
+
+function cancelEdit() {
+  clearCurrentDraft();
+  removeDraftBanner();
+  resetForm();
+  showToast('Düzenleme iptal edildi');
 }
 
 function attachDraftListeners() {
-  const ids = ['f-symbol','f-entry','f-sl','f-tp','f-possize','f-note','f-trade-number','f-exit','f-exit-date','f-emotion','strategy-other-text','fib-level-custom'];
-  ids.forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener('input', saveDraft);
-  });
-  document.getElementById('f-tf').addEventListener('change', saveDraft);
-  document.getElementById('f-market').addEventListener('change', saveDraft);
-  document.querySelectorAll('#strategy-checkboxes input[type="checkbox"]').forEach(cb => cb.addEventListener('change', saveDraft));
+  // Kullanıcı kaynaklı her değişiklik (yazma, seçim, düğme) taslağı kirletir; kısa gecikmeyle yazılır.
+  // Programatik doldurma (düzenleme açma, taslak uygulama) olay üretmediği için taslak yazmaz.
+  const page = document.getElementById('page-add');
+  let timer = null;
+  const mark = (e) => {
+    if (e && e.target && e.target.closest && (e.target.closest('.btn-submit') || e.target.closest('#draft-banner') || e.target.closest('#btn-cancel-edit') || e.target.type === 'file')) return;
+    draftDirty = true;
+    clearTimeout(timer);
+    timer = setTimeout(flushDraft, 300);
+  };
+  page.addEventListener('input', mark);
+  page.addEventListener('change', mark);
+  page.addEventListener('click', e => { if (e.target.closest('button, .mistake-item, label, input[type="checkbox"]')) mark(e); });
+  // Geri tuşu / uygulamadan çıkma / sekme gizlenince bekleyen taslak hemen yazılır
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushDraft(); });
+  window.addEventListener('pagehide', flushDraft);
 }
 
 async function init() {
@@ -1905,6 +2016,7 @@ function checkStorageHealth() {
 }
 
 function switchPage(page, btn) {
+  if (page !== 'add') flushDraft();
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
   document.getElementById('page-' + page).classList.add('active');
@@ -2542,7 +2654,8 @@ function doSaveTrade() {
   }
 
   saveData(); // async IndexedDB write (fire-and-forget, errors shown via toast)
-  localStorage.removeItem(DRAFT_KEY);
+  clearCurrentDraft();
+  removeDraftBanner();
   showToast(editingTradeId ? '✓ Güncellendi!' : isOpen ? '⏳ Açık pozisyon kaydedildi!' : '✓ Kaydedildi!');
   resetForm();
   renderTradeList();
@@ -2551,7 +2664,10 @@ function doSaveTrade() {
 }
 
 function resetForm() {
-  localStorage.removeItem(DRAFT_KEY);
+  if (!editingTradeId) localStorage.removeItem(DRAFT_KEY);
+  draftDirty = false;
+  const cancelBtn = document.getElementById('btn-cancel-edit');
+  if (cancelBtn) cancelBtn.style.display = 'none';
   ['f-symbol','f-entry','f-sl','f-tp','f-possize','f-exit','f-note','f-trade-number','strategy-other-text','fib-level-custom'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
@@ -3393,6 +3509,8 @@ function editTrade(e, id) {
   e.stopPropagation();
   const t = trades.find(x => x.id === id);
   if (!t) return;
+  flushDraft(); // önceki formun bekleyen taslağı kendi anahtarına yazılır
+  removeDraftBanner();
 
   // Switch to add page
   switchPage('add', document.querySelector('.tab'));
@@ -3478,8 +3596,10 @@ function editTrade(e, id) {
   }
 
   recalc();
+  document.getElementById('btn-cancel-edit').style.display = 'block';
+  const restored = restoreEditDraft(t);
   window.scrollTo(0, 0);
-  showToast('✏️ Düzenleme modunda');
+  showToast(restored ? '✏️ Düzenleme modunda · kaydedilmemiş değişiklikler geri yüklendi' : '✏️ Düzenleme modunda');
 }
 
 function deleteTrade(e, id) {
