@@ -4,10 +4,10 @@
 import { test, expect } from '../helpers/fixtures.mjs';
 import {
   openApp, loadFixture, pollIDB, getTrades, expectToast, answerDialogs, gotoTab, card, lsGet, waitReady,
-  calcRows, fillTrade, clickSave,
+  calcRows, fillTrade, clickSave, readIDB,
 } from '../helpers/app.mjs';
 
-import { USER_A, signInViaUi, settleCloud, openSyncMenu, cloudStatus, dumpCloud, syncedMap } from '../helpers/cloud.mjs';
+import { USER_A, signInViaUi, settleCloud, openSyncMenu, cloudStatus, dumpCloud, syncedMap, cyrb53 } from '../helpers/cloud.mjs';
 
 const F1 = loadFixture('f1-basic.json');
 const F2 = loadFixture('f2-legacy.json');
@@ -306,7 +306,6 @@ test.describe('G-17 buluta giden kopya küçülür, yerel görsel orijinal kalı
     const db = await pollIDB(page, d => d && d.find(t => t.id === BIG.id)?._u, 'IndexedDB _u yazıldı');
     expect(db.find(t => t.id === BIG.id).screenshot === png, 'IndexedDB görsel orijinal').toBe(true);
     // Senkron haritası bulut dokümanının hash'ini tutar (TR-204 sözleşmesi aynı)
-    const { cyrb53 } = await import('../helpers/cloud.mjs');
     expect((await syncedMap(page, UID))[BIG.id]).toBe(cyrb53(doc.data));
 
     // Gereksiz yeniden gönderim döngüsü yok: "Şimdi eşitle" ve bekleme sonrası yazma sayısı 1
@@ -340,5 +339,82 @@ test.describe('G-17 buluta giden kopya küçülür, yerel görsel orijinal kalı
     await expect(page.locator('#sync-btn')).toHaveText('☁ GİRİŞ');
     expect(dialogs.map(d => d.message)).toEqual(['Çıkış yapılsın mı?\nVerilerin hesabında kalır; bu cihazdaki görünüm temizlenir, tekrar girince geri gelir.']);
     expect(await lsGet(page, `tradelog_fit_${UID}`)).toBeNull();
+  });
+});
+
+// ── TR-066 (CEO kararı, Kart 6): kalandan büyük kısmi çıkış kaydedilmez ──
+test.describe('TR-066 kalandan büyük kısmi çıkış', () => {
+  const WARN = '#pc-size-warn';
+  async function openPartial(page, trade = BTC) {
+    await openApp(page, { idb: [trade] });
+    await gotoTab(page, 'Journal');
+    await cardBtn(page, 'BTC', 'KISMİ ÇIKIŞ').click();
+    await expect(page.locator('#partial-close-modal')).toHaveClass(/open/);
+  }
+  const saveBtn = page => page.locator('#partial-close-modal button', { hasText: 'KISMİ ÇIKIŞ KAYDET' });
+  // İlk kısmi çıkışı yapılmış (kalan $500) işlem
+  const HALF = { ...BTC, posSize: 500, originalPosSize: 1000, pnl: 50,
+    partialExits: [{ price: 110, size: 500, date: '2026-12-20', pnl: 50, note: '' }] };
+
+  test('(a) kalan $500 iken 800: kayıt yok, veri değişmez, uyarı alanın hemen altında; soru sorulmaz', async ({ page }) => {
+    await openPartial(page, HALF);
+    const dialogs = answerDialogs(page, []);
+    await page.fill('#pc-price', '110');
+    await page.fill('#pc-size', '800');
+    await saveBtn(page).click();
+    const warn = page.locator(WARN);
+    await expect(warn).toBeVisible();
+    await expect(warn).toHaveText('Kalan pozisyon $500; en fazla $500 çıkış girebilirsin.');
+    // Miktar alanının hemen ardından gelen kardeş öğe
+    expect(await page.evaluate(() => document.getElementById('pc-size').nextElementSibling?.id)).toBe('pc-size-warn');
+    await expect(page.locator('#partial-close-modal')).toHaveClass(/open/);
+    await expect(page.locator('#pc-calc')).not.toContainText('Pozisyon tamamen kapanır');
+    expect(await getTrades(page)).toEqual([HALF]);
+    await page.waitForTimeout(300);
+    expect(await readIDB(page)).toEqual([HALF]);
+    expect(dialogs).toEqual([]);
+  });
+
+  test('(a2) ilk çıkışta tüm poz $1.000 iken 1500: uyarı binlik ayırıcıyla', async ({ page }) => {
+    await openPartial(page);
+    await page.fill('#pc-price', '110');
+    await page.fill('#pc-size', '1500');
+    await expect(page.locator(WARN)).toHaveText('Kalan pozisyon $1.000; en fazla $1.000 çıkış girebilirsin.');
+    await saveBtn(page).click();
+    expect(await getTrades(page)).toEqual([BTC]);
+  });
+
+  test('(b) kalana eşit (500): bugünkü gibi işlem tamamen kapanır, uyarı yok', async ({ page }) => {
+    await openPartial(page, HALF);
+    await page.fill('#pc-price', '120');
+    await page.fill('#pc-size', '500');
+    await expect(page.locator(WARN)).toHaveCount(0);
+    await expect(page.locator('#pc-calc')).toContainText('Pozisyon tamamen kapanır');
+    await saveBtn(page).click();
+    await expectToast(page, '✓ Pozisyon tamamen kapandı!');
+    expect((await getTrades(page))[0]).toMatchObject({ isOpen: false, posSize: 0, pnl: 150, outcome: 'win' });
+  });
+
+  test('(c) kalandan küçük (200): bugünkü gibi kısmi çıkış', async ({ page }) => {
+    await openPartial(page, HALF);
+    await page.fill('#pc-price', '110');
+    await page.fill('#pc-size', '200');
+    await saveBtn(page).click();
+    await expectToast(page, '✓ Kısmi çıkış · Kalan: $300 · Realize: +$20.00');
+    expect((await getTrades(page))[0]).toMatchObject({ isOpen: true, posSize: 300, pnl: 70 });
+  });
+
+  test('(d) miktar düzeltilince uyarı kalkar ve kayıt yapılır; modal yeniden açılınca uyarı yok', async ({ page }) => {
+    await openPartial(page, HALF);
+    await page.fill('#pc-price', '110');
+    await page.fill('#pc-size', '800');
+    await saveBtn(page).click();
+    await expect(page.locator(WARN)).toBeVisible();
+    await page.fill('#pc-size', '300');
+    await expect(page.locator(WARN)).toBeHidden();
+    await saveBtn(page).click();
+    await expectToast(page, '✓ Kısmi çıkış · Kalan: $200 · Realize: +$30.00');
+    await cardBtn(page, 'BTC', 'KISMİ ÇIKIŞ').click();
+    await expect(page.locator(WARN)).toBeHidden();
   });
 });

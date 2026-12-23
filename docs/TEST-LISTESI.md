@@ -137,7 +137,7 @@ Son güncelleme: 2026-12-21 · Hazırlayan: TK (Test ve Kalite) · BACKLOG: A1-0
 | TR-063 | Kısmi | Kısmi çıkışlarla tamamen kapanma | İkinci çıkış 120 / 500 | "✓ Pozisyon tamamen kapandı!" görünür. `isOpen:false`, `posSize:0`, `pnl:150`, `outcome:'win'`, `exitPrice:120` | P0 | PW | 2615-2622 |
 | TR-064 | Kısmi | Short tarafta kısmi zarar | Short 100; 105 / 500 | Kısmi P&L **−$25.00** | P1 | PW | 2601 |
 | TR-065 | Kısmi | İkinci kısmi çıkışın ön hesabı **[G-02]** | TR-061'den sonra 110 / 200 gir | "Kalan Pozisyon $300" görünmeli, uyarı çıkmamalı. Bugün kapanan miktar iki kez düşülüyor: $0 ve "⚠️ Pozisyon tamamen kapanır" | P1 | PW (`test.fail`) | `recalcPartialClose` 2581 |
-| TR-066 | Kısmi | Kalandan büyük miktar | Kalan 500 iken 800 gir | Doğrulama hatası beklenir (ürün kararı gerekli). Bugün kabul ediliyor ve işlem kapanıyor | P2 | PW | 2599 |
+| TR-066 | Kısmi | Kalandan büyük miktar | Kalan 500 iken 800 gir → KAYDET; sonra 300'e düzelt | **CEO kararı (2026-12-23, Kart 6):** kayıt yapılmaz, işlem verisi değişmez; `#pc-size` alanının hemen altında satır içi uyarı: "Kalan pozisyon $500; en fazla $500 çıkış girebilirsin." Soru/onay sorulmaz. Miktar kalana eşit ya da küçük olunca uyarı kalkar; eşit miktar işlemi eskisi gibi tamamen kapatır. Birim: uygulamanın `$` gösterimi (CEO metninde "lot"; koordinatör soruyor) | P2 | PW (`veri-hatalari.spec` TR-066 a–d) | `confirmPartialClose`, `recalcPartialClose` |
 | TR-067 | Kısmi | Eksik alan | Yalnızca fiyat gir | "⚠️ Fiyat ve miktar girin!" | P1 | PW | 2599 |
 
 ### 2.7 Tam kapatma

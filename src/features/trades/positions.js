@@ -108,6 +108,38 @@ export function closeAddPositionModal(e) {
 
 // ── PARTIAL CLOSE (KISMİ ÇIKIŞ) ──
 
+// TR-066 (Kart 6, CEO kararı): kalan pozisyondan büyük kısmi çıkış kaydedilmez; miktar alanının hemen altında
+// satır içi uyarı gösterilir. Birim uygulamanın gösterimiyle aynı: posSize dolar, biçim özet satırındaki gibi
+// "$" + toLocaleString(). Kalana eşit ya da küçük miktar eskisi gibi çalışır.
+function partialRemaining(t) {
+  const closedSize = (t.partialExits || []).reduce((s, p) => s + (p.size || 0), 0);
+  return (t.originalPosSize || t.posSize + closedSize) - closedSize;
+}
+const PC_EPS = 1e-9;
+function setPartialSizeWarning(text) {
+  let el = document.getElementById('pc-size-warn');
+  if (!text) { if (el) { el.textContent = ''; el.style.display = 'none'; } return; }
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'pc-size-warn';
+    el.setAttribute('role', 'alert');
+    el.style.cssText = 'color:var(--red);font-size:11px;font-weight:600;margin-top:6px;line-height:1.4';
+    document.getElementById('pc-size').insertAdjacentElement('afterend', el);
+  }
+  el.textContent = text;
+  el.style.display = 'block';
+}
+function checkPartialSize(t, closeSize) {
+  const remaining = partialRemaining(t);
+  if (closeSize > remaining + PC_EPS) {
+    const r = `$${Math.max(0, remaining).toLocaleString()}`;
+    setPartialSizeWarning(`Kalan pozisyon ${r}; en fazla ${r} çıkış girebilirsin.`);
+    return false;
+  }
+  setPartialSizeWarning('');
+  return true;
+}
+
 export function openPartialCloseModal(id) {
   setActivePartialCloseId(id);
   const t = trades.find(x => x.id === id);
@@ -129,6 +161,7 @@ export function openPartialCloseModal(id) {
   document.getElementById('pc-note').value = '';
   document.getElementById('pc-calc').className = 'calc-box';
   document.getElementById('pc-calc').innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → kısmi P&L hesaplanır</div>';
+  setPartialSizeWarning('');
   document.getElementById('partial-close-modal').classList.add('open');
 }
 
@@ -138,6 +171,7 @@ export function recalcPartialClose() {
   const exitPrice = parseFloat(document.getElementById('pc-price').value);
   const closeSize = parseFloat(document.getElementById('pc-size').value);
   const box = document.getElementById('pc-calc');
+  const sizeOk = closeSize ? checkPartialSize(t, closeSize) : (setPartialSizeWarning(''), true);
 
   if (!exitPrice || !closeSize) {
     box.className = 'calc-box';
@@ -160,7 +194,7 @@ export function recalcPartialClose() {
   box.innerHTML = `
     <div class="calc-row"><span class="calc-key">Kısmi P&L</span><span class="calc-val ${isProfit ? 'pos' : 'neg'}">${isProfit ? '+' : ''}$${pnl.toFixed(2)}</span></div>
     <div class="calc-row"><span class="calc-key">Kalan Pozisyon</span><span class="calc-val ${remainingAfter <= 0 ? 'neg' : 'open-col'}">$${Math.max(0, remainingAfter).toLocaleString()}</span></div>
-    ${remainingAfter <= 0 ? '<div class="calc-row"><span class="calc-key" style="color:var(--orange)">⚠️ Pozisyon tamamen kapanır</span><span class="calc-val"></span></div>' : ''}
+    ${remainingAfter <= 0 && sizeOk ? '<div class="calc-row"><span class="calc-key" style="color:var(--orange)">⚠️ Pozisyon tamamen kapanır</span><span class="calc-val"></span></div>' : ''}
   `;
 }
 
@@ -173,6 +207,7 @@ export function confirmPartialClose() {
   const note = document.getElementById('pc-note').value.trim();
 
   if (!exitPrice || !closeSize) { showToast('⚠️ Fiyat ve miktar girin!', 'err'); return; }
+  if (!checkPartialSize(t, closeSize)) return; // TR-066: kalandan büyük → kayıt yok, uyarı alanın altında
 
   const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
   const pnl = closeSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1);
