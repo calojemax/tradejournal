@@ -16,12 +16,15 @@ import {
   setInlineMistakes, setInlineCloseScreenshotData, setCropperInstance, setCloseScreenshotData,
   setActiveAddPositionId, setActivePartialCloseId,
 } from '../state/store.js';
-import { registerCloudPush, requestCloudPush } from '../sync/push-hook.js';
+import { registerCloudPush } from '../sync/push-hook.js';
 import { cyrb53, tradeHash } from '../lib/hash.js';
 import { firebaseConfig } from '../config/firebase-config.js';
-import { DB_NAME, DB_VERSION, STORE_NAME, DRAFT_KEY } from '../storage/keys.js';
+import { DRAFT_KEY } from '../storage/keys.js';
 import { showToast } from '../ui/toast.js';
 import { shrinkImage } from '../features/images/compress.js';
+import { dbSaveTrades, initStorage } from '../storage/idb.js';
+import { saveData } from '../storage/persist.js';
+import { checkStorageHealth } from '../storage/health.js';
 
 const CLOUD_MAX_BYTES = 950000; // Firestore doc limit is ~1 MiB
 
@@ -343,72 +346,6 @@ function restoreJsonBackup(input) {
   };
   reader.readAsText(file);
 }
-let dbInstance = null;
-let dbReady = false;
-
-function openDB() {
-  if (dbInstance) return Promise.resolve(dbInstance);
-  return new Promise((resolve, reject) => {
-    if (!window.indexedDB) { reject(new Error('IndexedDB not supported')); return; }
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = e => {
-      const db = e.target.result;
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        db.createObjectStore(STORE_NAME);
-      }
-    };
-    req.onsuccess = e => { dbInstance = e.target.result; dbReady = true; resolve(dbInstance); };
-    req.onerror = e => reject(e.target.error);
-  });
-}
-
-async function dbLoadTrades() {
-  try {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const tx = db.transaction([STORE_NAME], 'readonly');
-      const req = tx.objectStore(STORE_NAME).get('all');
-      req.onsuccess = e => resolve(e.target.result || null);
-      req.onerror = e => reject(e.target.error);
-    });
-  } catch (err) {
-    console.warn('[db] Load failed, using localStorage:', err);
-    return null;
-  }
-}
-
-async function dbSaveTrades(tradesArray) {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction([STORE_NAME], 'readwrite');
-    tx.objectStore(STORE_NAME).put(tradesArray, 'all');
-    tx.oncomplete = () => resolve({ ok: true });
-    tx.onerror = () => reject(tx.error || new Error('Transaction failed'));
-    tx.onabort = () => reject(tx.error || new Error('Transaction aborted'));
-  });
-}
-
-async function initStorage() {
-  const dbTrades = await dbLoadTrades();
-  if (dbTrades && dbTrades.length > 0) {
-    // IndexedDB has data, use it
-    setTrades(dbTrades);
-    console.log('[storage] Loaded', trades.length, 'trades from IndexedDB');
-  } else {
-    // Migration: localStorage → IndexedDB
-    const legacy = JSON.parse(localStorage.getItem('tradelog_v3') || '[]');
-    if (legacy.length > 0) {
-      setTrades(legacy);
-      try {
-        await dbSaveTrades(trades);
-        console.log('[migration] Moved', trades.length, 'trades to IndexedDB');
-        // Keep localStorage as backup for now, clear later if desired
-      } catch (err) {
-        console.warn('[migration] Failed:', err);
-      }
-    }
-  }
-}
 let selectedEmotion = '';
 let currentFilter = 'all';
 
@@ -665,20 +602,6 @@ async function init() {
   checkStorageHealth();
   enhanceImageDrops();
   cloudInit();
-}
-
-function checkStorageHealth() {
-  try {
-    const size = (JSON.stringify(trades).length / 1024 / 1024);
-    // Only warn for extreme usage now that we use IndexedDB (which supports much more)
-    if (size > 50) {
-      console.warn(`[storage] Very high usage: ${size.toFixed(2)}MB`);
-    }
-    // Check IndexedDB availability
-    if (!window.indexedDB) {
-      setTimeout(() => showToast('⚠️ IndexedDB kullanılamıyor — localStorage limitine takılabilirsin', 'err'), 1500);
-    }
-  } catch(e) {}
 }
 
 function switchPage(page, btn) {
@@ -2198,28 +2121,6 @@ function resetAllData() {
     updateStats();
     showToast('✓ Tüm veriler silindi');
   }
-}
-
-// Fire-and-forget save: writes to IndexedDB in background.
-// localStorage used as small backup (first 50 trades without screenshots) for safety.
-let _pendingSaves = 0;
-function saveData() {
-  _pendingSaves++;
-  dbSaveTrades(trades).then(() => {
-    // Optional lightweight localStorage backup (trade metadata only, no screenshots)
-    try {
-      const slim = trades.slice(0, 100).map(t => {
-        const { screenshot, closeScreenshot, ...rest } = t;
-        return rest;
-      });
-      localStorage.setItem('tradelog_v3_backup', JSON.stringify(slim));
-    } catch(e) { /* ignore - backup is optional */ }
-  }).catch(err => {
-    console.error('[saveData] IndexedDB failed:', err);
-    showToast(`⚠️ Kaydedilemedi: ${err.name || err.message || 'Hata'}`, 'err');
-  }).finally(() => _pendingSaves--);
-  requestCloudPush();
-  return { ok: true }; // Optimistic - IndexedDB rarely fails
 }
 
 // ── MODAL HANDLE & SWIPE TO CLOSE ──
