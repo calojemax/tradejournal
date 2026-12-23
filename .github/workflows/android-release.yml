@@ -1,0 +1,170 @@
+# TradeLog mağaza uygulaması (Capacitor) — Android release AAB (Aşama 3, Kart 3.6).
+#
+# Mevcut TWA iş akışına (build-apk.yml) ve debug APK iş akışına (android.yml) dokunmaz; ayrı çalışır.
+# İmza anahtarı GitHub Secrets'tan gelir, repoda ve bu dosyada hiçbir değer yoktur:
+#   ANDROID_KEYSTORE_BASE64   keystore dosyasının base64 hâli (tek satır)
+#   ANDROID_KEYSTORE_PASSWORD keystore şifresi
+#   ANDROID_KEY_ALIAS         anahtar takma adı
+#   ANDROID_KEY_PASSWORD      anahtar şifresi
+# Secrets tanımlı değilse imza adımları atlanır, AAB imzasız üretilir ve iş yeşil kalır (R8/derleme
+# doğrulaması için). Kısmen tanımlıysa (ör. şifre eksik) iş açık bir hatayla düşer.
+#
+# Sürüm: versionName = package.json "version"; versionCode = TRADELOG_VERSION_CODE = bu iş akışının
+# GITHUB_RUN_NUMBER'ı (+ VERSION_CODE_OFFSET). Ayrıntı: docs/raporlar/asama3-kart33-36.md §6.
+name: Android (Capacitor) release AAB
+
+on:
+  push:
+    branches: [app-store]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # İş akışı yeniden adlandırılır/silinirse run_number 1'den başlar; o zaman bu sayı Play'deki son
+  # versionCode'un üstüne çıkarılır (versionCode yalnızca artabilir).
+  VERSION_CODE_OFFSET: 0
+
+jobs:
+  bundle-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Bağımlılıklar (npm ci)
+        run: npm ci
+
+      - name: Android kimliği capacitor.config.json ile tutarlı mı
+        run: node scripts/android-kimlik.mjs --check
+
+      - name: Sürüm (versionName package.json'dan, versionCode run_number'dan)
+        run: |
+          set -euo pipefail
+          name=$(node -p "require('./package.json').version")
+          code=$((GITHUB_RUN_NUMBER + VERSION_CODE_OFFSET))
+          echo "TRADELOG_VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "TRADELOG_VERSION_NAME=$name" >> "$GITHUB_ENV"
+          echo "versionName=$name versionCode=$code"
+
+      - name: Web derlemesi (vite build → dist/)
+        run: npm run build
+
+      - name: Capacitor eşitleme (dist/ → android/app/src/main/assets/public)
+        run: npx cap sync android
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: 'platform-tools'
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # Secrets'lar if: içinde okunamaz; varlığı bu adımda denetlenip çıktıya yazılır. Değerler loga düşmez.
+      - name: İmza anahtarı tanımlı mı
+        id: imza
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KS_B64" ] && [ -z "$KS_PASS" ] && [ -z "$KEY_ALIAS" ] && [ -z "$KEY_PASS" ]; then
+            echo "::notice title=Android imza::imza anahtarı tanımlı değil, imzasız AAB üretilecek"
+            echo "imza anahtarı tanımlı değil, imzasız"
+            echo "imzali=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          eksik=""
+          [ -n "$KS_B64" ] || eksik="$eksik ANDROID_KEYSTORE_BASE64"
+          [ -n "$KS_PASS" ] || eksik="$eksik ANDROID_KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || eksik="$eksik ANDROID_KEY_ALIAS"
+          [ -n "$KEY_PASS" ] || eksik="$eksik ANDROID_KEY_PASSWORD"
+          if [ -n "$eksik" ]; then
+            echo "::error title=Android imza::Secrets eksik:$eksik (dördü birlikte tanımlanmalı)"
+            exit 1
+          fi
+          echo "imza anahtarı tanımlı, release imzalanacak"
+          echo "imzali=true" >> "$GITHUB_OUTPUT"
+
+      - name: Keystore'u geçici dosyaya çöz
+        if: steps.imza.outputs.imzali == 'true'
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          ks="$RUNNER_TEMP/tradelog-release.keystore"
+          printf '%s' "$KS_B64" | base64 --decode > "$ks"
+          # Şifre ve takma adı derlemeden önce doğrula (şifre komut satırına değil ortamdan verilir).
+          if ! keytool -list -keystore "$ks" -storepass:env KS_PASS -alias "$KEY_ALIAS" > /dev/null; then
+            echo "::error title=Android imza::keystore açılamadı ya da takma ad yok (ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS)"
+            exit 1
+          fi
+          echo "ANDROID_KEYSTORE_FILE=$ks" >> "$GITHUB_ENV"
+
+      - name: Release AAB (bundleRelease, R8 açık)
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew bundleRelease --no-daemon --stacktrace
+
+      - name: AAB denetimi (imza, R8 eşlemesi, özet)
+        env:
+          IMZALI: ${{ steps.imza.outputs.imzali }}
+        run: |
+          set -euo pipefail
+          aab=android/app/build/outputs/bundle/release/app-release.aab
+          mapping=android/app/build/outputs/mapping/release/mapping.txt
+          test -f "$aab"
+          test -s "$mapping" # R8 (minify) çalıştı
+          if [ "$IMZALI" = "true" ]; then
+            jarsigner -verify "$aab" | tee verify.txt
+            grep -q "jar verified" verify.txt
+            # Yükleme anahtarı sertifikasının parmak izi (gizli değil; Play/Firebase kaydında kullanılır)
+            keytool -printcert -jarfile "$aab" > cert.txt
+            imza=$(grep -m1 "SHA256:" cert.txt | sed 's/^[[:space:]]*//')
+          else
+            imza="imzasız (imza anahtarı tanımlı değil)"
+          fi
+          {
+            echo '### TradeLog Android release AAB'
+            echo '```'
+            echo "AAB: $(basename "$aab") ($(du -h "$aab" | cut -f1))"
+            echo "versionName: $TRADELOG_VERSION_NAME  versionCode: $TRADELOG_VERSION_CODE"
+            echo "İmza: $imza"
+            echo "R8 eşleme: $(basename "$mapping") ($(du -h "$mapping" | cut -f1))"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keystore'u sil
+        if: always()
+        run: rm -f "$RUNNER_TEMP/tradelog-release.keystore"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tradelog-android-release-${{ steps.imza.outputs.imzali == 'true' && 'imzali' || 'imzasiz' }}-${{ env.TRADELOG_VERSION_CODE }}
+          path: |
+            android/app/build/outputs/bundle/release/app-release.aab
+            android/app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+          retention-days: 14
