@@ -19,6 +19,12 @@ markPlatform();
 // Kart 8 (A2-07): yeni SW açık sekmenin denetimini alınca "Yeni sürüm hazır — YENİLE" bildirimi.
 // Kart 3.1: yerel uygulamada SW yok (index.html kaydetmez), bildirim de kurulmaz.
 if (!isNativePlatform()) watchServiceWorkerUpdates();
+// Kart 3.3: yerelde donanım geri tuşu (@capacitor/app) ve kamera/galeri seçimi (@capacitor/camera).
+// Modüller ve eklentiler dinamik import: web'de hiç yüklenmez.
+if (isNativePlatform()) {
+  import('./ui/native-back.js').then(m => m.attachNativeBackButton());
+  import('./features/images/native-picker.js').then(m => m.attachNativeImagePicker());
+}
 
 if (import.meta.env.DEV) {
   // init() Journal listesini ve taslak bannerını şablonla çizer; ilk boyamadan sonra denetle.

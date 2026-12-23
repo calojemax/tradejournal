@@ -1,5 +1,6 @@
 {
   "name": "tradelog-tests",
+  "version": "1.0.0",
   "private": true,
   "description": "TradeLog: Vite derlemesi + Playwright regresyon testleri. Testler derleme çıktısına karşı koşar (önce build). Çalışma anı bağımlılıkları (Firebase compat, Cropper.js, SheetJS, fontlar) npm paketlerinden pakete alınır; CDN yok.",
   "scripts": {
@@ -22,7 +23,11 @@
   },
   "dependencies": {
     "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/camera": "9.0.2",
     "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/share": "9.0.3",
     "@fontsource/space-mono": "5.3.1",
     "@fontsource/syne": "5.3.1",
     "cropperjs": "1.6.1",

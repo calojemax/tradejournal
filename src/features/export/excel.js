@@ -2,10 +2,14 @@
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
 // Kart 5: XLSX CDN globali yerine loadXlsx() (npm xlsx, ayrı parça); fonksiyon async oldu.
 // Kart 11 (A2-29): SheetJS 0.20.3 (vendor/xlsx-0.20.3.tgz, resmi cdn.sheetjs.com tarball'ı); gövde değişmedi.
+// Kart 3.3 (TR-244): yerel uygulamada XLSX.writeFile (tarayıcı indirmesi) yerine aynı çalışma kitabı
+// base64 olarak önbelleğe yazılır ve paylaşım sayfası açılır (native-share.js). Web yolu değişmedi.
 
 import { trades } from '../../state/store.js';
 import { showToast } from '../../ui/toast.js';
 import { loadXlsx } from '../../lib/lazy-deps.js';
+import { isNativePlatform } from '../../platform.js';
+import { shareFileNative } from './native-share.js';
 
 // ── EXCEL ──
 export async function exportToExcel() {
@@ -67,6 +71,19 @@ export async function exportToExcel() {
   ws1['!cols'] = Array(24).fill({wch:16});
   XLSX.utils.book_append_sheet(wb, ws1, 'İşlemler');
   XLSX.utils.book_append_sheet(wb, ws2, 'Özet');
-  XLSX.writeFile(wb, `TradeJournal_${new Date().toISOString().slice(0,10)}.xlsx`);
+  const filename = `TradeJournal_${new Date().toISOString().slice(0,10)}.xlsx`;
+  if (isNativePlatform()) {
+    try {
+      const r = await shareFileNative({
+        filename, data: XLSX.write(wb, { bookType: 'xlsx', type: 'base64' }), encoding: 'base64', title: 'TradeLog Excel',
+      });
+      showToast(r === 'shared' ? '✓ Excel paylaşıldı!' : 'Excel paylaşımı iptal edildi');
+    } catch (e) {
+      console.warn('[excel] paylaşılamadı', e);
+      showToast('⚠️ Excel kaydedilemedi: ' + (e && e.message || e), 'err');
+    }
+    return;
+  }
+  XLSX.writeFile(wb, filename);
   showToast('✓ Excel indirildi!');
 }
