@@ -2,6 +2,7 @@
 // Aşama 2, Kart 4: src/legacy/app.js'ten taşındı; fonksiyon gövdeleri değişmedi.
 
 import { showToast } from '../../ui/toast.js';
+import { isNativePlatform } from '../../platform.js';
 
 // ══════════════════════════════════════════════════════════════
 // ── EKRAN GÖRÜNTÜSÜ: ekrandan yakala / Ctrl+V yapıştır / sürükle-bırak (masaüstü) ──
@@ -93,7 +94,8 @@ document.addEventListener('paste', e => {
 
 export function enhanceImageDrops() {
   const desktop = window.matchMedia('(pointer: fine)').matches;
-  const canCapture = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+  // A3-05: yerel uygulamada (Capacitor WebView) getDisplayMedia yok/çalışmaz → "Ekrandan Al" gizli.
+  const canCapture = !isNativePlatform() && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
   IMG_TARGETS.forEach(({ drop, input }) => {
     const area = document.getElementById(drop);
     if (!area) return;

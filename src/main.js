@@ -11,11 +11,14 @@ import { init } from './init.js';
 import './ui/modal-history.js';
 import { exposeGlobals, checkInlineHandlers } from './legacy/expose-globals.js';
 import { watchServiceWorkerUpdates } from './pwa/sw-update.js';
+import { isNativePlatform, markPlatform } from './platform.js';
 
 exposeGlobals();
 init();
+markPlatform();
 // Kart 8 (A2-07): yeni SW açık sekmenin denetimini alınca "Yeni sürüm hazır — YENİLE" bildirimi.
-watchServiceWorkerUpdates();
+// Kart 3.1: yerel uygulamada SW yok (index.html kaydetmez), bildirim de kurulmaz.
+if (!isNativePlatform()) watchServiceWorkerUpdates();
 
 if (import.meta.env.DEV) {
   // init() Journal listesini ve taslak bannerını şablonla çizer; ilk boyamadan sonra denetle.
