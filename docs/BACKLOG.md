@@ -74,17 +74,18 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A3-00 | Kalıcı paket adı onayı (Aşama 3 kapısında istenecek) | CEO | — | A2-13 | ⬜ |
 | A3-01 | Capacitor 9 kurulumu (`capacitor.config.json`, `webDir: dist`); appId GEÇİCİ `com.calojemax.tradelog` — tek yerden değiştirilebilir (`scripts/android-kimlik.mjs`) (Kart 3.1) | MOB | 0,5 | A2-13 | ✅ |
 | A3-02 | Android projesi: targetSdk 36, compileSdk 37, minSdk 26, ikonlar/splash; CI'da debug APK (android.yml) | MOB | 1 | A3-01 — CI koşusu 51360665766 başarılı | ✅ |
-| A3-03 | Yerel Google girişi: (a) compat → modüler SDK geçişi 🟦; (b) @capacitor-firebase/authentication — Firebase konsoluna Android uygulaması + SHA (CEO kararı) bekliyor | KV | 1,5 | A3-01 | 🟦 |
-| A3-04 | Eklentiler: Filesystem + Share (Excel/JSON dışa aktarma), Camera (görsel ekleme), Cropper uyumu | MOB | 1,5 | A3-01 | 🟦 |
+| A3-03 | Yerel Google girişi: (a) modüler SDK geçişi — firebase 13.5.1, emülatörde 33/33, CEO oturumu korunuyor (Kart 3.2a) ✅; (b) @capacitor-firebase/authentication bağlama — Firebase konsoluna Android uygulaması + SHA (CEO kararı K3) bekliyor | KV | 1,5 | A3-01 | 🟦 |
+| A3-04 | Eklentiler: Filesystem + Share (Excel/JSON), Camera (galeri/kamera, ek izin yok), geri tuşu (Kart 3.3) — cihazda elle test bekliyor | MOB | 1,5 | A3-01 | ✅ |
 | A3-05 | Mobilde `getDisplayMedia` ("Ekrandan al") gizleme, platform algılama | MOB | 0,25 | A3-01 | ✅ |
 | A3-06 | Uygulama içi hesap silme (Firestore `users/{uid}` + alt koleksiyonlar + Auth hesabı) + web silme sayfası | KV | 1,5 | A3-03 | ⬜ |
 | A3-07 | App Check (Play Integrity + web reCAPTCHA Enterprise), önce izleme modunda | KV | 1 | A3-03 | ⬜ |
 | A3-08 | Görselleri Firebase Storage'a taşıma tasarımı ve emülatörde göç testi — gerçek veride göç YOK (kural 2), canlıya alma ayrı CEO kararı | KV | 2,5 | A2-10, A3-03 | ⬜ |
-| A3-09 | GitHub Actions: imzalı AAB (Secrets'tan keystore), sürüm numarası otomasyonu | MOB | 1 | A3-02, CEO Secrets | 🟦 |
+| A3-09 | android-release.yml: imzalı AAB (Secrets yoksa imzasız, yeşil); versionCode = run number + ofset; CI koşusu 51367976757 başarılı (Kart 3.6) — imza anahtarı CEO kararı K5 | MOB | 1 | A3-02 | ✅ |
 | A3-10 | Android cihaz/emülatör regresyonu (mobil-elle vakalar) + test raporu | TK | 1,5 | A3-02..A3-09 | ⬜ |
 | A3-11 | TWA ile yan yana çalışma ve geçiş planı — docs/raporlar/asama3-kart39-yan-yana.md (Kart 3.9) | MOB + MU | 0,25 | A3-00 | ✅ |
 | A3-13 | Girişsiz TWA kullanıcısı için veri taşıma yolu canlıda yok ("⇅ YEDEK" yalnızca app-store'da). Seçenekler: B1 app-store'u main'e almak (A2-20 sonrası), B2 yalnızca düğme yaması main'e, B3 kullanıcı bir kez giriş yapar — CEO kararı | CEO + MW | 0,25 | — | ⬜ |
 | A3-14 | İki istemci aynı buluta yazınca çakışma riskleri (Ç1–Ç8; `_u` gönderim anında konuyor, çevrimdışı düzenleme ezilebilir, silinen işlem geri gelebilir) — iyileştirme kartı açılsın mı (CEO), emülatörde iki istemci testi | KV + TK | 1,5 | A3-03 | ⬜ |
+| A3-15 | İlk yük JS büyümesi (firebase 13: 174→220 KB gzip): Firestore'u yalnızca oturum açıkken tembel yükleme | KV | 0,5 | A3-03 | ⬜ |
 | A3-12 | Aşama 3 raporu, CEO onayı | Patron | 0,25 | A3-10 | ⬜ |
 
 ## Aşama 4 — Google Play yayını
