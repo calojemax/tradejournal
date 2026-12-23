@@ -57,22 +57,35 @@ for (const width of [320, 360, 390]) {
       expect(clean(await measure(page, '.header'))).toEqual(OK);
     });
 
-    // G-39: kırpma modalında görselin ebeveyninde padding:10px var; Cropper 1.x kap genişliğini ebeveynin
-    // offsetWidth'inden (padding dahil) alıyor → dikey ekranda tuval ve kırpma kutusu kabın 20 px dışına taşıyor,
-    // sağ kenar ve sağ tutamaçlar görünmüyor/tutulamıyor. Eski main'de de aynı işaretleme ve aynı Cropper 1.6.1
-    // (gerileme değil). Masaüstünde (yükseklik sınırlı) sorun yok.
-    test(`kırpma tuvali ve kutusu kabın içinde ${width}px`, async ({ page }) => {
-      test.fail(true, 'G-39: kırpma tuvali dar/dikey ekranda kabın sağına taşıyor');
+    // G-39 (kapandı): kırpma modalında görselin ebeveyninde padding:10px vardı; Cropper 1.x kap genişliğini
+    // ebeveynin offsetWidth'inden (padding dahil) aldığı için dikey ekranda tuval ve kırpma kutusu kabın 20 px
+    // dışına taşıyor, sağ kenar ve sağ tutamaçlar görünmüyordu. Düzeltme: padding dış sarmalayıcıda (index.html).
+    test(`kırpma tuvali, kutusu ve tutamaçları kabın içinde ${width}px`, async ({ page }) => {
       await openApp(page);
       await page.setInputFiles('#f-screenshot', IMG);
       await page.waitForFunction(() => cropperInstance && cropperInstance.ready);
       const r = await page.evaluate(() => {
-        const b = s => document.querySelector(s).getBoundingClientRect();
-        const c = b('#crop-modal .cropper-container'), box = b('#crop-modal .cropper-crop-box');
-        return { contRight: Math.round(c.right), boxRight: Math.round(box.right), boxLeft: Math.round(box.left), contLeft: Math.round(c.left) };
+        const R = el => { const b = el.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom }; };
+        const cont = document.querySelector('#crop-modal .cropper-container');
+        return {
+          vw: document.documentElement.clientWidth,
+          parent: R(cont.parentElement), cont: R(cont),
+          box: R(document.querySelector('#crop-modal .cropper-crop-box')),
+          canvas: R(document.querySelector('#crop-modal .cropper-canvas')),
+          points: [...document.querySelectorAll('#crop-modal .cropper-point')].map(R),
+        };
       });
-      expect(r.boxLeft).toBeGreaterThanOrEqual(r.contLeft);
-      expect(r.boxRight, 'kırpma kutusunun sağ kenarı kabın içinde').toBeLessThanOrEqual(r.contRight);
+      const inside = (a, b) => a.l >= b.l - 0.5 && a.r <= b.r + 0.5 && a.t >= b.t - 0.5 && a.b <= b.b + 0.5;
+      expect(inside(r.cont, r.parent), 'Cropper kabı görselin ebeveyninin içinde').toBe(true);
+      expect(r.cont.r, 'kap görünüm alanının içinde').toBeLessThanOrEqual(r.vw + 0.5);
+      expect(inside(r.box, r.cont), 'kırpma kutusu kabın içinde').toBe(true);
+      expect(inside(r.canvas, r.cont), 'görsel tuvali kabın içinde').toBe(true);
+      expect(r.points).toHaveLength(8);
+      // tutamaçlar kutunun kenarına ortalanır (yarısı dışarıda); merkezleri kabın içinde olmalı
+      for (const p of r.points) {
+        const cx = (p.l + p.r) / 2, cy = (p.t + p.b) / 2;
+        expect(cx >= r.cont.l - 0.5 && cx <= r.cont.r + 0.5 && cy >= r.cont.t - 0.5 && cy <= r.cont.b + 0.5, 'tutamaç merkezi kabın içinde').toBe(true);
+      }
     });
 
     test(`başlık (girişli), modallar ve sekmeler ${width}px: modal içeriği görünüm alanında`, async ({ page }) => {
