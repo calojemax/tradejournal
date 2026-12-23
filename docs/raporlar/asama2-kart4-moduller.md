@@ -5,7 +5,7 @@ Dal: `app-store` · Tarih: 2026-12-23 · Plan: `asama1-vite-gecis-plani.md` §2,
 ## Özet
 
 - `src/legacy/app.js` (2 829 satır) **43 dosyaya** bölündü. `app.js` artık kod içermiyor: 42 satırlık ince bir geçiş dosyası; yalnızca 58 köprü fonksiyonunu modüllerinden yeniden dışa aktarıyor (`expose-globals.js` aynen çalışıyor).
-- **Davranış değişmedi.** Otomatik denetimle, adım 2'den sonraki `app.js`'teki 137 üst düzey ifadenin her birinin metni yeni dosyalarda **birebir ve tam bir kez** var (yalnızca `export ` öneki eklendi). Gövdelerdeki tek fark adım 1'deki `x = v` → `setX(v)` (60 yer) ve adım 2'deki 4 `typeof` koruması.
+- **Davranış değişmedi.** Otomatik denetimle, adım 2'den sonraki `app.js`'teki 137 üst düzey ifadenin her birinin metni yeni dosyalarda **birebir ve tam bir kez** var (yalnızca `export ` öneki eklendi). Gövdelerdeki tek fark adım 1'deki `x = v` → `setX(v)` (68 yer) ve adım 2'deki 4 `typeof` koruması.
 - **Döngüsel import yok** (43 dosyada Tarjan SCC denetimi). ESLint 9 (`no-undef`, `no-import-assign`, `no-redeclare`): **0 hata**; 9 uyarı, hepsi önceden var olan ölü kod ya da gölgeleme (aşağıda).
 - Her commit'te `npm test` **52/52**. Son durumda **3 kez üst üste 52/52** (24,0 s / 25,5 s / 24,8 s; `CI=1`, retries 0). `npm run build` uyarısız. `check:dist` geçiyor: çıktı yine **tek gömülü modül** (`dist/index.html`), ayrı chunk yok. TR-003 (konsol: `pageerror`/`error`/`warn`) temiz. Ek olarak `vite` dev sunucusuna karşı `acilis` + `journal` 11/11 geçti; satır içi işleyici denetçisi eksik ad bildirmedi.
 - localStorage/IndexedDB anahtarları, Firestore yolu `users/{uid}/trades/{id}` ve `{data, u}` biçimi değişmedi. Firebase ayarına, `main`'e, Pages'e dokunulmadı; push yok.
