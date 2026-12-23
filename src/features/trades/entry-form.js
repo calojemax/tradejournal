@@ -118,7 +118,16 @@ export function setPlan(p) {
 }
 
 // ── AUTO CALC (ENTRY FORM) ──
+// Kart 6 (G-05 benzeri): f-entry, f-sl, f-tp ve f-possize oninput="recalc()" çağırıyor. Çıkış fiyatı
+// girildikten sonra giriş ya da pozisyon değişince sonuç/P&L (recalcEntry) da yenilenmeli; eskiden
+// yalnızca risk kutusu yenileniyor, kayıtta eski WIN/LOSS ve P&L kalıyordu. Çıkış boşsa recalcEntry
+// kutuyu ve entryOutcome/entryPnl'i zaten temizler (bugünkü davranış).
 export function recalc() {
+  recalcRiskBox();
+  recalcEntry();
+}
+
+function recalcRiskBox() {
   const entry = parseFloat(document.getElementById('f-entry').value);
   const sl = parseFloat(document.getElementById('f-sl').value);
   const tp = parseFloat(document.getElementById('f-tp').value);

@@ -112,3 +112,47 @@ test.describe('G-02 kısmi çıkış ön hesabı kalanı doğru gösterir', () =
     expect(last.warn).toBe(1);
   });
 });
+
+// ── G-05 benzeri: çıkıştan sonra giriş fiyatı / pozisyon büyüklüğü değişimi ──
+test.describe('Çıkış girildikten sonra f-entry / f-possize değişince P&L yeniden hesaplanır', () => {
+  async function closedForm(page, change) {
+    await openApp(page);
+    await fillTrade(page, { symbol: 'SOL', entry: 100, pos: 1000 });
+    await page.click('#status-closed');
+    await page.fill('#f-exit', '105');
+    expect((await calcRows(page, '#entry-calc-box'))['P&L (Long · spot)'].text).toBe('+$50.00');
+    await change();
+    const rows = await calcRows(page, '#entry-calc-box');
+    await clickSave(page);
+    await expectToast(page, '✓ Kaydedildi!');
+    return { rows, t: (await getTrades(page)).find(x => x.symbol === 'SOL') };
+  }
+
+  test('long 100/1000 çıkış 105 → giriş 110 → −45.45 LOSS (önizleme ve kayıt)', async ({ page }) => {
+    const { rows, t } = await closedForm(page, () => page.fill('#f-entry', '110'));
+    expect(rows['Sonuç'].text).toContain('LOSS');
+    expect(rows['P&L (Long · spot)'].text).toBe('$-45.45');
+    expect(t).toMatchObject({ entry: 110, outcome: 'loss' });
+    expectNear(t.pnl, -45.45, 'pnl');
+  });
+
+  test('long 100/1000 çıkış 105 → poz 2000 → +100 WIN', async ({ page }) => {
+    const { rows, t } = await closedForm(page, () => page.fill('#f-possize', '2000'));
+    expect(rows['P&L (Long · spot)'].text).toBe('+$100.00');
+    expect(t).toMatchObject({ posSize: 2000, outcome: 'win', pnl: 100 });
+  });
+
+  test('kapalı işlemi düzenle: giriş 100 → 102 → KAYDET → +29.41 WIN', async ({ page }) => {
+    await openApp(page, { idb: [{ ...BTC, isOpen: false, outcome: 'win', pnl: 50, exitPrice: 105, exitDate: '2026-12-02' }] });
+    await gotoTab(page, 'Journal');
+    await card(page, 'BTC').locator('button.delete-btn', { hasText: '✏️' }).click();
+    await expectToast(page, '✏️ Düzenleme modunda');
+    await page.fill('#f-entry', '102');
+    await clickSave(page);
+    await expectToast(page, '✓ Güncellendi!');
+    const t = (await getTrades(page))[0];
+    expect(t.entry).toBe(102);
+    expectNear(t.pnl, 29.41, 'pnl');
+    expect(t.outcome).toBe('win');
+  });
+});
