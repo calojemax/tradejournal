@@ -5,7 +5,7 @@ import {
   trades, selectedDir, selectedTradeStatus, entryOutcome, entryPnl, selectedPlan,
   selectedSetupQuality, screenshotData, editingTradeId, inlineReview, inlineMistakes,
   inlineCloseScreenshotData, setSelectedTradeStatus, setEntryOutcome, setEntryPnl,
-  setSelectedOutcome, setSelectedPlan, setSelectedSetupQuality, setSelectedMistakes,
+  setSelectedPlan, setSelectedSetupQuality, setSelectedMistakes,
   setEditingTradeId,
 } from '../../state/store.js';
 import { DRAFT_KEY } from '../../storage/keys.js';
@@ -183,7 +183,6 @@ function resetForm() {
   setSelectedMistakes([]);
   setSelectedSetupQuality(null);
   removeScreenshot();
-  setSelectedOutcome(null);
   setSelectedPlan(null);
   setSelectedTradeStatus('open');
   setEditingTradeId(null);

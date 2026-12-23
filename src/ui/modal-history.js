@@ -68,7 +68,6 @@ import {
       setActiveCloseId(null);
       setActiveAddPositionId(null);
       setActivePartialCloseId(null);
-      window.CLOSE_ID = null;
     }
     modalOpenInHistory = false;
   });

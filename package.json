@@ -10,7 +10,8 @@
     "test": "npm run build && npm run build:test && npm run check:dist && playwright test",
     "test:smoke": "npm run build:test && playwright test tests/smoke",
     "serve": "node tests/server.mjs",
-    "build:test": "vite build --mode test"
+    "build:test": "vite build --mode test",
+    "screenshot": "npm run build:test && node scripts/make-screenshot.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",

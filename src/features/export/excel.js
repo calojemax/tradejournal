@@ -9,7 +9,6 @@ import { loadXlsx } from '../../lib/lazy-deps.js';
 // ── EXCEL ──
 export async function exportToExcel() {
   if (trades.length === 0) { showToast('⚠️ İşlem yok!'); return; }
-  const eMap = {1:'Çok Kötü',2:'Kötü',3:'Normal',4:'İyi',5:'Çok İyi'};
   const rAgain = {yes:'Kesinlikle alırdım',partial:'Belki',no:'Almazdım'};
   const rExit = {early:'Erken çıktım',right:'Doğru zamanlama',late:'Geç kaldım'};
   const rPlan = {yes:'Tam uydum',partial:'Kısmen',no:'Plansız girişti'};

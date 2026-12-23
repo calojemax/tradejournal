@@ -11,7 +11,7 @@
 //    canlı bağdan gelir; setTrades(…) gibi yeniden atamalar anında görünür. Hiçbir satır içi
 //    işleyici bu değişkenlere ATAMA yapmıyor, bu yüzden setter yok (atama sessizce yok sayılır,
 //    katı modda TypeError) — yazma gerekirse store.js'teki set* fonksiyonu açılmalı.
-//  - window.CLOSE_ID köprü gerektirmez: kod onu zaten her yerde açıkça window.CLOSE_ID diye kullanıyor.
+//  - window.CLOSE_ID Kart 8'de kaldırıldı: kapanış kimliğinin tek kaynağı store.js activeCloseId.
 //
 // Kalıcı çözüm (plan §1.7 adım 2): data-action + tek delegasyon dinleyicisi; dönüşen
 // fonksiyonlar bu listeden düşer, hedef window'da 0 ad.

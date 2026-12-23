@@ -1,5 +1,6 @@
 // @ts-check
 import { defineConfig, devices } from '@playwright/test';
+import net from 'node:net';
 
 // Kart 3'ten itibaren kaynak index.html derlenmeden çalışmaz; testler derleme çıktısına karşı koşar.
 // BASE_URL verilirse testler o adrese karşı koşar ve yerel sunucu başlatılmaz
@@ -8,10 +9,19 @@ import { defineConfig, devices } from '@playwright/test';
 // `vite build --mode test` çıktısına karşı koşar: üretim derlemesinden (dist/) tek farkı Firebase
 // compat SDK'sı yerine taklidin (tests/helpers/firebase-sdk.fake.js) gömülmesidir; bunu
 // scripts/check-dist.mjs iki klasörde de denetler. Önce `npm run build:test` (ya da `npm test`).
-// Varsayılan port 4174: eskiden kaynağı 4173'te sunan bir sunucu açık kalmışsa
-// (reuseExistingServer) testler yanlışlıkla ona karşı koşmasın.
+// Port (Kart 8 — A2-26, paralel worktree'lerde çakışma): PORT verilmezse işletim sisteminden boş
+// bir port alınır ve process.env.PORT'a yazılır (Playwright işçileri ortamı devralır, aynı baseURL'yi
+// hesaplar). Var olan bir sunucu ASLA yeniden kullanılmaz (reuseExistingServer: false): verilen port
+// doluysa koşu hemen hata verir; testler başka bir worktree'nin dist-test'ine karşı sessizce koşmaz.
+// Belirli bir port için: PORT=4241 npm test.
 const STATIC_DIR = process.env.STATIC_DIR || 'dist-test';
-const PORT = Number(process.env.PORT || 4174);
+const freePort = () => new Promise((resolve, reject) => {
+  const s = net.createServer();
+  s.once('error', reject);
+  s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
+});
+if (!process.env.BASE_URL && !process.env.PORT) process.env.PORT = String(await freePort());
+const PORT = Number(process.env.PORT);
 const BASE_PATH = process.env.BASE_PATH || '/tradejournal/';
 const externalBase = process.env.BASE_URL;
 const baseURL = externalBase || `http://127.0.0.1:${PORT}${BASE_PATH}`;
@@ -42,7 +52,7 @@ export default defineConfig({
   webServer: externalBase ? undefined : {
     command: 'node tests/server.mjs',
     url: baseURL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     env: { PORT: String(PORT), BASE_PATH, STATIC_DIR },
     stdout: 'ignore',
     stderr: 'pipe',

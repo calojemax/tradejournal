@@ -7,8 +7,6 @@ import {
 } from '../../state/store.js';
 import { checkLiveRiskWarnings } from '../discipline/warnings.js';
 
-let selectedEmotion = '';
-
 export function setTradeStatus(status) {
   setSelectedTradeStatus(status);
   document.getElementById('status-open').classList.toggle('active', status === 'open');
@@ -48,8 +46,6 @@ export function recalcEntry() {
   let outcome = 'be';
   if (Math.abs(usd) > 0.01) outcome = usd > 0 ? 'win' : 'loss';
 
-  // Direction-aware move: positive = profit direction
-  const dirMovePct = priceDiff / entry * 100;
   const rawMovePct = (exit - entry) / entry * 100;
 
   box.className = 'calc-box has-data';

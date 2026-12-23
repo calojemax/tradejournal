@@ -15,10 +15,9 @@ import { setInlineReview } from './inline-review.js';
 import { escapeHtml as esc } from '../../lib/escape.js';
 
 export function showDetail(id, openClose = false) {
-  if (openClose) window.CLOSE_ID = id;
+  if (openClose) setActiveCloseId(id);
   const t = trades.find(x => x.id === id);
   if (!t) return;
-  const eMap = ['','😰 Çok Kötü','😕 Kötü','😐 Normal','🙂 İyi','😎 Çok İyi'];
   const rAgain = {yes:'Kesinlikle alırdım', partial:'Belki alırdım', no:'Almazdım'};
   const rExit = {early:'Erken çıktım', right:'Doğru zamanlama', late:'Geç kaldım'};
   const rPlan = {yes:'Tam uydum', partial:'Kısmen uydum', no:'Plansız girişti'};
@@ -154,9 +153,8 @@ export function showDetail(id, openClose = false) {
   document.getElementById('modal-body').innerHTML = bodyHtml;
 
   document.getElementById('close-form').style.display = (t.isOpen || openClose) ? 'block' : 'none';
-  // Set CLOSE_ID whenever close form is shown (open trade or explicit close)
+  // Set activeCloseId whenever close form is shown (open trade or explicit close)
   if (t.isOpen || openClose) {
-    window.CLOSE_ID = id;
     setActiveCloseId(id);
     const idStr = String(id);
     document.getElementById('close-trade-id').value = idStr;

@@ -1,7 +1,8 @@
 // dist/ denetimi (CI ve `npm run check:dist`). Kart 5'ten itibaren (CDN'ler pakette, tembel parçalar):
 //   node scripts/check-dist.mjs [klasör=dist] [--test]
-//  1. manifest.json, icons/** klasör kökünde aynı yolda ve bayt bayt aynı; icons/'ta fazladan dosya yok.
-//  2. sw.js = kökteki sw.js + BUILD_ASSETS listesi (başka hiçbir fark yok); önbellek adı tradelog-v4;
+//  1. manifest.json, icons/**, screenshots/** klasör kökünde aynı yolda ve bayt bayt aynı; icons/'ta fazladan dosya yok;
+//     manifest'in başvurduğu her ikon ve ekran görüntüsü dosyası var.
+//  2. sw.js = kökteki sw.js + BUILD_ASSETS listesi + BUILD_ID (başka hiçbir fark yok); önbellek adı tradelog-v4;
 //     liste assets/ altındaki her dosyayı (.woff hariç) içeriyor, olmayan dosya içermiyor.
 //     → çevrimdışı açılışta uygulama, stiller, fontlar, kırpma ve Excel parçaları önbellekte.
 //  3. index.html: manifest/ikon/SW kaydı aynen; dış (http/https) betik/stil/font bağlantısı yok
@@ -32,7 +33,7 @@ function listFiles(base, rel) {
 }
 
 // 1. manifest + ikonlar
-for (const entry of ['manifest.json', 'icons']) {
+for (const entry of ['manifest.json', 'icons', 'screenshots']) {
   for (const f of listFiles(root, entry)) {
     const out = path.join(dist, f);
     if (!fs.existsSync(out)) fail(`${distName}/${f} yok`);
@@ -43,6 +44,10 @@ const extra = fs.existsSync(path.join(dist, 'icons'))
   ? fs.readdirSync(path.join(dist, 'icons')).filter((n) => !fs.existsSync(path.join(root, 'icons', n)))
   : [];
 if (extra.length) fail(`${distName}/icons fazladan dosya: ${extra.join(', ')}`);
+const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+for (const { src } of [...(manifest.icons || []), ...(manifest.screenshots || [])]) {
+  if (!fs.existsSync(path.join(dist, src))) fail(`manifest.json → ${src} ${distName}/ içinde yok`);
+}
 
 // 2. sw.js
 const assetFiles = fs.existsSync(path.join(dist, 'assets')) ? listFiles(dist, 'assets') : [];
@@ -53,7 +58,11 @@ if (!rootSw.includes("const CACHE_NAME = 'tradelog-v4';")) fail("sw.js: önbelle
 const m = distSw.match(/^const BUILD_ASSETS = (\[.*\]);$/m);
 if (!m) fail(`${distName}/sw.js: BUILD_ASSETS listesi enjekte edilmemiş`);
 else {
-  if (distSw.replace(m[0], 'const BUILD_ASSETS = [];') !== rootSw) fail(`${distName}/sw.js: BUILD_ASSETS dışında kökteki sw.js'ten farklı`);
+  const id = distSw.match(/^const BUILD_ID = '([0-9a-f]{12})';$/m);
+  if (!id) fail(`${distName}/sw.js: BUILD_ID (12 haneli özet) enjekte edilmemiş`);
+  else if (distSw.replace(m[0], 'const BUILD_ASSETS = [];').replace(id[0], "const BUILD_ID = '';") !== rootSw) {
+    fail(`${distName}/sw.js: BUILD_ASSETS ve BUILD_ID dışında kökteki sw.js'ten farklı`);
+  }
   const listed = JSON.parse(m[1]);
   const want = assetFiles.filter((f) => !f.endsWith('.woff')).map((f) => './' + f);
   const missing = want.filter((f) => !listed.includes(f));
@@ -112,7 +121,7 @@ if (isTest) {
   if (!initialCode.includes('10.12.2')) fail('Firebase compat 10.12.2 ilk yük parçalarında yok');
 }
 
-const left = fs.readdirSync(dist).filter((n) => !['index.html', 'sw.js', 'manifest.json', 'icons', 'assets'].includes(n));
+const left = fs.readdirSync(dist).filter((n) => !['index.html', 'sw.js', 'manifest.json', 'icons', 'screenshots', 'assets'].includes(n));
 if (left.length) fail(`${distName}/ kökünde beklenmeyen çıktı: ${left.join(', ')}`);
 
 if (problems.length) {
