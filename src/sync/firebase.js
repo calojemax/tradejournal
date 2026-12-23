@@ -169,6 +169,14 @@ function cloudDropForeign(uid) {
     let ch = false;
     ids.forEach(id => { if (o.m[id] !== undefined) { delete o.m[id]; ch = true; } });
     if (ch) try { localStorage.setItem(o.k, JSON.stringify(o.m)); } catch (e) {}
+    // G-17 fit haritası da (tradelog_fit_{sahip}) aynı işlemlerden temizlenir; senkron girdisi silinen
+    // işlemin fit girdisi zaten geçersizdir (c ≠ synced), ama artık diskte de kalmaz
+    let fch = false;
+    ids.forEach(id => { if (o.f[id] !== undefined) { delete o.f[id]; fch = true; } });
+    if (fch) {
+      const fk = cloudFitKey(o.k.slice('tradelog_sync_'.length));
+      try { if (Object.keys(o.f).length) localStorage.setItem(fk, JSON.stringify(o.f)); else localStorage.removeItem(fk); } catch (e) {}
+    }
   });
   setTrades(trades.filter(t => !ids.has(String(t.id))));
   try { localStorage.removeItem('tradelog_v3'); } catch (e) {}

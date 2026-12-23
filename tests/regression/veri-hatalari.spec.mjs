@@ -8,7 +8,7 @@ import {
   calcRows, fillTrade, clickSave, readIDB,
 } from '../helpers/app.mjs';
 
-import { USER_A, signInViaUi, settleCloud, openSyncMenu, cloudStatus, dumpCloud, syncedMap, cyrb53, cloudDoc, tradeHash } from '../helpers/cloud.mjs';
+import { USER_A, USER_B, signInViaUi, settleCloud, openSyncMenu, cloudStatus, dumpCloud, syncedMap, cyrb53, cloudDoc, tradeHash } from '../helpers/cloud.mjs';
 
 const F1 = loadFixture('f1-basic.json');
 const F2 = loadFixture('f2-legacy.json');
@@ -340,6 +340,61 @@ test.describe('G-17 buluta giden kopya küçülür, yerel görsel orijinal kalı
     await expect(page.locator('#sync-btn')).toHaveText('☁ GİRİŞ');
     expect(dialogs.map(d => d.message)).toEqual(['Çıkış yapılsın mı?\nVerilerin hesabında kalır; bu cihazdaki görünüm temizlenir, tekrar girince geri gelir.']);
     expect(await lsGet(page, `tradelog_fit_${UID}`)).toBeNull();
+  });
+  test('çık → aynı hesapla gir: fit haritası çıkışta silinir, işlem buluttan gelir, gereksiz gönderim yok; değişiklik gönderilir', async ({ page }) => {
+    await openApp(page);
+    const png = await bigPng(page);
+    const BIG = { ...F1[2], screenshot: png };
+    await openApp(page, { idb: [BIG, F1[0]] });
+    await signInViaUi(page);
+    const fitKey = `tradelog_fit_${UID}`;
+    const fit = JSON.parse(await lsGet(page, fitKey));
+    expect(Object.keys(fit)).toEqual([String(BIG.id)]);
+    const cloudData = (await dumpCloud(page, UID))[String(BIG.id)].data;
+
+    answerDialogs(page, ['accept']);
+    await openSyncMenu(page);
+    await page.click('#sync-menu-auth');
+    await expect(page.locator('#sync-btn')).toHaveText('☁ GİRİŞ');
+    expect(await lsGet(page, fitKey)).toBeNull();
+    expect(await lsGet(page, `tradelog_sync_${UID}`)).toBeNull();
+    expect(await getTrades(page)).toEqual([]);
+
+    const before = await writesFor(page, BIG.id);
+    await signInViaUi(page);
+    await expect.poll(async () => (await getTrades(page)).length).toBe(2);
+    // İşlem buluttaki (küçültülmüş) haliyle gelir; yeniden yazılmaz, fit kaydı oluşmaz
+    const back = (await getTrades(page)).find(t => t.id === BIG.id);
+    expect(JSON.stringify(back) === cloudData, 'yerel = bulut kopyası').toBe(true);
+    await page.evaluate(() => cloudSyncNow());
+    await settleCloud(page);
+    await page.waitForTimeout(1600);
+    expect(await writesFor(page, BIG.id)).toBe(before);
+    expect(await lsGet(page, fitKey)).toBeNull();
+    expect((await syncedMap(page, UID))[BIG.id]).toBe(cyrb53(cloudData));
+
+    // Değişiklik → tam bir gönderim
+    await page.evaluate(id => { trades.find(t => t.id === id).note = 'dönüşte düzenlendi'; }, BIG.id);
+    await page.evaluate(() => cloudSyncNow());
+    await expect.poll(() => writesFor(page, BIG.id)).toBe(before + 1);
+    await settleCloud(page);
+    expect(JSON.parse((await dumpCloud(page, UID))[String(BIG.id)].data).note).toBe('dönüşte düzenlendi');
+  });
+
+  test('cloudDropForeign: başka hesaba girişte sahip hesabın fit girdileri de temizlenir', async ({ page }) => {
+    await openApp(page);
+    const png = await bigPng(page);
+    const BIG = { ...F1[2], screenshot: png };
+    await openApp(page, { idb: [BIG, F1[0]] });
+    await signInViaUi(page);
+    expect(Object.keys(JSON.parse(await lsGet(page, `tradelog_fit_${UID}`)))).toEqual([String(BIG.id)]);
+    // Eski sürümden kalan durum gibi: A çıkış yapmadan B oturumu açılır (S5)
+    answerDialogs(page, ['dismiss']);
+    await page.evaluate(u => window.__fakeCloud.signInAs(u), USER_B);
+    await expect.poll(async () => (await getTrades(page)).length).toBe(0);
+    expect(await lsGet(page, `tradelog_fit_${UID}`)).toBeNull();
+    expect(Object.keys(await syncedMap(page, UID))).toEqual([]);
+    expect(Object.keys(await dumpCloud(page, USER_B.uid))).toHaveLength(0);
   });
 });
 
