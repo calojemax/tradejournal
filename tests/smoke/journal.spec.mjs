@@ -62,6 +62,7 @@ test('TR-088 [G-04] kısmi çıkışlarla kapanmış işlemi düzenlemek P&L\'yi
   await clickSave(page);
   await expectToast(page, '✓ Güncellendi!');
   expect((await getTrades(page))[0]).toMatchObject({ pnl: 150, outcome: 'win', isOpen: false });
+  expect((await getTrades(page))[0].partialExits).toHaveLength(2);   // eski hotfix G-04a
 });
 
 test('TR-089 tek işlemi sil', async ({ page }) => {
