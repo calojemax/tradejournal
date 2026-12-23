@@ -10,6 +10,7 @@ import { saveData } from '../../storage/persist.js';
 import { updateStats } from '../analytics/stats.js';
 import { renderTradeList } from './list.js';
 import { escapeHtml as esc } from '../../lib/escape.js';
+import { partialExitPnl } from '../../lib/pnl.js';
 
 // ── CLOSE TRADE ──
 // ── ADD POSITION (KADEME) ──
@@ -179,8 +180,8 @@ export function recalcPartialClose() {
     return;
   }
 
-  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
-  const pnl = closeSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1);
+  // Kart 11 — A2-30: formül src/lib/pnl.js partialExitPnl'de (giriş düzenlemesinde yeniden hesapla ortak)
+  const pnl = partialExitPnl({ direction: t.direction, entry: t.entry, price: exitPrice, size: closeSize });
   const isProfit = pnl >= 0;
 
   const partials = t.partialExits || [];
@@ -209,8 +210,8 @@ export function confirmPartialClose() {
   if (!exitPrice || !closeSize) { showToast('⚠️ Fiyat ve miktar girin!', 'err'); return; }
   if (!checkPartialSize(t, closeSize)) return; // TR-066: kalandan büyük → kayıt yok, uyarı alanın altında
 
-  const priceDiff = t.direction === 'long' ? exitPrice - t.entry : t.entry - exitPrice;
-  const pnl = closeSize * Math.abs(exitPrice - t.entry) / t.entry * (priceDiff >= 0 ? 1 : -1);
+  // Kart 11 — A2-30: formül src/lib/pnl.js partialExitPnl'de (giriş düzenlemesinde yeniden hesapla ortak)
+  const pnl = partialExitPnl({ direction: t.direction, entry: t.entry, price: exitPrice, size: closeSize });
 
   if (!t.partialExits) t.partialExits = [];
   t.partialExits.push({ price: exitPrice, size: closeSize, date, pnl: parseFloat(pnl.toFixed(2)), note });

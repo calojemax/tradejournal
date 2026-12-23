@@ -16,7 +16,7 @@ test('TR-151 Excel indirme ve içerik', async ({ page }) => {
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('button.btn-export:has-text("EXCEL")')]);
   expect(dl.suggestedFilename()).toBe(`TradeJournal_${TODAY}.xlsx`);
   // Kart 5: SheetJS artık sayfada global değil (tembel modül); dosya Node'da aynı paketle
-  // (npm xlsx@0.18.5, uygulamanın bağımlılığı) ayrıştırılır.
+  // (uygulamanın bağımlılığı xlsx; Kart 11: 0.20.3) ayrıştırılır.
   const wb = XLSX.read(fs.readFileSync(await dl.path()), { type: 'buffer' });
   const sheet = n => XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: null });
   const book = { names: wb.SheetNames, trades: sheet('İşlemler'), summary: sheet('Özet') };
