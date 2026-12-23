@@ -30,6 +30,7 @@ const baseURL = externalBase || `http://127.0.0.1:${PORT}${BASE_PATH}`;
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.mjs',
+  testIgnore: ['prod/**'],    // tests/prod: üretim derlemesi (dist/), ayrı yapılandırma (playwright.prod.config.mjs)
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,                 // altın taban: tekrar deneme yok, dalgalanma görünür olsun

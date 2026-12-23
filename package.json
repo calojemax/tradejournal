@@ -9,6 +9,7 @@
     "check:dist": "node scripts/check-dist.mjs dist && node scripts/check-dist.mjs dist-test --test",
     "test": "npm run build && npm run build:test && npm run check:dist && playwright test",
     "test:smoke": "npm run build:test && playwright test tests/smoke",
+    "test:prod": "npm run build && playwright test -c playwright.prod.config.mjs",
     "serve": "node tests/server.mjs",
     "build:test": "vite build --mode test",
     "screenshot": "npm run build:test && node scripts/make-screenshot.mjs"

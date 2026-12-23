@@ -61,6 +61,15 @@ jobs:
           CI: '1'
           STATIC_DIR: dist-test
 
+      # Kart A2-12: üretim derlemesi (dist/, GERÇEK Firebase SDK'lı) ağ tamamen kapalı bir tarayıcıda:
+      # konsol hatası yok, girişsiz yerel mod, çevrimdışı ikinci açılış, Firebase'e erişilemezken çökme yok.
+      # Dış istekler kesilir ve ad çözümleme kapalıdır; gerçek Firebase'e istek gitmez.
+      - name: Üretim yoklaması (dist, ağ kapalı)
+        if: ${{ !cancelled() }}
+        run: npx playwright test -c playwright.prod.config.mjs
+        env:
+          CI: '1'
+
       - name: Rapor (başarısızsa)
         if: failure()
         uses: actions/upload-artifact@v4
