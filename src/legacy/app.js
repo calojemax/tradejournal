@@ -1,13 +1,18 @@
-// TradeLog — legacy uygulama modülü (Aşama 2, Kart 3).
+// TradeLog — legacy uygulama modülü (Aşama 2, Kart 3 → Kart 4 geçişi).
 //
-// index.html'deki iki satır içi <script> bloğunun BİREBİR birleşimi; fonksiyon gövdeleri
-// değiştirilmedi. Tek fark: dosya artık ES modülü (katı mod, kendi kapsamı). Bu yüzden
-//  - en alttaki `init();` src/main.js'e taşındı (köprü kurulduktan sonra çağrılır),
-//  - satır içi onclick/oninput/onchange işleyicilerinin ve testlerin eriştiği adlar
-//    dosyanın sonunda export edilir; src/legacy/expose-globals.js bunları window'a açar.
-// İki blok tek modülde olduğu için ortak kapsam korunur: `trades`'in yeniden atamaları ve
-// `typeof cloud` / `typeof cloudSchedulePush` korumaları eskisi gibi çalışır.
-// Modüllere bölme Kart 4'te.
+// index.html'deki iki satır içi <script> bloğunun birleşimi; fonksiyon gövdelerinin mantığı
+// değiştirilmedi. Dosya bir ES modülü (katı mod, kendi kapsamı):
+//  - en alttaki `init();` src/main.js'te çağrılır (köprü kurulduktan sonra),
+//  - satır içi işleyicilerin çağırdığı fonksiyonlar dosyanın sonunda export edilir;
+//    src/legacy/expose-globals.js bunları window'a açar.
+// Kart 4, adım 1: paylaşılan üst düzey değişkenler (trades, cloud, form/kapanış/görsel/pozisyon
+// durumu) src/state/store.js'e taşındı; buradaki yeniden atamalar setX(...) çağrısına çevrildi.
+// Kalan modüllere bölme Kart 4'ün sonraki adımlarında.
+
+import {
+  trades, cloud, selectedDir, selectedTradeStatus, entryOutcome, entryPnl, selectedPlan, selectedSetupQuality, selectedMistakes, screenshotData, editingTradeId, inlineReview, inlineMistakes, inlineCloseScreenshotData, cropperInstance, closeScreenshotData, activeAddPositionId, activePartialCloseId,
+  setTrades, setSelectedDir, setSelectedTradeStatus, setEntryOutcome, setEntryPnl, setSelectedOutcome, setSelectedPlan, setSelectedSetupQuality, setSelectedMistakes, setScreenshotData, setEditingTradeId, setActiveCloseId, setInlineReviewState, setInlineMistakes, setInlineCloseScreenshotData, setCropperInstance, setCloseScreenshotData, setActiveAddPositionId, setActivePartialCloseId,
+} from '../state/store.js';
 
 // ════════════════════════ (eski satır içi script #1: bulut) ════════════════════════
 // ══════════════════════════════════════════════════════════════
@@ -24,13 +29,6 @@ const firebaseConfig = {
   appId: "1:299041283678:web:bc9c657a8d6743dd371ecf"
 };
 
-const cloud = {
-  auth: null, db: null, user: null, unsub: null,
-  synced: {},            // tradeId -> hash of last version known to be in the cloud
-  initialSynced: false,  // first server snapshot processed?
-  pushTimer: null, pushing: false, pushAgain: false,
-  status: 'off'          // off | syncing | ok | offline | error
-};
 const CLOUD_MAX_BYTES = 950000; // Firestore doc limit is ~1 MiB
 
 // Fast 53-bit string hash (cyrb53)
@@ -137,7 +135,7 @@ function cloudSignIn() {
 // Yerel görünümü boşalt (hesap verisi kendi bulutunda durur). Eski tradelog_v3 de silinir;
 // yoksa IndexedDB boşken initStorage onu geri yükler ve bir sonraki hesaba gider.
 function cloudClearLocalView() {
-  trades = [];
+  setTrades([]);
   try { localStorage.removeItem('tradelog_v3'); } catch (e) {}
   saveData();
   renderTradeList(); updateStats();
@@ -189,7 +187,7 @@ function cloudDropForeign(uid) {
     ids.forEach(id => { if (o.m[id] !== undefined) { delete o.m[id]; ch = true; } });
     if (ch) try { localStorage.setItem(o.k, JSON.stringify(o.m)); } catch (e) {}
   });
-  trades = trades.filter(t => !ids.has(String(t.id)));
+  setTrades(trades.filter(t => !ids.has(String(t.id))));
   try { localStorage.removeItem('tradelog_v3'); } catch (e) {}
   saveData();
   renderTradeList(); updateStats();
@@ -385,7 +383,6 @@ function restoreJsonBackup(input) {
 // ════════════════════════ (eski satır içi script #2: uygulama) ════════════════════════
 // Trades stored in IndexedDB (unlimited capacity vs localStorage's 5-10MB limit)
 // localStorage used as legacy fallback and for migration
-let trades = JSON.parse(localStorage.getItem('tradelog_v3') || '[]'); // sync fallback, replaced by IndexedDB load in init()
 
 // ── INDEXEDDB STORAGE LAYER ──
 const DB_NAME = 'tradelog_db';
@@ -440,13 +437,13 @@ async function initStorage() {
   const dbTrades = await dbLoadTrades();
   if (dbTrades && dbTrades.length > 0) {
     // IndexedDB has data, use it
-    trades = dbTrades;
+    setTrades(dbTrades);
     console.log('[storage] Loaded', trades.length, 'trades from IndexedDB');
   } else {
     // Migration: localStorage → IndexedDB
     const legacy = JSON.parse(localStorage.getItem('tradelog_v3') || '[]');
     if (legacy.length > 0) {
-      trades = legacy;
+      setTrades(legacy);
       try {
         await dbSaveTrades(trades);
         console.log('[migration] Moved', trades.length, 'trades to IndexedDB');
@@ -457,16 +454,7 @@ async function initStorage() {
     }
   }
 }
-let selectedDir = 'long';
-let selectedTradeStatus = 'open';
-let entryOutcome = null;
-let entryPnl = null;
-let selectedOutcome = null;
 let selectedEmotion = '';
-let selectedPlan = null;
-let selectedSetupQuality = null;
-let selectedMistakes = [];
-let screenshotData = null;
 let currentFilter = 'all';
 
 // ── SYMBOL PRESETS ──
@@ -511,13 +499,8 @@ function onSymbolPresetChange() {
 let cfOutcome = null;
 let cfPnl = null;
 let cfReview = { again: null, exit: null, plan: null };
-let activeCloseId = null;
-let editingTradeId = null;
 
 // ── INLINE CLOSE REVIEW STATE (for + Ekle form when KAPALI selected) ──
-let inlineReview = { again: null, exit: null, plan: null };
-let inlineMistakes = [];
-let inlineCloseScreenshotData = null;
 
 function setInlineReview(key, val) {
   inlineReview[key] = val;
@@ -533,18 +516,18 @@ function toggleInlineMistake(el) {
   const val = el.dataset.val;
   if (val === 'Hatasız') {
     document.querySelectorAll('#inline-mistake-list .mistake-item').forEach(m => m.classList.remove('selected'));
-    inlineMistakes = el.classList.toggle('selected') ? ['Hatasız'] : [];
-    if (!el.classList.contains('selected')) inlineMistakes = [];
+    setInlineMistakes(el.classList.toggle('selected') ? ['Hatasız'] : []);
+    if (!el.classList.contains('selected')) setInlineMistakes([]);
     return;
   }
   const hatasizEl = document.querySelector('#inline-mistake-list .mistake-item[data-val="Hatasız"]');
   if (hatasizEl) hatasizEl.classList.remove('selected');
-  inlineMistakes = inlineMistakes.filter(m => m !== 'Hatasız');
+  setInlineMistakes(inlineMistakes.filter(m => m !== 'Hatasız'));
   el.classList.toggle('selected');
   if (el.classList.contains('selected')) {
     if (!inlineMistakes.includes(val)) inlineMistakes.push(val);
   } else {
-    inlineMistakes = inlineMistakes.filter(m => m !== val);
+    setInlineMistakes(inlineMistakes.filter(m => m !== val));
   }
 }
 
@@ -569,7 +552,7 @@ function handleInlineCloseScreenshot(input) {
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, 0, 0, w, h);
       const compressed = canvas.toDataURL('image/jpeg', 0.75);
-      inlineCloseScreenshotData = compressed;
+      setInlineCloseScreenshotData(compressed);
       document.getElementById('inline-close-screenshot-img').src = compressed;
       document.getElementById('inline-close-screenshot-preview').style.display = 'block';
       document.getElementById('inline-close-screenshot-placeholder').style.display = 'none';
@@ -582,7 +565,7 @@ function handleInlineCloseScreenshot(input) {
 }
 
 function removeInlineCloseScreenshot() {
-  inlineCloseScreenshotData = null;
+  setInlineCloseScreenshotData(null);
   document.getElementById('icf-screenshot').value = '';
   document.getElementById('inline-close-screenshot-img').src = '';
   document.getElementById('inline-close-screenshot-preview').style.display = 'none';
@@ -592,8 +575,8 @@ function removeInlineCloseScreenshot() {
 }
 
 function resetInlineReview() {
-  inlineReview = { again: null, exit: null, plan: null };
-  inlineMistakes = [];
+  setInlineReviewState({ again: null, exit: null, plan: null });
+  setInlineMistakes([]);
   ['again-yes','again-partial','again-no','exit-early','exit-right','exit-late','plan-yes','plan-partial','plan-no'].forEach(k => {
     const el = document.getElementById('irq-' + k);
     if (el) el.className = 't3-btn';
@@ -828,7 +811,7 @@ function setSelectedStrategies(strategies) {
 }
 
 function setTradeStatus(status) {
-  selectedTradeStatus = status;
+  setSelectedTradeStatus(status);
   document.getElementById('status-open').classList.toggle('active', status === 'open');
   document.getElementById('status-closed').classList.toggle('active', status === 'closed');
   document.getElementById('exit-fields').style.display = status === 'closed' ? 'block' : 'none';
@@ -854,8 +837,8 @@ function recalcEntry() {
   if (!exit || !entry || (!pos && !partials.length)) {
     box.className = 'calc-box';
     box.innerHTML = '<div class="calc-empty">Çıkış fiyatı gir → Sonuç ve P&L otomatik hesaplanır</div>';
-    entryOutcome = null;
-    entryPnl = null;
+    setEntryOutcome(null);
+    setEntryPnl(null);
     return;
   }
 
@@ -889,12 +872,12 @@ function recalcEntry() {
     </div>
   `;
 
-  entryOutcome = outcome;
-  entryPnl = usd;
+  setEntryOutcome(outcome);
+  setEntryPnl(usd);
 }
 
 function setDir(dir) {
-  selectedDir = dir;
+  setSelectedDir(dir);
   document.getElementById('dir-long').classList.toggle('active', dir === 'long');
   document.getElementById('dir-short').classList.toggle('active', dir === 'short');
   recalc();
@@ -907,7 +890,7 @@ function setEmotion(val) {
 }
 
 function setSetupQuality(q) {
-  selectedSetupQuality = q || null;
+  setSelectedSetupQuality(q || null);
   const sel = document.getElementById('f-quality');
   if (sel && sel.value !== (q || '')) sel.value = q || '';
 }
@@ -917,20 +900,20 @@ function toggleMistake(el) {
   if (val === 'Hatasız') {
     // Clear all others, toggle only Hatasız
     document.querySelectorAll('.mistake-item').forEach(m => m.classList.remove('selected'));
-    selectedMistakes = el.classList.toggle('selected') ? ['Hatasız'] : [];
-    if (!el.classList.contains('selected')) selectedMistakes = [];
+    setSelectedMistakes(el.classList.toggle('selected') ? ['Hatasız'] : []);
+    if (!el.classList.contains('selected')) setSelectedMistakes([]);
     return;
   }
   // Remove Hatasız if selecting an error
   const hatasizEl = document.querySelector('.mistake-item[data-val="Hatasız"]');
   if (hatasizEl) hatasizEl.classList.remove('selected');
-  selectedMistakes = selectedMistakes.filter(m => m !== 'Hatasız');
+  setSelectedMistakes(selectedMistakes.filter(m => m !== 'Hatasız'));
 
   el.classList.toggle('selected');
   if (el.classList.contains('selected')) {
     if (!selectedMistakes.includes(val)) selectedMistakes.push(val);
   } else {
-    selectedMistakes = selectedMistakes.filter(m => m !== val);
+    setSelectedMistakes(selectedMistakes.filter(m => m !== val));
   }
 }
 
@@ -944,8 +927,6 @@ function handleScreenshot(input) {
   reader.readAsDataURL(file);
 }
 
-let cropperInstance = null;
-let closeScreenshotData = null;
 let cropTarget = null; // 'entry' or 'close'
 
 function openCropModal(src) {
@@ -963,14 +944,14 @@ function _openCropper(src) {
   modal.style.display = 'flex';
   const img = document.getElementById('crop-image');
   img.src = src;
-  if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
+  if (cropperInstance) { cropperInstance.destroy(); setCropperInstance(null); }
   img.onload = () => {
-    cropperInstance = new Cropper(img, {
+    setCropperInstance(new Cropper(img, {
       viewMode: 1, dragMode: 'move', autoCropArea: 1,
       restore: false, guides: true, center: true,
       highlight: false, cropBoxMovable: true, cropBoxResizable: true,
       toggleDragModeOnDblclick: false, background: false,
-    });
+    }));
   };
 }
 
@@ -979,18 +960,18 @@ function confirmCrop() {
   // Compress more aggressively to avoid localStorage quota issues
   const canvas = cropperInstance.getCroppedCanvas({ maxWidth: 1280, maxHeight: 1280, imageSmoothingQuality: 'high' });
   const data = canvas.toDataURL('image/jpeg', 0.75);
-  cropperInstance.destroy(); cropperInstance = null;
+  cropperInstance.destroy(); setCropperInstance(null);
   document.getElementById('crop-modal').style.display = 'none';
 
   if (cropTarget === 'close') {
-    closeScreenshotData = data;
+    setCloseScreenshotData(data);
     document.getElementById('close-screenshot-img').src = data;
     document.getElementById('close-screenshot-preview').style.display = 'block';
     document.getElementById('close-screenshot-placeholder').style.display = 'none';
     document.getElementById('close-screenshot-remove').style.display = 'block';
     document.getElementById('close-screenshot-drop').style.borderColor = 'var(--accent)';
   } else {
-    screenshotData = data;
+    setScreenshotData(data);
     document.getElementById('screenshot-img').src = data;
     document.getElementById('screenshot-preview').style.display = 'block';
     document.getElementById('screenshot-placeholder').style.display = 'none';
@@ -1115,7 +1096,7 @@ function enhanceImageDrops() {
 }
 
 function cancelCrop() {
-  if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
+  if (cropperInstance) { cropperInstance.destroy(); setCropperInstance(null); }
   document.getElementById('crop-modal').style.display = 'none';
   if (cropTarget === 'close') {
     document.getElementById('cf-screenshot').value = '';
@@ -1133,7 +1114,7 @@ function handleCloseScreenshot(input) {
 }
 
 function removeCloseScreenshot() {
-  closeScreenshotData = null;
+  setCloseScreenshotData(null);
   document.getElementById('cf-screenshot').value = '';
   document.getElementById('close-screenshot-img').src = '';
   document.getElementById('close-screenshot-preview').style.display = 'none';
@@ -1143,7 +1124,7 @@ function removeCloseScreenshot() {
 }
 
 function removeScreenshot() {
-  screenshotData = null;
+  setScreenshotData(null);
   document.getElementById('f-screenshot').value = '';
   document.getElementById('screenshot-img').src = '';
   document.getElementById('screenshot-preview').style.display = 'none';
@@ -1153,7 +1134,7 @@ function removeScreenshot() {
 }
 
 function setPlan(p) {
-  selectedPlan = p;
+  setSelectedPlan(p);
   document.getElementById('plan-yes').classList.toggle('active', p === 'yes');
   document.getElementById('plan-no').classList.toggle('active', p === 'no');
 }
@@ -1370,15 +1351,15 @@ function resetForm() {
   document.querySelectorAll('.fib-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.mistake-item').forEach(m => m.classList.remove('selected'));
   document.querySelectorAll('.quality-btn').forEach(b => b.className = 'quality-btn');
-  selectedMistakes = [];
-  selectedSetupQuality = null;
+  setSelectedMistakes([]);
+  setSelectedSetupQuality(null);
   removeScreenshot();
-  selectedOutcome = null;
-  selectedPlan = null;
-  selectedTradeStatus = 'open';
-  editingTradeId = null;
-  entryOutcome = null;
-  entryPnl = null;
+  setSelectedOutcome(null);
+  setSelectedPlan(null);
+  setSelectedTradeStatus('open');
+  setEditingTradeId(null);
+  setEntryOutcome(null);
+  setEntryPnl(null);
   
   document.getElementById('plan-yes').classList.remove('active');
   document.getElementById('plan-no').classList.remove('active');
@@ -1401,10 +1382,9 @@ function resetForm() {
 
 // ── CLOSE TRADE ──
 // ── ADD POSITION (KADEME) ──
-let activeAddPositionId = null;
 
 function openAddPositionModal(id) {
-  activeAddPositionId = id;
+  setActiveAddPositionId(id);
   const t = trades.find(x => x.id === id);
   if (!t) return;
 
@@ -1482,7 +1462,7 @@ function confirmAddPosition() {
 
   saveData();
   document.getElementById('add-position-modal').classList.remove('open');
-  activeAddPositionId = null;
+  setActiveAddPositionId(null);
   renderTradeList();
   updateStats();
   showToast('✓ Kademe eklendi!');
@@ -1491,15 +1471,14 @@ function confirmAddPosition() {
 function closeAddPositionModal(e) {
   if (e.target === document.getElementById('add-position-modal')) {
     document.getElementById('add-position-modal').classList.remove('open');
-    activeAddPositionId = null;
+    setActiveAddPositionId(null);
   }
 }
 
 // ── PARTIAL CLOSE (KISMİ ÇIKIŞ) ──
-let activePartialCloseId = null;
 
 function openPartialCloseModal(id) {
-  activePartialCloseId = id;
+  setActivePartialCloseId(id);
   const t = trades.find(x => x.id === id);
   if (!t) return;
 
@@ -1591,7 +1570,7 @@ function confirmPartialClose() {
 
   saveData();
   document.getElementById('partial-close-modal').classList.remove('open');
-  activePartialCloseId = null;
+  setActivePartialCloseId(null);
   renderTradeList();
   updateStats();
 }
@@ -1599,14 +1578,14 @@ function confirmPartialClose() {
 function closePartialCloseModal(e) {
   if (e.target === document.getElementById('partial-close-modal')) {
     document.getElementById('partial-close-modal').classList.remove('open');
-    activePartialCloseId = null;
+    setActivePartialCloseId(null);
   }
 }
 
 function openCloseModal(id) {
   // Store ID globally FIRST - before anything else
   window.CLOSE_ID = id;
-  activeCloseId = id;
+  setActiveCloseId(id);
   cfOutcome = null;
   cfPnl = null;
   cfReview = { again: null, exit: null, plan: null };
@@ -1623,7 +1602,7 @@ function openCloseModal(id) {
   document.getElementById('close-calc-box').innerHTML = '<div class="calc-empty">Kapanış fiyatı gir → P&L ve sonuç otomatik hesaplanır</div>';
 
   // Reset mistakes
-  selectedMistakes = [];
+  setSelectedMistakes([]);
   document.querySelectorAll('#mistake-list .mistake-item').forEach(m => m.classList.remove('selected'));
 
   // Reset close screenshot
@@ -1736,7 +1715,7 @@ function closeTrade() {
 
   saveData();
   document.getElementById('modal-overlay').classList.remove('open');
-  activeCloseId = null;
+  setActiveCloseId(null);
   cfOutcome = null;
   cfPnl = null;
   renderTradeList();
@@ -1974,7 +1953,7 @@ function showDetail(id, openClose = false) {
   // Set CLOSE_ID whenever close form is shown (open trade or explicit close)
   if (t.isOpen || openClose) {
     window.CLOSE_ID = id;
-    activeCloseId = id;
+    setActiveCloseId(id);
     const idStr = String(id);
     document.getElementById('close-trade-id').value = idStr;
     document.getElementById('btn-confirm-close').dataset.closeId = idStr;
@@ -1986,7 +1965,7 @@ function showDetail(id, openClose = false) {
 function closeModal(e) {
   if (e.target === document.getElementById('modal-overlay') && e.type === 'click') {
     document.getElementById('modal-overlay').classList.remove('open');
-    activeCloseId = null;
+    setActiveCloseId(null);
   }
 }
 
@@ -1998,7 +1977,7 @@ function closeModal(e) {
   overlay.addEventListener('touchend', e => {
     if (touchStartTarget === overlay && e.target === overlay) {
       overlay.classList.remove('open');
-      activeCloseId = null;
+      setActiveCloseId(null);
     }
     touchStartTarget = null;
   });
@@ -2006,7 +1985,7 @@ function closeModal(e) {
   overlay.addEventListener('click', e => {
     if (e.target === overlay) {
       overlay.classList.remove('open');
-      activeCloseId = null;
+      setActiveCloseId(null);
     }
   });
 })();
@@ -2020,7 +1999,7 @@ function editTrade(e, id) {
   switchPage('add', document.querySelector('.tab'));
   
   // Fill form
-  editingTradeId = t.id;
+  setEditingTradeId(t.id);
   document.getElementById('f-date').value = t.date || '';
   document.getElementById('f-trade-number').value = t.tradeNumber || '';
   document.getElementById('f-entry').value = t.entry || '';
@@ -2051,13 +2030,13 @@ function editTrade(e, id) {
   if (t.planFollowed) setPlan(t.planFollowed);
   if (t.setupQuality) setSetupQuality(t.setupQuality);
   // Restore mistakes
-  selectedMistakes = t.mistakes ? [...t.mistakes] : [];
+  setSelectedMistakes(t.mistakes ? [...t.mistakes] : []);
   document.querySelectorAll('.mistake-item').forEach(m => {
     m.classList.toggle('selected', selectedMistakes.includes(m.dataset.val));
   });
   // Restore screenshot
   if (t.screenshot) {
-    screenshotData = t.screenshot;
+    setScreenshotData(t.screenshot);
     document.getElementById('screenshot-img').src = t.screenshot;
     document.getElementById('screenshot-preview').style.display = 'block';
     document.getElementById('screenshot-placeholder').style.display = 'none';
@@ -2074,13 +2053,13 @@ function editTrade(e, id) {
     recalcEntry();
     // Restore inline close review data for closed trades
     if (t.review) {
-      inlineReview = { again: t.review.again || null, exit: t.review.exit || null, plan: t.review.plan || null };
+      setInlineReviewState({ again: t.review.again || null, exit: t.review.exit || null, plan: t.review.plan || null });
       if (t.review.again) setInlineReview('again', t.review.again);
       if (t.review.exit) setInlineReview('exit', t.review.exit);
       if (t.review.plan) setInlineReview('plan', t.review.plan);
     }
     if (t.mistakes && t.mistakes.length) {
-      inlineMistakes = [...t.mistakes];
+      setInlineMistakes([...t.mistakes]);
       document.querySelectorAll('#inline-mistake-list .mistake-item').forEach(m => {
         m.classList.toggle('selected', inlineMistakes.includes(m.dataset.val));
       });
@@ -2090,7 +2069,7 @@ function editTrade(e, id) {
       if (noteEl) noteEl.value = t.closeNote;
     }
     if (t.closeScreenshot) {
-      inlineCloseScreenshotData = t.closeScreenshot;
+      setInlineCloseScreenshotData(t.closeScreenshot);
       document.getElementById('inline-close-screenshot-img').src = t.closeScreenshot;
       document.getElementById('inline-close-screenshot-preview').style.display = 'block';
       document.getElementById('inline-close-screenshot-placeholder').style.display = 'none';
@@ -2107,7 +2086,7 @@ function editTrade(e, id) {
 function deleteTrade(e, id) {
   e.stopPropagation();
   if (confirm('Bu işlemi silmek istiyor musun?')) {
-    trades = trades.filter(t => t.id !== id);
+    setTrades(trades.filter(t => t.id !== id));
     saveData(); renderTradeList(); updateStats();
     showToast('Silindi');
   }
@@ -2259,7 +2238,7 @@ function exportToExcel() {
 function resetAllData() {
   const cloudWarn = (typeof cloud !== 'undefined' && cloud.user) ? '\n\n⚠️ Bulut hesabındaki veriler de silinir — tüm cihazlardan kaybolur!' : '';
   if (confirm('Tüm işlemleri silmek istediğine emin misin? Bu işlem geri alınamaz.' + cloudWarn)) {
-    trades = [];
+    setTrades([]);
     saveData();
     // Also clear legacy localStorage
     try { localStorage.removeItem('tradelog_v3'); localStorage.removeItem('tradelog_v3_backup'); } catch(e) {}
@@ -2309,9 +2288,9 @@ function closeAnyModal() {
       el.classList.remove('open');
     }
   });
-  activeCloseId = null;
-  activeAddPositionId = null;
-  activePartialCloseId = null;
+  setActiveCloseId(null);
+  setActiveAddPositionId(null);
+  setActivePartialCloseId(null);
   window.CLOSE_ID = null;
 }
 
@@ -2791,14 +2770,14 @@ function renderReview() {
       cropModal.style.display = 'none';
       if (typeof cropperInstance !== 'undefined' && cropperInstance) {
         cropperInstance.destroy();
-        cropperInstance = null;
+        setCropperInstance(null);
       }
       closed = true;
     }
     if (closed) {
-      activeCloseId = null;
-      activeAddPositionId = null;
-      activePartialCloseId = null;
+      setActiveCloseId(null);
+      setActiveAddPositionId(null);
+      setActivePartialCloseId(null);
       window.CLOSE_ID = null;
     }
     modalOpenInHistory = false;
@@ -2823,7 +2802,3 @@ export {
 };
 // Başlatma (src/main.js çağırır):
 export { init };
-// Durum: satır içi işleyicilerin okuduğu (screenshotData, closeScreenshotData) ve
-// testlerin / konsoldan hata ayıklamanın okuduğu (trades, cloud, cropperInstance).
-// ES modülü dışa aktarımları canlı bağdır: yeniden atamalar (ör. trades = ...) okuyana yansır.
-export { trades, cloud, screenshotData, closeScreenshotData, cropperInstance };

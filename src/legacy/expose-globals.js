@@ -6,15 +6,16 @@
 //
 //  - FUNCTIONS: index.html'deki ve JS şablon dizelerindeki 144 işleyicinin çağırdığı 58 fonksiyon
 //    (plan §1.7; TR-007 hepsinin window'da fonksiyon olduğunu denetler).
-//  - STATE: salt okunur getter'lar (Object.defineProperty). Değer her okumada modüldeki
-//    canlı bağdan gelir; `trades = …` gibi yeniden atamalar anında görünür. Hiçbir satır içi
+//  - STATE: salt okunur getter'lar (Object.defineProperty). Değer her okumada src/state/store.js'teki
+//    canlı bağdan gelir; setTrades(…) gibi yeniden atamalar anında görünür. Hiçbir satır içi
 //    işleyici bu değişkenlere ATAMA yapmıyor, bu yüzden setter yok (atama sessizce yok sayılır,
-//    katı modda TypeError) — yazma gerekirse app.js'ten bir set* fonksiyonu açılmalı.
+//    katı modda TypeError) — yazma gerekirse store.js'teki set* fonksiyonu açılmalı.
 //  - window.CLOSE_ID köprü gerektirmez: kod onu zaten her yerde açıkça window.CLOSE_ID diye kullanıyor.
 //
 // Kalıcı çözüm (plan §1.7 adım 2): data-action + tek delegasyon dinleyicisi; dönüşen
 // fonksiyonlar bu listeden düşer, hedef window'da 0 ad.
 import * as app from './app.js';
+import * as store from '../state/store.js';
 
 export const FUNCTIONS = [
   'applyDraft', 'cancelCrop', 'captureScreenTo', 'checkOtherStrategy', 'clearFibButtons', 'closeAddPositionModal',
@@ -40,7 +41,8 @@ export function exposeGlobals(target = window) {
     target[name] = app[name];
   }
   for (const name of STATE) {
-    Object.defineProperty(target, name, { get: () => app[name], enumerable: true, configurable: true });
+    if (!(name in store)) throw new Error(`[legacy] ${name} store.js'te yok`);
+    Object.defineProperty(target, name, { get: () => store[name], enumerable: true, configurable: true });
   }
 }
 
