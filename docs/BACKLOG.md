@@ -42,13 +42,13 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-06 | Firebase'i npm paketine alma — compat 10.12.2 npm'den yapıldı (Kart 5); modüler API'ye geçiş A3-03 ile birlikte Aşama 3'e taşındı | MW + KV | 1,5 | A2-04 | ✅ |
 | A2-07 | SW güncelleme akışı: sürümler arası güvenli önbellek, "Yeni sürüm hazır — YENİLE" şeridi, yarım dağıtım koruması (Kart 8) | MW | 0,5 | A2-05 | ✅ |
 | A2-08 | localStorage/IndexedDB anahtar uyumluluk testi (eski veriyle açılış) | TK | 0,5 | A2-04 | 🟦 |
-| A2-09 | GitHub Actions: build + test + Pages önizleme (main'e dokunmadan) | MW | 0,5 | A2-01 | 🟦 |
+| A2-09 | GitHub Actions: build + test (dist-test) + üretim dist/ artefaktı `tradelog-dist` (önizleme; Pages'e dağıtım yok) | MW | 0,5 | A2-01 | ✅ |
 | A2-10 | Firestore/Storage kurallarını repoya ekleme (`firestore.rules`, `firebase.json`) — konsoldaki mevcut kuralla karşılaştırma | KV | 0,5 | A1-05, CEO girdisi | ⬜ |
 | A2-11 | Görsel boyut sınırı/sıkıştırma sertleştirmesi (1 MiB riskine ara önlem) | KV | 0,5 | A2-04 | ✅ |
 | A2-12 | Tam regresyon koşusu ve Aşama 2 test raporu | TK | 1 | A2-03..A2-11, A2-14..A2-19 | ⬜ |
 | A2-14 | Hesap değiştirmede veri sızıntısı (G-19 / Firebase P0) — acil düzeltme `hotfix-p0` (83a7cd3); main'e alındı 2026-12-23 (8e2fdd9, CEO onayıyla), Pages dağıtımı başarılı | KV | 1 | — | ✅ |
 | A2-15 | P&L hataları G-01/03/04/05 (acil düzeltme, main'de) + G-02 ve giriş/büyüklük değişiminde yeniden hesap (Kart 6) | MW + TK | 1,5 | — | ✅ |
-| A2-21 | Eski bozuk kayıtlar için "P&L'i yeniden hesapla" aracı (önizlemeli, onaylı) + sızan kayıt tespit önerisi | MW + KV | 1 | A2-15 | 🟦 |
+| A2-21 | "P&L'i yeniden hesapla" aracı: önizlemeli, yalnızca onayla ve yalnızca pnl/outcome; G-03 adayları yalnızca listelenir; uygulamadan önce otomatik JSON yedek (varsayılan açık) (Kart 10) | MW | 1 | A2-15 | ✅ |
 | A2-16 | Yerel görsel orijinalinin bulut küçültmesiyle ezilmesi (G-17) — düzeltildi; yeni anahtar `tradelog_fit_{uid}` (Kart 6) | KV | 0,5 | A2-04 | ✅ |
 | A2-17 | XSS (G-13), bozuk `tradelog_v3` ile açılmama (G-15), IndexedDB boşken eski veri dönmesi (G-14) — düzeltildi (Kart 6) | MW | 1 | A2-04 | ✅ |
 | A2-18 | Firestore kalıcı önbellek (compat enablePersistence, tek sekme; hesaplar arası temizlik; yeni anahtar `tradelog_fscache_owner`) — sahte bulutta ikinci açılış okuması 20→0; gerçek Firestore'da tasarruf [Doğrulanamadı]; cihazda +250-325 MB [Tahmin] (Kart 7a) | KV | 1 | A2-06 | ✅ |
@@ -63,7 +63,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A2-29 | SheetJS 0.18.5 bilinen açıklar (CVE-2023-30533, CVE-2024-22363; uygulama yalnızca yazıyor, risk düşük): resmi tarball ile yükseltme kararı — cdn.sheetjs.com bu ortamdan erişilemiyor | MW + CEO | 0,5 | A2-05 | ⬜ |
 | A2-30 | Ürün kararı gerekli: kısmi çıkışlı işlemde giriş fiyatı düzenlenince eski kısmi P&L'ler eski girişe göre kalıyor | CEO | — | — | ⬜ |
 | A2-31 | Görselleri Firestore belgesinden çıkarma (Storage) ya da `u` alanına göre artımlı çekme (silme için mezar taşı alanı = veri yapısı eklemesi) — kalıcı maliyet çözümü; CEO kararı + kural 2/3 | KV + CEO | 2 | A2-18 | ⬜ |
-| A2-32 | manifest ikonlarında "any maskable" ayrımı (G-23 kalanı) — ayrı maskable ikon | MW | 0,25 | A2-19 | 🟦 |
+| A2-32 | manifest ikonlarında "any maskable" ayrımı (G-23 kalanı) — ayrı maskable ikon | MW | 0,25 | A2-19 | ✅ |
 | A2-13 | Aşama 2 raporu, CEO onayı | Patron | 0,25 | A2-12, A2-14..A2-19 | ⬜ |
 
 ## Aşama 3 — Capacitor ve Android
