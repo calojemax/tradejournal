@@ -197,3 +197,77 @@ test.describe('A2-24 çevrimdışıyken yapılacak iş yoksa durum "✓ Senkroni
     expect(Object.keys(await dumpCloud(page, UID))).toHaveLength(5);
   });
 });
+
+// ── G-13: XSS ──
+test.describe('G-13 kullanıcı kaynaklı alanlar kaçışlı basılır', () => {
+  // Her alan için ayrı bir yük; çalışırsa window.__xss'e alan adını ekler.
+  const P = k => `<img src=x onerror="(window.__xss=window.__xss||[]).push('${k}')">`;
+  const A = k => `x" onerror="(window.__xss=window.__xss||[]).push('${k}')`; // öznitelikten kaçış
+  const EVIL_CLOSED = {
+    ...F1[2], id: 1700000999001, symbol: 'EVL' + P('symbol'), note: 'not ' + P('note'), closeNote: P('closeNote'),
+    timeframe: P('timeframe'), tradeNumber: P('tradeNumber'), setupQuality: P('setupQuality'), emotion: P('emotion'),
+    strategies: [P('strategy'), 'Diğer: ' + P('other')], mistakes: [P('mistake')], rr: P('rr'),
+    exitDate: P('exitDate'), date: '2026-12-20', time: P('time'), outcome: 'loss', pnl: -10,
+    review: { again: P('again'), exit: 'right', plan: 'yes' },
+    partialExits: [{ price: P('pcPrice'), size: 10, date: '2026-12-20', pnl: -1, note: P('pcNote') }],
+    entries: [{ price: 100, size: 5, date: P('entryDate') }, { price: 101, size: 5, date: '2026-12-20' }],
+    screenshot: A('screenshot'), closeScreenshot: A('closeScreenshot'),
+  };
+  const EVIL_OPEN = {
+    ...F1[0], id: 1700000999002, symbol: 'OPN' + P('symbol2'), entry: P('entry'), direction: 'long',
+    strategy: P('legacyStrategy'), strategies: undefined,
+  };
+  const EVIL_LEGACY = { ...F2[0], id: 1700000999003, symbol: 'LEG', strategy: P('analyticsStrategy'), outcome: 'win' };
+
+  test('Journal, detay, kısmi çıkış/kademe özeti, Analiz ve Review: hiçbir yük çalışmaz, metin aynen görünür', async ({ page, errors }) => {
+    await openApp(page, { idb: [EVIL_OPEN, EVIL_CLOSED, EVIL_LEGACY] });
+    await gotoTab(page, 'Journal');
+    const evl = page.locator('#trade-list .trade-card').nth(1);
+    await expect(evl.locator('.card-symbol')).toContainText('EVL<img src=x onerror=');
+    await expect(evl.locator('.card-note')).toContainText('not <img');
+    // Detay modalı
+    await evl.click();
+    await expect(page.locator('#modal-overlay')).toHaveClass(/open/);
+    await expect(page.locator('#modal-body')).toContainText('<img src=x onerror="(window.__xss');
+    await expect(page.locator('#modal-body img')).toHaveCount(2); // yalnızca iki görsel (giriş, kapanış)
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => document.getElementById('modal-overlay').classList.remove('open'));
+    // Açık işlem: kademe ve kısmi çıkış özetleri
+    await card(page, 'OPN').locator('button.btn-close-trade', { hasText: 'KADEME' }).click();
+    await expect(page.locator('#add-position-summary')).toContainText('<img');
+    await page.evaluate(() => document.getElementById('add-position-modal').classList.remove('open'));
+    await card(page, 'OPN').locator('button.btn-close-trade', { hasText: 'KISMİ ÇIKIŞ' }).click();
+    await expect(page.locator('#partial-close-summary')).toContainText('<img');
+    await page.evaluate(() => document.getElementById('partial-close-modal').classList.remove('open'));
+    // Analiz ve Review
+    await gotoTab(page, 'Analiz');
+    await expect(page.locator('#symbol-breakdown')).toContainText('EVL<img');
+    await expect(page.locator('#strategy-breakdown')).toContainText('<img');
+    await expect(page.locator('#emotion-breakdown')).toContainText('<img');
+    await gotoTab(page, 'Review');
+    await page.click('.filter-chip[data-period="all"]');
+    await expect(page.locator('#page-review')).toContainText('En Sık Yapılan Hata');
+    await expect(page.locator('#page-review')).toContainText('<img');
+    expect(await page.evaluate(() => window.__xss || [])).toEqual([]);
+    expect(errors.page).toEqual([]);
+  });
+
+  test('id dizesiyle gelen yük kart onclick içinde çalışmaz; kart yine açılır', async ({ page }) => {
+    const id = "1);(window.__xss=window.__xss||[]).push('id');(1";
+    await openApp(page, { idb: [{ ...F1[2], id, symbol: 'IDX' }] });
+    await gotoTab(page, 'Journal');
+    await card(page, 'IDX').click();
+    await expect(page.locator('#modal-overlay')).toHaveClass(/open/);
+    await expect(page.locator('#modal-title')).toContainText('IDX');
+    expect(await page.evaluate(() => window.__xss || [])).toEqual([]);
+  });
+
+  test('görünüm aynı: F1 kart ve detay HTML\'i değişmez (özel karaktersiz veri)', async ({ page }) => {
+    await openApp(page, { idb: F1 });
+    await gotoTab(page, 'Journal');
+    const html = await page.locator('#trade-list').innerHTML();
+    expect(html).toMatchSnapshot('f1-journal.html');
+    await card(page, 'ETH').click();
+    expect(await page.locator('#modal-body').innerHTML()).toMatchSnapshot('f1-eth-detay.html');
+  });
+});

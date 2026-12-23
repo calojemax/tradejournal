@@ -12,6 +12,7 @@ import { SYMBOL_PRESETS, onMarketChange } from './symbols.js';
 import { setSelectedStrategies } from './strategy.js';
 import { setTradeStatus, recalcEntry, setDir, setSetupQuality, setPlan, recalc } from './entry-form.js';
 import { setInlineReview } from './inline-review.js';
+import { escapeHtml as esc } from '../../lib/escape.js';
 
 export function showDetail(id, openClose = false) {
   if (openClose) window.CLOSE_ID = id;
@@ -38,17 +39,17 @@ export function showDetail(id, openClose = false) {
 
   // Status chips row: LONG · AÇIK · #1 · H4
   const chips = [
-    `<span class="${dirCls}" style="font-weight:800">${t.direction.toUpperCase()}</span>`,
-    `<span class="${outcomeCls}" style="font-weight:800">${outcomeLbl}</span>`,
-    t.tradeNumber ? `<span style="color:var(--muted)">#${t.tradeNumber}</span>` : null,
-    t.timeframe ? `<span style="color:var(--muted)">${t.timeframe}</span>` : null,
+    `<span class="${dirCls}" style="font-weight:800">${esc(t.direction.toUpperCase())}</span>`,
+    `<span class="${outcomeCls}" style="font-weight:800">${esc(outcomeLbl)}</span>`,
+    t.tradeNumber ? `<span style="color:var(--muted)">#${esc(t.tradeNumber)}</span>` : null,
+    t.timeframe ? `<span style="color:var(--muted)">${esc(t.timeframe)}</span>` : null,
   ].filter(Boolean);
   groups.push({ type: 'chips', content: chips.join(' <span style="color:var(--border)">·</span> ') });
 
   // Poz + R:R pair
   const pair1 = [];
-  if (t.posSize) pair1.push({ k: 'Poz', v: `$${t.posSize.toLocaleString()}` });
-  if (t.rr) pair1.push({ k: 'R:R', v: `1 : ${t.rr}` });
+  if (t.posSize) pair1.push({ k: 'Poz', v: `$${esc(t.posSize.toLocaleString())}` });
+  if (t.rr) pair1.push({ k: 'R:R', v: `1 : ${esc(t.rr)}` });
   if (pair1.length) groups.push({ type: 'row', fields: pair1 });
 
   // Risk + Hedef pair
@@ -66,42 +67,42 @@ export function showDetail(id, openClose = false) {
   const priceFields = [];
   if (t.entry) {
     const entryDisp = t.entries && t.entries.length > 1
-      ? `${t.entry} <span style="color:var(--muted);font-size:10px">(${t.entries.length}×)</span>`
-      : String(t.entry);
+      ? `${esc(t.entry)} <span style="color:var(--muted);font-size:10px">(${t.entries.length}×)</span>`
+      : esc(t.entry);
     priceFields.push({ k: 'Giriş', v: entryDisp });
   }
-  if (t.sl) priceFields.push({ k: 'SL', v: String(t.sl) });
-  if (t.tp) priceFields.push({ k: 'TP', v: String(t.tp) });
+  if (t.sl) priceFields.push({ k: 'SL', v: esc(t.sl) });
+  if (t.tp) priceFields.push({ k: 'TP', v: esc(t.tp) });
   if (priceFields.length) groups.push({ type: 'row', fields: priceFields });
 
   // Exit info (closed)
   const exitFields = [];
-  if (t.exitPrice) exitFields.push({ k: 'Çıkış', v: String(t.exitPrice) });
-  if (t.exitDate || t.exitTime) exitFields.push({ k: 'Çıkış T.', v: t.exitDate || t.exitTime });
+  if (t.exitPrice) exitFields.push({ k: 'Çıkış', v: esc(t.exitPrice) });
+  if (t.exitDate || t.exitTime) exitFields.push({ k: 'Çıkış T.', v: esc(t.exitDate || t.exitTime) });
   if (exitFields.length) groups.push({ type: 'row', fields: exitFields });
 
   // Setup + Plan + Duygu
   const meta = [];
-  if (t.setupQuality) meta.push({ k: 'Setup', v: t.setupQuality });
+  if (t.setupQuality) meta.push({ k: 'Setup', v: esc(t.setupQuality) });
   if (t.planFollowed) meta.push({ k: 'Plan', v: t.planFollowed === 'yes' ? '✓ Dahili' : '✗ Plansız' });
-  if (t.emotion) meta.push({ k: 'Duygu', v: t.emotion });
+  if (t.emotion) meta.push({ k: 'Duygu', v: esc(t.emotion) });
   if (meta.length) groups.push({ type: 'row', fields: meta });
 
   // Strateji (full)
-  if (stratsArr.length) groups.push({ type: 'full', k: 'Strateji', v: stratsArr.join(' + ') });
+  if (stratsArr.length) groups.push({ type: 'full', k: 'Strateji', v: esc(stratsArr.join(' + ')) });
 
   // Not (full)
-  if (t.note) groups.push({ type: 'full', k: 'Giriş Notu', v: t.note });
+  if (t.note) groups.push({ type: 'full', k: 'Giriş Notu', v: esc(t.note) });
 
   // Kademe / Kısmi çıkış detayları
   if (t.entries && t.entries.length > 1) {
     groups.push({ type: 'sep', label: '── Kademeler', color: 'var(--accent)' });
-    t.entries.forEach((e, i) => groups.push({ type: 'full', k: `Kademe ${i+1}`, v: `${e.price}  ·  $${e.size?.toLocaleString()}  ·  ${e.date}` }));
+    t.entries.forEach((e, i) => groups.push({ type: 'full', k: `Kademe ${i+1}`, v: `${esc(e.price)}  ·  $${esc(e.size?.toLocaleString())}  ·  ${esc(e.date)}` }));
   }
   if (t.partialExits && t.partialExits.length > 0) {
     groups.push({ type: 'sep', label: '── Kısmi Çıkışlar', color: 'var(--accent)' });
     t.partialExits.forEach((p, i) => {
-      groups.push({ type: 'full', k: `Kısmi ${i+1}`, v: `${p.price}  ·  $${p.size?.toLocaleString()}  ·  <span class="${p.pnl>=0?'pos':'neg'}">${p.pnl>=0?'+':''}$${p.pnl.toFixed(2)}</span>${p.note?' · '+p.note:''}` });
+      groups.push({ type: 'full', k: `Kısmi ${i+1}`, v: `${esc(p.price)}  ·  $${esc(p.size?.toLocaleString())}  ·  <span class="${p.pnl>=0?'pos':'neg'}">${p.pnl>=0?'+':''}$${p.pnl.toFixed(2)}</span>${p.note?' · '+esc(p.note):''}` });
     });
     const totalRealized = t.partialExits.reduce((s,p)=>s+p.pnl, 0);
     groups.push({ type: 'row', fields: [{ k: 'Toplam Realize', v: `${totalRealized>=0?'+':''}$${totalRealized.toFixed(2)}`, cls: totalRealized >= 0 ? 'pos' : 'neg' }] });
@@ -109,14 +110,14 @@ export function showDetail(id, openClose = false) {
   // Review + mistakes
   if (!t.isOpen && t.review && (t.review.again || t.review.exit || t.review.plan || t.closeNote)) {
     groups.push({ type: 'sep', label: '── Kapanış Değerlendirmesi', color: 'var(--accent)' });
-    if (t.review.again) groups.push({ type: 'full', k: 'Tekrar alır mıydın?', v: rAgain[t.review.again]||t.review.again });
-    if (t.review.exit) groups.push({ type: 'full', k: 'Çıkış zamanlaması', v: rExit[t.review.exit]||t.review.exit });
-    if (t.review.plan) groups.push({ type: 'full', k: 'Plan uyumu (çıkış)', v: rPlan[t.review.plan]||t.review.plan });
-    if (t.closeNote) groups.push({ type: 'full', k: 'Kapanış Notu', v: t.closeNote });
+    if (t.review.again) groups.push({ type: 'full', k: 'Tekrar alır mıydın?', v: esc(rAgain[t.review.again]||t.review.again) });
+    if (t.review.exit) groups.push({ type: 'full', k: 'Çıkış zamanlaması', v: esc(rExit[t.review.exit]||t.review.exit) });
+    if (t.review.plan) groups.push({ type: 'full', k: 'Plan uyumu (çıkış)', v: esc(rPlan[t.review.plan]||t.review.plan) });
+    if (t.closeNote) groups.push({ type: 'full', k: 'Kapanış Notu', v: esc(t.closeNote) });
   }
   if (!t.isOpen && t.mistakes && t.mistakes.length > 0) {
     groups.push({ type: 'sep', label: '── Hatalar', color: 'var(--red)' });
-    groups.push({ type: 'full', k: 'Yapılan Hatalar', v: t.mistakes.join(', ') });
+    groups.push({ type: 'full', k: 'Yapılan Hatalar', v: esc(t.mistakes.join(', ')) });
   }
 
   document.getElementById('modal-title').textContent = `${t.symbol}${t.market ? ' · ' + t.market : ''} — ${t.date}`;
@@ -145,8 +146,8 @@ export function showDetail(id, openClose = false) {
 
   if (t.screenshot || t.closeScreenshot) {
     bodyHtml += `<div style="margin-top:14px"><div class="section-sep" style="color:var(--muted);margin-bottom:8px">── Görseller</div>`;
-    if (t.screenshot) bodyHtml += `<div style="margin-bottom:8px"><div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.8px">Giriş</div><img src="${t.screenshot}" style="width:100%;border-radius:10px;border:1px solid var(--border)" alt="Giriş Screenshot"></div>`;
-    if (t.closeScreenshot) bodyHtml += `<div><div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.8px">Kapanış</div><img src="${t.closeScreenshot}" style="width:100%;border-radius:10px;border:1px solid var(--border)" alt="Kapanış Screenshot"></div>`;
+    if (t.screenshot) bodyHtml += `<div style="margin-bottom:8px"><div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.8px">Giriş</div><img src="${esc(t.screenshot)}" style="width:100%;border-radius:10px;border:1px solid var(--border)" alt="Giriş Screenshot"></div>`;
+    if (t.closeScreenshot) bodyHtml += `<div><div style="font-size:10px;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.8px">Kapanış</div><img src="${esc(t.closeScreenshot)}" style="width:100%;border-radius:10px;border:1px solid var(--border)" alt="Kapanış Screenshot"></div>`;
     bodyHtml += `</div>`;
   }
 

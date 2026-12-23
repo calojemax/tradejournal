@@ -9,6 +9,7 @@ import { showToast } from '../../ui/toast.js';
 import { saveData } from '../../storage/persist.js';
 import { updateStats } from '../analytics/stats.js';
 import { renderTradeList } from './list.js';
+import { escapeHtml as esc } from '../../lib/escape.js';
 
 // ── CLOSE TRADE ──
 // ── ADD POSITION (KADEME) ──
@@ -24,7 +25,7 @@ export function openAddPositionModal(id) {
   const avgEntry = t.entry; // already computed
 
   document.getElementById('add-position-summary').innerHTML =
-    `Ort. Giriş: <span style="color:var(--accent)">${avgEntry}</span>  ·  Toplam Poz: <span style="color:var(--accent)">$${totalSize.toLocaleString()}</span>  ·  Kademeler: <span style="color:var(--accent)">${entries.length}×</span>`;
+    `Ort. Giriş: <span style="color:var(--accent)">${esc(avgEntry)}</span>  ·  Toplam Poz: <span style="color:var(--accent)">$${esc(totalSize.toLocaleString())}</span>  ·  Kademeler: <span style="color:var(--accent)">${entries.length}×</span>`;
 
   document.getElementById('ap-price').value = '';
   document.getElementById('ap-size').value = '';
@@ -119,7 +120,7 @@ export function openPartialCloseModal(id) {
   const realizedPnl = partials.reduce((s, p) => s + (p.pnl || 0), 0);
 
   document.getElementById('partial-close-summary').innerHTML =
-    `Ort. Giriş: <span style="color:var(--accent)">${t.entry}</span>  ·  Kalan Poz: <span style="color:var(--accent)">$${remainingSize.toLocaleString()}</span>` +
+    `Ort. Giriş: <span style="color:var(--accent)">${esc(t.entry)}</span>  ·  Kalan Poz: <span style="color:var(--accent)">$${esc(remainingSize.toLocaleString())}</span>` +
     (partials.length ? `<br>Önceki çıkışlar: <span style="color:var(--green)">${partials.length}× · Realize: ${realizedPnl >= 0 ? '+' : ''}$${realizedPnl.toFixed(2)}</span>` : '');
 
   document.getElementById('pc-price').value = '';
