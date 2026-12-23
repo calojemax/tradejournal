@@ -1,10 +1,11 @@
-// TR-270…TR-278 (Kart 10 — A2-21): "P&L'i yeniden hesapla" aracı.
+// TR-270…TR-280 (Kart 10 — A2-21): "P&L'i yeniden hesapla" aracı.
 // Bağlam: docs/raporlar/acil-duzeltme-p0.md "Eski kayıtlar için öneri" — G-01, G-04, G-05 tam kurtarılabilir,
 // G-03 otomatik kurtarılamaz (yalnızca listelenir). Araç onaysız hiçbir kaydı değiştirmez; onaylanırsa
 // YALNIZCA pnl ve outcome yazılır (saveData → IndexedDB + bulut push).
 // Ayrıca ortak saf formül (src/lib/pnl.js) eski recalcClose/recalcEntry satırlarının kopyasıyla karşılaştırılır:
 // mevcut davranışın değişmediğini pnl.spec / ekleme-hesap / pozisyon testleri UI üzerinden, TR-278 de
 // doğrudan formül düzeyinde kanıtlar.
+import fs from 'node:fs';
 import { test, expect } from '../helpers/fixtures.mjs';
 import { openApp, getTrades, readIDB, pollIDB, expectToast, loadFixture } from '../helpers/app.mjs';
 import { signInViaUi, openSyncMenu, dumpCloud, settleCloud, USER_A } from '../helpers/cloud.mjs';
@@ -234,6 +235,45 @@ test('TR-276 düzeltme normal senkron yoluyla buluta gider (taklit bulut; yalnı
   expect(cloudAfter.outcome).toBe('win');
   const okDoc = JSON.parse((await dumpCloud(page, USER_A.uid))[String(OK[0].id)].data);
   expect(okDoc.pnl).toBe(50);
+});
+
+test('TR-279 "Önce yedek indir" varsayılan işaretli: uygulamadan önce yedek iner, yedekte ESKİ değerler; sonra kayıtlar güncellenir', async ({ page }) => {
+  await openApp(page, { idb: ALL });
+  await openTool(page);
+  await expect(page.locator('#pnl-repair-backup')).toBeChecked();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#pnl-repair-apply-all')]);
+  expect(dl.suggestedFilename()).toMatch(/^tradelog-yedek-\d{4}-\d{2}-\d{2}\.json$/);
+  const backup = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+  expect(backup).toEqual(ALL); // düzeltmeden önceki hal, eksiksiz
+  expect(byId(backup, G01.id)).toMatchObject({ pnl: 120, outcome: 'win' });
+  expect(byId(backup, G05.id)).toMatchObject({ pnl: 50, outcome: 'win' });
+  await expectToast(page, `✓ ${BROKEN.length} kayıt düzeltildi`);
+  const idb = await pollIDB(page, d => d && byId(d, G01.id).pnl === 160, 'IndexedDB düzeltilmiş');
+  expect(byId(idb, G05.id)).toMatchObject({ pnl: -50, outcome: 'loss' });
+});
+
+test('TR-280 "Önce yedek indir" kaldırılınca yedek inmez; düzeltme yine yapılır', async ({ page }) => {
+  await openApp(page, { idb: ALL });
+  const downloads = [];
+  page.on('download', d => downloads.push(d));
+  await openTool(page);
+  await page.locator('#pnl-repair-backup').uncheck();
+  await page.click('#pnl-repair-apply-all');
+  await expectToast(page, `✓ ${BROKEN.length} kayıt düzeltildi`);
+  await pollIDB(page, d => d && byId(d, G01.id).pnl === 160, 'IndexedDB düzeltilmiş');
+  await page.waitForTimeout(500);
+  expect(downloads).toHaveLength(0);
+});
+
+test('TR-280b iptal edilince yedek de inmez', async ({ page }) => {
+  await openApp(page, { idb: ALL });
+  const downloads = [];
+  page.on('download', d => downloads.push(d));
+  await openTool(page);
+  await page.click('#pnl-repair-cancel');
+  await page.waitForTimeout(300);
+  expect(downloads).toHaveLength(0);
+  expect(await getTrades(page)).toEqual(ALL);
 });
 
 // ── Saf fonksiyonlar (tarayıcısız) ──

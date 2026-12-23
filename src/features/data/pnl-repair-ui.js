@@ -5,6 +5,8 @@
 // da "Tümünü düzelt" derse değişir ve yalnızca pnl + outcome alanları yazılır; sonra normal saveData()
 // (IndexedDB + bulut push) yolu. İptal / Kapat / arka plana tıklama → hiçbir şey değişmez.
 // G-03 adayları ayrı bir "Elle kontrol edin" listesinde gösterilir; seçilemez, değiştirilmez.
+// Geri alma yok (CEO kararı): "Önce yedek indir" kutusu varsayılan işaretli; işaretliyse düzeltmeden HEMEN ÖNCE
+// mevcut downloadJsonBackup() ile tam JSON yedeği (eski değerlerle) iner. Kullanıcı kutuyu kaldırabilir.
 import { trades } from '../../state/store.js';
 import { showToast } from '../../ui/toast.js';
 import { saveData } from '../../storage/persist.js';
@@ -12,6 +14,7 @@ import { updateStats } from '../analytics/stats.js';
 import { renderTradeList } from '../trades/list.js';
 import { escapeHtml as esc } from '../../lib/escape.js';
 import { scanPnlRepairs, applyPnlRepairs } from './pnl-repair.js';
+import { downloadJsonBackup } from '../export/json-backup.js';
 
 const MODAL_ID = 'pnl-repair-modal';
 const money = v => (typeof v === 'number' ? `${v >= 0 ? '+' : '−'}$${Math.abs(v).toFixed(2)}` : '—');
@@ -78,6 +81,8 @@ export function openPnlRepair() {
       + `<div id="pnl-repair-manual">${manual.map(manualRow).join('')}</div>`;
   }
   if (fixes.length) {
+    html += '<label style="display:flex;gap:8px;align-items:center;margin-top:14px;font-size:12px;cursor:pointer">'
+      + '<input type="checkbox" id="pnl-repair-backup" checked> Önce yedek indir (JSON, düzeltmeden önceki değerlerle)</label>';
     html += `<button ${BTN} id="pnl-repair-apply-selected">SEÇİLENLERİ DÜZELT</button>`
       + `<button ${BTN} id="pnl-repair-apply-all">TÜMÜNÜ DÜZELT (${fixes.length})</button>`
       + `<button ${BTN_GHOST} id="pnl-repair-cancel">İPTAL</button>`;
@@ -100,6 +105,8 @@ export function openPnlRepair() {
 }
 
 function apply(ids) {
+  const backup = document.getElementById('pnl-repair-backup');
+  if (backup && backup.checked) downloadJsonBackup(); // trades o an seri hale getirilir → yedekte eski değerler
   const applied = applyPnlRepairs(trades, ids);
   closePnlRepair();
   if (!applied.length) { showToast('Düzeltilecek kayıt bulunamadı'); return; }

@@ -9,7 +9,7 @@ Dal: `app-store` (doğrudan). Push yapılmadı. `main` ve `docs/BACKLOG.md` değ
 | `bd4bfff` | A2-09: `test.yml`'de üretim `dist/` → `tradelog-dist` artefaktı (14 gün) |
 | (bu rapor) | `docs/raporlar/asama2-kart10-araclar.md` |
 
-**Sonuç:** `CI=1 PORT=4251 npm test` üst üste 3 kez yeşil: **128/128** (119 eski + 9 yeni). Derleme uyarısız, `check:dist` iki klasörde de geçiyor.
+**Sonuç:** `CI=1 PORT=4251 npm test` üst üste 3 kez yeşil: **128/128** (119 eski + 9 yeni). Ek ("Önce yedek indir") sonrası: **131/131** (+3), 3 kez yeşil. Derleme uyarısız, `check:dist` iki klasörde de geçiyor.
 
 ---
 
@@ -20,7 +20,7 @@ Dal: `app-store` (doğrudan). Push yapılmadı. `main` ve `docs/BACKLOG.md` değ
 - **Yalnızca onaylanan kayıtlar, yalnızca iki alan.** CEO "Seçilenleri düzelt" ya da "Tümünü düzelt" derse, yalnızca o kayıtların `pnl` ve `outcome` alanları yazılır. Başka alan eklenmez, silinmez, yeniden adlandırılmaz; anahtar kümesi aynı kalır (TR-271, TR-272, TR-277).
 - **Normal kayıt yolu.** Düzeltme `saveData()` ile IndexedDB'ye yazılır ve girişliyse normal senkronla (`requestCloudPush`) o hesabın bulutuna gider; değişen kayıtlar tek tek normal push ile güncellenir, toplu işlem yok (TR-276, taklit bulut). Bu, CEO'nun kayıtları elle düzenleyip kaydetmesiyle aynı yoldur.
 - **G-03 adaylarına dokunulmaz.** "Elle kontrol edin" listesinde gösterilir, seçilemez.
-- **Geri alma:** Araç geri alma düğmesi sunmuyor. Önerilen: düzeltmeden önce aynı menüden "⬇ JSON yedek indir". Önizleme eski değerleri de gösterir.
+- **Geri alma yerine otomatik yedek (CEO eki):** Onay penceresinde "Önce yedek indir" kutusu varsayılan işaretli. İşaretliyse "Seçilenleri/Tümünü düzelt" tıklanınca, düzeltmeden HEMEN ÖNCE mevcut `downloadJsonBackup()` ile tam JSON yedeği iner (düzeltme öncesi değerlerle). Bu yedek aynı menüdeki "⬆ Yedekten geri yükle" ile geri yüklenerek eski değerlere dönülebilir. Kullanıcı kutuyu kaldırabilir; o zaman yedek inmez (TR-279, TR-280).
 - Canlı site, mevcut TWA ve `main` bu karttan etkilenmez (yalnızca `app-store`).
 
 ## 1. A2-21 — "P&L'i yeniden hesapla"
@@ -47,12 +47,12 @@ Notlar:
 
 ### Arayüz
 - `index.html` `#sync-menu`'ye "🧮 P&L'i yeniden hesapla" (`#pnl-repair-btn`) eklendi. Hem girişli menüde hem girişsiz "⇅ YEDEK" menüsünde görünür. `openPnlRepair` `expose-globals` FUNCTIONS listesine eklendi (TR-007).
-- Pencere dinamik oluşturulur (`#pnl-repair-modal`, mevcut `.modal-overlay` stili). Bütün alanlar `escapeHtml`'den geçer. Satır başına seçim kutusu (varsayılan seçili), "SEÇİLENLERİ DÜZELT", "TÜMÜNÜ DÜZELT (n)", "İPTAL". Aday yoksa "Düzeltilecek kayıt bulunamadı" ve yalnızca "KAPAT".
+- Pencere dinamik oluşturulur (`#pnl-repair-modal`, mevcut `.modal-overlay` stili). Bütün alanlar `escapeHtml`'den geçer. Satır başına seçim kutusu (varsayılan seçili), "Önce yedek indir" kutusu (varsayılan işaretli), "SEÇİLENLERİ DÜZELT", "TÜMÜNÜ DÜZELT (n)", "İPTAL". Aday yoksa "Düzeltilecek kayıt bulunamadı" ve yalnızca "KAPAT".
 
 ### Testler (`tests/regression/pnl-yeniden-hesap.spec.mjs`, TEST-LISTESI §4.5)
-TR-270 önizleme (4 bozuk + 1 G-03 + 12 doğru kayıt) · TR-271 tümünü düzelt (yalnızca pnl/outcome; diğer kayıtlar `toEqual`) · TR-272 tek tek · TR-273 iptal/arka plan · TR-274 aday yok · TR-275 yalnızca G-03 · TR-276 taklit bulut push · TR-277 saf tarama/uygulama · TR-278 formül ızgarası.
+TR-270 önizleme (4 bozuk + 1 G-03 + 12 doğru kayıt) · TR-271 tümünü düzelt (yalnızca pnl/outcome; diğer kayıtlar `toEqual`) · TR-272 tek tek · TR-273 iptal/arka plan · TR-274 aday yok · TR-275 yalnızca G-03 · TR-276 taklit bulut push · TR-277 saf tarama/uygulama · TR-278 formül ızgarası · TR-279 yedek işaretli → önce yedek (eski değerler), sonra güncelleme · TR-280/280b yedek kaldırıldı ya da iptal → yedek inmez.
 
-TR numaraları: TR-240…254 TEST-LISTESI'nde başka vakalara ayrılmış olduğu için TR-270…278 kullanıldı.
+TR numaraları (TR-270…280): TR-240…254 TEST-LISTESI'nde başka vakalara ayrılmış olduğu için TR-270…278 kullanıldı.
 
 ## 2. A2-32 — Maskable ikonlar
 
@@ -67,6 +67,6 @@ TR numaraları: TR-240…254 TEST-LISTESI'nde başka vakalara ayrılmış olduğ
 `.github/workflows/test.yml`: `check:dist` adımından sonra `actions/upload-artifact@v4` ile `dist/` (üretim, gerçek Firebase SDK'lı; `dist-test` değil) → `tradelog-dist`, `retention-days: 14`, `if-no-files-found: error`. Testlerden önce yüklenir, böylece testler kırmızı olsa da önizleme alınabilir. Yollar göreli (`base: './'`), herhangi bir statik sunucuda açılır. Pages'e dağıtım yok. [Doğrulanamadı: GitHub Actions'ta koşulmadı; push yapılmadı. YAML ayrıştırması yerelde geçti.]
 
 ## Kalan / açık
-- Araç için geri alma yok (JSON yedek önerilir).
+- Araçta ayrı bir geri alma düğmesi yok; geri dönüş, varsayılan olarak inen JSON yedeğinin geri yüklenmesiyle.
 - G-03 adayları ve "bilinen iz dışı" farklar elle kontrol ister.
 - Maskable ikonun gerçek Android başlatıcılarındaki görünümü elle kontrol edilmeli.

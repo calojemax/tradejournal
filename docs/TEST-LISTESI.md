@@ -428,6 +428,8 @@ Araç: veri menüsü → "🧮 P&L'i yeniden hesapla". Dosya: `tests/regression/
 | TR-276 | Girişli kullanıcı (taklit bulut) | Düzeltme normal saveData/push yoluyla buluta gider; bulut belgesinde yalnızca `pnl`/`outcome` (ve senkron damgası `_u`) farklı | P1 | PW-mock |
 | TR-277 | Saf tarama/uygulama | Tarama hiçbir şeyi değiştirmez; uygulama yalnızca onaylanan kimliğe ve yalnızca `pnl`/`outcome`'a yazar; idempotent | P0 | PW (node) |
 | TR-278 | Ortak formül (`src/lib/pnl.js`) | Eski `recalcClose`/`recalcEntry` satırlarının kopyasıyla 2.000+ girdilik ızgarada birebir aynı (eşik değerleri dahil) | P0 | PW (node) |
+| TR-279 | "Önce yedek indir" işaretli (varsayılan) | Uygula → önce `downloadJsonBackup` yedeği iner; yedek düzeltme öncesi hal (ESKİ pnl/outcome); sonra kayıtlar güncellenir | P0 | PW |
+| TR-280 | "Önce yedek indir" kaldırıldı / iptal | Kutu kaldırılıp uygulanınca yedek inmez, düzeltme yapılır; iptalde ne yedek iner ne kayıt değişir (TR-280b) | P1 | PW |
 
 ---
 
