@@ -314,7 +314,7 @@ Son güncelleme: 2026-12-21 · Hazırlayan: TK (Test ve Kalite) · BACKLOG: A1-0
 
 | ID | Alan | Senaryo | Adımlar (kısa) | Beklenen sonuç | Öncelik | Otomasyon | Referans |
 |---|---|---|---|---|---|---|---|
-| TR-230 | PWA | Manifest geçerliliği | `manifest.json`'u ve ikonları getir | name, short_name, display=standalone, theme_color var. 5 ikonun hepsi 200 döner. **[G-23]** `start_url`/`scope` = "/" proje yoluyla (`/tradejournal/`) uyumsuz; `screenshots/screen1.png` 404 | P1 | PW (kısmen `test.fail`) | manifest.json |
+| TR-230 | PWA | Manifest geçerliliği | `manifest.json`'u ve ikonları getir | name, short_name, display=standalone, theme_color var. 7 ikonun hepsi 200 döner; Kart 10 (A2-32): 5 "any" + 2 "maskable" (192, 512) ayrı girdi, birleşik "any maskable" yok; maskable ikonda simge ortadaki %80'de, dışı düz siyah; eski 5 ikon dosyası bayt bayt aynı (SHA-256). **[G-23]** `start_url`/`scope` = "/" proje yoluyla (`/tradejournal/`) uyumsuz; `screenshots/screen1.png` 404 | P1 | PW (kısmen `test.fail`) | manifest.json |
 | TR-231 | PWA | Android Chrome'dan kurulum | "Uygulamayı yükle" → ana ekrandan aç | Standalone açılır, doğru ikon ve splash görünür, `/tradejournal/` yüklenir (404 olmamalı) | P1 | mobil-elle | manifest.json |
 | TR-232 | PWA | iOS "Ana Ekrana Ekle" | Safari → Paylaş → Ana Ekrana Ekle | apple-touch-icon görünür, standalone ve siyah-yarı saydam durum çubuğu | P1 | mobil-elle | index.html 6-7, 12 |
 | TR-233 | PWA | Kurulu uygulamada veri | Tarayıcıda işlem ekle → kurulu PWA'yı aç (Android) | Aynı origin, aynı IndexedDB: işlemler görünür | P2 | mobil-elle | — |
