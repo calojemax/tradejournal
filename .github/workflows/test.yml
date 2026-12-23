@@ -55,6 +55,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # Masaüstü Chromium (tam takım) + mobil projeler (Pixel 7, iPhone 14 viewport'u; P0 duman seti).
+      # CI'de yalnızca Chromium kurulu: iPhone 14 projesi Chromium + iPhone 14 viewport/UA ile koşar.
       - name: Testler (dist-test)
         run: npx playwright test
         env:

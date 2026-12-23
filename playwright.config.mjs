@@ -1,5 +1,6 @@
 // @ts-check
-import { defineConfig, devices } from '@playwright/test';
+import { defineConfig, devices, webkit } from '@playwright/test';
+import fs from 'node:fs';
 import net from 'node:net';
 import { browserEnv } from './tests/helpers/browser-env.mjs';
 
@@ -27,6 +28,18 @@ const BASE_PATH = process.env.BASE_PATH || '/tradejournal/';
 const externalBase = process.env.BASE_URL;
 const baseURL = externalBase || `http://127.0.0.1:${PORT}${BASE_PATH}`;
 
+// Mobil projeler (Kart A2-12, TEST-LISTESI W3): P0 duman seti (TEST-LISTESI §3) Pixel 7 ve iPhone 14
+// cihaz tanımlarıyla (isMobile, hasTouch, viewport, UA). iPhone 14 WebKit kuruluysa WebKit'te, değilse
+// Chromium + iPhone 14 viewport/UA ile koşar (bu ortamda ve CI'de yalnızca Chromium kurulu).
+// Yalnızca mobil: `npm run test:mobile`. Masaüstü: `--project=desktop-chromium`.
+const P0_SMOKE = ['001', '002', '003', '004', '007', '010', '011', '012', '015', '016', '030', '034', '035', '050', '051',
+  '052', '055', '060', '061', '063', '070', '071', '072', '073', '080', '086', '089', '100', '120', '121', '130', '140', '151',
+  '156', '160', '172', '210', '212', '220', '221',
+  /* taklit bulut */ '152', '153', '161', '181', '185', '190', '191', '192', '193', '194', '195', '196', '198'];
+const P0_SMOKE_GREP = new RegExp(`\\bTR-(${P0_SMOKE.join('|')})\\b`);
+const hasWebkit = (() => { try { return fs.existsSync(webkit.executablePath()); } catch { return false; } })();
+const mobile = { testMatch: ['smoke/**/*.spec.mjs', 'regression/senkron.spec.mjs'], grep: P0_SMOKE_GREP };
+
 export default defineConfig({
   testDir: './tests',
   testMatch: '**/*.spec.mjs',
@@ -51,6 +64,9 @@ export default defineConfig({
   },
   projects: [
     { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobil-pixel7', ...mobile, use: { ...devices['Pixel 7'] } },
+    { name: 'mobil-iphone14', ...mobile,
+      use: hasWebkit ? { ...devices['iPhone 14'] } : { ...devices['iPhone 14'], defaultBrowserType: 'chromium' } },
   ],
   webServer: externalBase ? undefined : {
     command: 'node tests/server.mjs',
