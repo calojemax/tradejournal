@@ -16,8 +16,8 @@
   }
 </script>
 <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.css">
+<script src="vendor/cropper.min.js"></script>
+<link rel="stylesheet" href="vendor/cropper.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -2078,7 +2078,11 @@ function _openCropper(src) {
   const img = document.getElementById('crop-image');
   img.src = src;
   if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
+  img.onerror = () => {
+    showToast('⚠️ Bu görsel açılamadı — PNG veya JPG dene', 'err');
+  };
   img.onload = () => {
+    if (typeof Cropper === 'undefined') return; // kırpma yoksa "Uygula" görseli olduğu gibi kaydeder
     cropperInstance = new Cropper(img, {
       viewMode: 1, dragMode: 'move', autoCropArea: 1,
       restore: false, guides: true, center: true,
@@ -2088,12 +2092,34 @@ function _openCropper(src) {
   };
 }
 
+function uncroppedCanvas() {
+  // Kırpma aracı hazır değilse görseli kırpmadan, küçülterek kullan
+  const img = document.getElementById('crop-image');
+  if (!img || !img.complete || !img.naturalWidth) return null;
+  let w = img.naturalWidth, h = img.naturalHeight;
+  const maxDim = 1280;
+  if (w > maxDim || h > maxDim) {
+    if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+    else { w = Math.round(w * maxDim / h); h = maxDim; }
+  }
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, w, h);
+  return c;
+}
+
 function confirmCrop() {
-  if (!cropperInstance) return;
-  // Compress more aggressively to avoid localStorage quota issues
-  const canvas = cropperInstance.getCroppedCanvas({ maxWidth: 1280, maxHeight: 1280, imageSmoothingQuality: 'high' });
+  let canvas = null;
+  try {
+    // Compress more aggressively to avoid localStorage quota issues
+    if (cropperInstance) canvas = cropperInstance.getCroppedCanvas({ maxWidth: 1280, maxHeight: 1280, imageSmoothingQuality: 'high' });
+  } catch (e) { canvas = null; }
+  if (!canvas) canvas = uncroppedCanvas();
+  if (!canvas) { showToast('⚠️ Görsel henüz yüklenmedi — bir saniye sonra tekrar dene', 'err'); return; }
   const data = canvas.toDataURL('image/jpeg', 0.75);
-  cropperInstance.destroy(); cropperInstance = null;
+  if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
   document.getElementById('crop-modal').style.display = 'none';
 
   if (cropTarget === 'close') {
