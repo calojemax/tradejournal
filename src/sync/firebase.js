@@ -68,13 +68,60 @@ function tradesCol() {
   return cloud.db.collection('users').doc(cloud.user.uid).collection('trades');
 }
 
+// ── A2-18 (Kart 7a): Firestore kalıcı önbelleği ──
+// compat API'nin belgelenmiş yolu: firestore().enablePersistence(). TEK SEKME kipi (synchronizeTabs yok):
+// çok sekme kipinde bekleyen yazmalar sekmeler arasında paylaşılır ve diğer sekmenin yazması burada
+// hasPendingWrites:true görünür → aşağıdaki "kendi yazmamızın yankısı" atlaması onu kaçırırdı. Tek sekme
+// kipinde ikinci sekme 'failed-precondition' alır ve eskisi gibi bellek önbelleğiyle çalışır (SDK: "the
+// firestore instance will remain usable"). Önbellek uid'den bağımsız tek IndexedDB'dir: sahibi
+// tradelog_fscache_owner anahtarında tutulur; çıkışta ve başka hesapla girişte terminate()+clearPersistence()
+// ile silinir. Kalıcılığı açamayan tarayıcıda (unimplemented) davranış eskisiyle aynıdır.
+const CACHE_OWNER_KEY = 'tradelog_fscache_owner';
+let cacheEnabled = Promise.resolve(false); // bu sekmede kalıcı önbellek açık mı
+let cacheResetting = null;
+function cacheOwner() { try { return localStorage.getItem(CACHE_OWNER_KEY); } catch (e) { return null; } }
+function cloudOpenDb() {
+  cloud.db = firebase.firestore();
+  if (typeof cloud.db.enablePersistence !== 'function') { cacheEnabled = Promise.resolve(false); return; }
+  cacheEnabled = cloud.db.enablePersistence().then(() => true, e => {
+    // failed-precondition: başka sekmede açık; unimplemented: tarayıcı desteklemiyor → bellek önbelleği
+    console.info('[cloud] kalıcı önbellek kapalı:', e && (e.code || e.message));
+    return false;
+  });
+}
+// Bu sekme kalıcı önbelleğin sahibiyse önbelleği siler ve Firestore'u yeniden açar.
+function cloudResetCache() {
+  if (cacheResetting) return cacheResetting;
+  cacheResetting = (async () => {
+    if (!(await cacheEnabled)) return; // bellek kipindeki sekme IndexedDB'ye dokunmaz
+    if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
+    const db = cloud.db;
+    try {
+      await db.terminate();
+      await db.clearPersistence();
+      try { localStorage.removeItem(CACHE_OWNER_KEY); } catch (e) {}
+    } catch (e) {
+      console.warn('[cloud] önbellek silinemedi', e);
+    }
+    cloudOpenDb();
+  })().finally(() => { cacheResetting = null; });
+  return cacheResetting;
+}
+async function cloudPrepareCache(uid) {
+  if (cacheResetting) await cacheResetting;
+  if (!(await cacheEnabled)) return;
+  const owner = cacheOwner();
+  if (owner && owner !== uid) await cloudResetCache();
+  if (await cacheEnabled) try { localStorage.setItem(CACHE_OWNER_KEY, uid); } catch (e) {}
+}
+
 // ── AUTH ──
 export function cloudInit() {
   if (typeof firebase === 'undefined') { console.warn('[cloud] Firebase SDK not loaded'); return; }
   try {
     firebase.initializeApp(firebaseConfig);
     cloud.auth = firebase.auth();
-    cloud.db = firebase.firestore();
+    cloudOpenDb();
   } catch (e) { console.error('[cloud] init failed', e); return; }
 
   cloud.auth.getRedirectResult().catch(e => console.warn('[cloud] redirect result', e));
@@ -87,9 +134,15 @@ export function cloudInit() {
       cloudLoadSynced();
       cloudFit = readFit(user.uid);
       cloudDropForeign(user.uid);
-      cloudSubscribe();
+      // A2-18: önbellek başka hesaba aitse önce silinir; abonelik ondan sonra açılır
+      const uid = user.uid;
+      cloudPrepareCache(uid).then(() => {
+        if (cloud.user && cloud.user.uid === uid && !cloud.unsub) cloudSubscribe();
+      });
     } else {
       document.getElementById('sync-menu').style.display = 'none';
+      // Oturum başka yerden (ör. diğer sekme) kapandıysa da bu cihazdaki Firestore önbelleği silinir
+      if (cacheOwner()) cloudResetCache();
     }
     setSyncStatus(user ? (navigator.onLine ? 'syncing' : 'offline') : 'off');
   });
@@ -141,6 +194,7 @@ export async function cloudSignOut() {
   await cloud.auth.signOut();
   if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
   cloud.user = null; cloud.initialSynced = false; clearTimeout(cloud.pushTimer);
+  await cloudResetCache(); // A2-18: bu hesabın Firestore önbelleği cihazdan silinir
   // Haritayı da sil: kalırsa aynı hesapla dönüşte bulut kayıtları "burada silinmiş" sanılıp buluttan silinir
   try { localStorage.removeItem('tradelog_sync_' + uid); } catch (e) {}
   try { localStorage.removeItem(cloudFitKey(uid)); } catch (e) {}
@@ -187,10 +241,17 @@ function cloudDropForeign(uid) {
 
 // ── PULL: cloud → local ──
 function cloudSubscribe() {
-  cloud.unsub = tradesCol().onSnapshot({ includeMetadataChanges: false }, snap => {
+  // A2-18: includeMetadataChanges:true — kalıcı önbellekle ilk anlık görüntü önbellekten (fromCache:true)
+  // gelir; sunucuda değişiklik yoksa sunucu teyidi yalnızca meta değişikliğidir ve false ile HİÇ teslim
+  // edilmez (SDK QueryListener) → initialSynced hiç true olmaz, gönderim başlamazdı. docChanges() meta
+  // değişikliklerini yine dışarıda bırakır; yalnız-meta anlık görüntüler, ilk sunucu teyidi dışında,
+  // eskisi gibi yok sayılır.
+  cloud.unsub = tradesCol().onSnapshot({ includeMetadataChanges: true }, snap => {
     let changed = false;
+    const changes = snap.docChanges();
+    if (!changes.length && (cloud.initialSynced || snap.metadata.fromCache)) return;
 
-    snap.docChanges().forEach(ch => {
+    changes.forEach(ch => {
       const id = ch.doc.id;
       const idx = trades.findIndex(t => String(t.id) === id);
 
