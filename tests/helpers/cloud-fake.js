@@ -6,24 +6,52 @@
 //   firebase.firestore().collection('users').doc(uid).collection('trades')
 //     {onSnapshot(opts, next, err), doc(id).set(obj), doc(id).delete()}
 // Testin kontrol yüzeyi: window.__fakeCloud (aşağıda).
-// Başlangıç durumu window.__FAKE_CLOUD_INIT__ ile verilebilir: { user, docs: {uid: {id: {data,u}}} }
+// Başlangıç durumu window.__FAKE_CLOUD_INIT__ ile verilebilir:
+//   { user, docs: {uid: {id: {data,u}}},
+//     persist: true          → bulut deposu + oturum localStorage['__fakecloud_state'] içinde tutulur;
+//                              sayfa yenilemesinde (gerçek Firebase gibi) oturum ve veri sürer.
+//     cacheFirst: true|'hold' → onSnapshot önce yerel önbellekten (fromCache:true) bir anlık görüntü,
+//                              sonra sunucudan (fromCache:false) bir anlık görüntü verir (TR-197).
+//                              'hold': sunucu anlık görüntüsü __fakeCloud.releaseServer() çağrılana kadar bekler.
+//     cacheDocs: {uid: {id: {data,u}}} → önbellek anlık görüntüsünün içeriği (varsayılan: depodaki hali) }
+// Çevrimdışı (navigator.onLine === false) iken set()/delete() sunucuya ulaşmaz: kuyrukta bekler,
+// 'online' olayıyla sırayla boşalır (gerçek Firestore'da yazma sözü sunucu onayıyla çözülür).
 (function () {
   'use strict';
   const init = window.__FAKE_CLOUD_INIT__ || {};
+  const PERSIST_KEY = '__fakecloud_state';
   const store = {};          // uid -> Map(id -> {data, u})
   const listeners = [];      // {uid, next, err, active}
   const authListeners = [];
   const log = [];            // yazma günlüğü: {op, uid, id, at}
+  const offlineQueue = [];   // çevrimdışıyken bekleyen yazmaların çözücüleri
+  const heldServer = [];     // cacheFirst:'hold' ile bekletilen sunucu anlık görüntüleri
   let currentUser = init.user || null;
   let popupUser = { uid: 'uid-A', email: 'a@test.local', displayName: 'Test A' };
   let popupError = null;
   let latency = 0;
 
-  Object.entries(init.docs || {}).forEach(([uid, docs]) => {
+  let docsInit = init.docs || {};
+  if (init.persist) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PERSIST_KEY) || 'null');
+      if (saved) { docsInit = saved.docs || {}; currentUser = saved.user || null; }
+    } catch (e) { /* bozuk durum → başlangıç değerleri */ }
+  }
+  Object.entries(docsInit).forEach(([uid, docs]) => {
     store[uid] = new Map(Object.entries(docs).map(([id, d]) => [id, { ...d }]));
   });
   const col = uid => (store[uid] = store[uid] || new Map());
-  const wait = () => new Promise(r => setTimeout(r, latency));
+  const dumpAll = () => Object.fromEntries(Object.entries(store).map(([uid, m]) => [uid, Object.fromEntries(m)]));
+  function persist() {
+    if (!init.persist) return;
+    try { localStorage.setItem(PERSIST_KEY, JSON.stringify({ docs: dumpAll(), user: currentUser })); } catch (e) {}
+  }
+  const wait = async () => {
+    await new Promise(r => setTimeout(r, latency));
+    if (!navigator.onLine) await new Promise(r => offlineQueue.push(r));
+  };
+  window.addEventListener('online', () => { offlineQueue.splice(0).forEach(r => r()); });
   const later = fn => setTimeout(fn, 0);
 
   function makeDoc(uid, id, data, pending) {
@@ -33,8 +61,8 @@
       metadata: { hasPendingWrites: !!pending, fromCache: false },
     };
   }
-  function makeSnap(uid, changes, fromCache) {
-    const docs = [...col(uid).entries()].map(([id, d]) => makeDoc(uid, id, d, false));
+  function makeSnap(uid, changes, fromCache, entries) {
+    const docs = (entries || [...col(uid).entries()]).map(([id, d]) => makeDoc(uid, id, d, false));
     return {
       docs,
       size: docs.length,
@@ -56,13 +84,41 @@
     return {
       onSnapshot(opts, next, err) {
         if (typeof opts === 'function') { err = next; next = opts; }
-        const l = { uid, next, err, active: true };
+        // cacheFirst iken sunucu anlık görüntüsü gelene kadar canlı değişiklikler dinleyiciye gitmez
+        const l = { uid, next, err, active: !init.cacheFirst };
         listeners.push(l);
-        later(() => {
-          if (!l.active) return;
-          const changes = [...col(uid).entries()].map(([id, d]) => ({ type: 'added', doc: makeDoc(uid, id, d, false) }));
-          try { next(makeSnap(uid, changes, false)); } catch (e) { console.error('[fakeCloud] listener', e); }
-        });
+        const deliver = snap => { try { next(snap); } catch (e) { console.error('[fakeCloud] listener', e); } };
+        if (!init.cacheFirst) {
+          later(() => {
+            if (!l.active) return;
+            const changes = [...col(uid).entries()].map(([id, d]) => ({ type: 'added', doc: makeDoc(uid, id, d, false) }));
+            deliver(makeSnap(uid, changes, false));
+          });
+        } else {
+          const cacheSrc = (init.cacheDocs && init.cacheDocs[uid]) || Object.fromEntries(col(uid));
+          const cache = Object.entries(cacheSrc).map(([id, d]) => [id, { ...d }]);
+          let closed = false;
+          later(() => {
+            if (closed) return;
+            deliver(makeSnap(uid, cache.map(([id, d]) => ({ type: 'added', doc: makeDoc(uid, id, d, false) })), true, cache));
+            const server = () => {
+              if (closed) return;
+              // Sunucu hali önbellekle karşılaştırılır: yeni/değişen → added/modified, önbellekte olup sunucuda olmayan → removed
+              const cacheMap = new Map(cache);
+              const changes = [];
+              col(uid).forEach((d, id) => {
+                const c = cacheMap.get(id);
+                if (!c) changes.push({ type: 'added', doc: makeDoc(uid, id, d, false) });
+                else if (c.data !== d.data || c.u !== d.u) changes.push({ type: 'modified', doc: makeDoc(uid, id, d, false) });
+              });
+              cacheMap.forEach((d, id) => { if (!col(uid).has(id)) changes.push({ type: 'removed', doc: makeDoc(uid, id, d, false) }); });
+              l.active = true;
+              deliver(makeSnap(uid, changes, false));
+            };
+            if (init.cacheFirst === 'hold') heldServer.push(server); else later(server);
+          });
+          return () => { closed = true; l.active = false; };
+        }
         return () => { l.active = false; };
       },
       doc(id) {
@@ -73,6 +129,7 @@
             const existed = col(uid).has(id);
             col(uid).set(id, { ...obj });
             log.push({ op: 'set', uid, id, at: Date.now() });
+            persist();
             later(() => emit(uid, [{ type: existed ? 'modified' : 'added', doc: makeDoc(uid, id, obj, true) }]));
           },
           async delete() {
@@ -80,6 +137,7 @@
             const old = col(uid).get(id);
             col(uid).delete(id);
             log.push({ op: 'delete', uid, id, at: Date.now() });
+            persist();
             if (old) later(() => emit(uid, [{ type: 'removed', doc: makeDoc(uid, id, old, true) }]));
           },
         };
@@ -102,11 +160,12 @@
       await wait();
       if (popupError) { const e = new Error(popupError); e.code = popupError; popupError = null; throw e; }
       currentUser = { ...popupUser };
+      persist();
       later(emitAuth);
       return { user: currentUser };
     },
     async signInWithRedirect() { window.__fakeCloud.redirectCalled = true; },
-    async signOut() { currentUser = null; later(emitAuth); },
+    async signOut() { currentUser = null; persist(); later(emitAuth); },
   };
 
   const dbObj = {
@@ -129,21 +188,27 @@
     redirectCalled: false,
     setPopupUser(u) { popupUser = { ...u }; },
     failSignIn(code) { popupError = code; },
-    signInAs(u) { currentUser = { ...u }; emitAuth(); },
-    signOutNow() { currentUser = null; emitAuth(); },
+    signInAs(u) { currentUser = { ...u }; persist(); emitAuth(); },
+    signOutNow() { currentUser = null; persist(); emitAuth(); },
     remoteSet(uid, id, data, u) {
       id = String(id);
       const existed = col(uid).has(id);
       const d = { data: typeof data === 'string' ? data : JSON.stringify(data), u: u || Date.now() };
       col(uid).set(id, d);
+      persist();
       emit(uid, [{ type: existed ? 'modified' : 'added', doc: makeDoc(uid, id, d, false) }]);
     },
     remoteDelete(uid, id) {
       id = String(id);
       const old = col(uid).get(id);
       col(uid).delete(id);
+      persist();
       if (old) emit(uid, [{ type: 'removed', doc: makeDoc(uid, id, old, false) }]);
     },
+    /** cacheFirst:'hold' ile bekletilen sunucu anlık görüntülerini gönderir. Kaç tane gönderildiğini döndürür. */
+    releaseServer() { const h = heldServer.splice(0); h.forEach(f => later(f)); return h.length; },
+    get heldServerCount() { return heldServer.length; },
+    get pendingOffline() { return offlineQueue.length; },
     emitError(uid, code) {
       listeners.filter(l => l.active && l.uid === uid).forEach(l => { const e = new Error(code); e.code = code; l.err && l.err(e); });
     },

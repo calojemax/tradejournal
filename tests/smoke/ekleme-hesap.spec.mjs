@@ -120,6 +120,8 @@ test.describe('2.3 Kâr/zarar ve R:R', () => {
     await page.click('#status-closed');
     await page.fill('#f-exit', '105');
     await page.click('#dir-short');
+    // eski hotfix G-05a: canlı hesap kutusu da yön değişimini yansıtır
+    expect((await calcRows(page, '#entry-calc-box'))['Sonuç'].text).toBe('✗ LOSS');
     await clickSave(page);
     await expectToast(page, '✓ Kaydedildi!');
     const t = (await getTrades(page))[0];

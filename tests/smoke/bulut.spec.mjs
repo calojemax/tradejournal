@@ -75,6 +75,8 @@ test('TR-190 ilk giriş göçü (bulut boş)', async ({ page }) => {
   }
   const synced = JSON.parse(await lsGet(page, `tradelog_sync_${USER_A.uid}`));
   expect(Object.keys(synced)).toHaveLength(3);
+  // eski hotfix S3: girişsiz işlemler buluta taşınınca yerelde de kalır
+  expect((await getTrades(page)).map(t => t.id)).toEqual(three.map(t => t.id));
   await openSyncMenu(page);
   await expect(page.locator('#sync-menu-status')).toHaveText('✓ Senkronize');
 });
