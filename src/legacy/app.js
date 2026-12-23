@@ -13,8 +13,8 @@ import {
   activeAddPositionId, activePartialCloseId, setSelectedDir, setSelectedTradeStatus,
   setEntryOutcome, setEntryPnl, setSelectedOutcome, setSelectedPlan, setSelectedSetupQuality,
   setSelectedMistakes, setScreenshotData, setEditingTradeId, setActiveCloseId, setInlineReviewState,
-  setInlineMistakes, setInlineCloseScreenshotData, setCropperInstance, setCloseScreenshotData,
-  setActiveAddPositionId, setActivePartialCloseId,
+  setInlineMistakes, setInlineCloseScreenshotData, setCropperInstance, setActiveAddPositionId,
+  setActivePartialCloseId,
 } from '../state/store.js';
 import { DRAFT_KEY } from '../storage/keys.js';
 import { showToast } from '../ui/toast.js';
@@ -28,6 +28,8 @@ import { updateDisciplineWarnings, checkLiveRiskWarnings } from '../features/dis
 import { showChecklist } from '../features/discipline/checklist.js';
 import { renderTradeList } from '../features/trades/list.js';
 import { cloudInit } from '../sync/firebase.js';
+import { removeCloseScreenshot, removeScreenshot } from '../features/images/screenshots.js';
+import { enhanceImageDrops } from '../features/images/capture.js';
 
 let selectedEmotion = '';
 
@@ -472,222 +474,6 @@ function toggleMistake(el) {
   } else {
     setSelectedMistakes(selectedMistakes.filter(m => m !== val));
   }
-}
-
-function handleScreenshot(input) {
-  const file = input.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = e => {
-    openCropModal(e.target.result);
-  };
-  reader.readAsDataURL(file);
-}
-
-let cropTarget = null; // 'entry' or 'close'
-
-function openCropModal(src) {
-  cropTarget = 'entry';
-  _openCropper(src);
-}
-
-function openCropModalForClose(src) {
-  cropTarget = 'close';
-  _openCropper(src);
-}
-
-function _openCropper(src) {
-  const modal = document.getElementById('crop-modal');
-  modal.style.display = 'flex';
-  const img = document.getElementById('crop-image');
-  img.src = src;
-  if (cropperInstance) { cropperInstance.destroy(); setCropperInstance(null); }
-  img.onload = () => {
-    setCropperInstance(new Cropper(img, {
-      viewMode: 1, dragMode: 'move', autoCropArea: 1,
-      restore: false, guides: true, center: true,
-      highlight: false, cropBoxMovable: true, cropBoxResizable: true,
-      toggleDragModeOnDblclick: false, background: false,
-    }));
-  };
-}
-
-function confirmCrop() {
-  if (!cropperInstance) return;
-  // Compress more aggressively to avoid localStorage quota issues
-  const canvas = cropperInstance.getCroppedCanvas({ maxWidth: 1280, maxHeight: 1280, imageSmoothingQuality: 'high' });
-  const data = canvas.toDataURL('image/jpeg', 0.75);
-  cropperInstance.destroy(); setCropperInstance(null);
-  document.getElementById('crop-modal').style.display = 'none';
-
-  if (cropTarget === 'close') {
-    setCloseScreenshotData(data);
-    document.getElementById('close-screenshot-img').src = data;
-    document.getElementById('close-screenshot-preview').style.display = 'block';
-    document.getElementById('close-screenshot-placeholder').style.display = 'none';
-    document.getElementById('close-screenshot-remove').style.display = 'block';
-    document.getElementById('close-screenshot-drop').style.borderColor = 'var(--accent)';
-  } else {
-    setScreenshotData(data);
-    document.getElementById('screenshot-img').src = data;
-    document.getElementById('screenshot-preview').style.display = 'block';
-    document.getElementById('screenshot-placeholder').style.display = 'none';
-    document.getElementById('screenshot-remove-btn').style.display = 'block';
-    document.getElementById('screenshot-drop-area').style.borderColor = 'var(--accent)';
-  }
-}
-
-// ══════════════════════════════════════════════════════════════
-// ── EKRAN GÖRÜNTÜSÜ: ekrandan yakala / Ctrl+V yapıştır / sürükle-bırak (masaüstü) ──
-// Tüm yollar görseli ilgili file input'a verir; mevcut kırpma akışı aynen çalışır.
-// ══════════════════════════════════════════════════════════════
-const IMG_TARGETS = [
-  { drop: 'screenshot-drop-area',          input: 'f-screenshot' },
-  { drop: 'inline-close-screenshot-drop',  input: 'icf-screenshot' },
-  { drop: 'close-screenshot-drop',         input: 'cf-screenshot' },
-];
-let lastImageTarget = null;
-
-function feedImageToInput(inputId, blob) {
-  const input = document.getElementById(inputId);
-  if (!input || !blob) return;
-  const ext = (blob.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
-  const file = new File([blob], 'ekran-' + Date.now() + '.' + ext, { type: blob.type || 'image/png' });
-  const dt = new DataTransfer();
-  dt.items.add(file);
-  input.files = dt.files;
-  input.dispatchEvent(new Event('change', { bubbles: true }));
-}
-
-async function captureScreenTo(inputId, ev) {
-  if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-  lastImageTarget = inputId;
-  let stream;
-  try {
-    stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { displaySurface: 'window' }, audio: false,
-      selfBrowserSurface: 'exclude', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'include'
-    });
-  } catch (e) {
-    if (e && e.name !== 'NotAllowedError' && e.name !== 'AbortError') showToast('⚠️ Ekran yakalanamadı: ' + (e.message || e.name), 'err');
-    return;
-  }
-  try {
-    const video = document.createElement('video');
-    video.muted = true; video.playsInline = true; video.srcObject = stream;
-    await video.play();
-    for (let i = 0; i < 50 && !video.videoWidth; i++) await new Promise(r => setTimeout(r, 40));
-    await new Promise(r => setTimeout(r, 150)); // let the first real frame arrive
-    const c = document.createElement('canvas');
-    c.width = video.videoWidth; c.height = video.videoHeight;
-    c.getContext('2d').drawImage(video, 0, 0);
-    const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-    feedImageToInput(inputId, blob);
-  } finally {
-    stream.getTracks().forEach(t => t.stop());
-  }
-}
-
-async function pasteImageTo(inputId, ev) {
-  if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-  lastImageTarget = inputId;
-  try {
-    const items = await navigator.clipboard.read();
-    for (const item of items) {
-      const type = item.types.find(t => t.startsWith('image/'));
-      if (type) { feedImageToInput(inputId, await item.getType(type)); return; }
-    }
-    showToast('Panoda görsel yok — önce Win+Shift+S ile ekran alıntısı al', 'err');
-  } catch (e) {
-    showToast('Panoya erişilemedi — Ctrl+V ile yapıştırmayı dene', 'err');
-  }
-}
-
-function isVisible(el) { return !!el && el.offsetParent !== null; }
-
-function pickPasteTarget() {
-  if (document.getElementById('crop-modal')?.style.display === 'flex') return null;
-  if (document.getElementById('modal-overlay')?.classList.contains('open')) {
-    return isVisible(document.getElementById('close-screenshot-drop')) ? 'cf-screenshot' : null;
-  }
-  const last = IMG_TARGETS.find(t => t.input === lastImageTarget);
-  if (last && isVisible(document.getElementById(last.drop))) return last.input;
-  return isVisible(document.getElementById('screenshot-drop-area')) ? 'f-screenshot' : null;
-}
-
-document.addEventListener('paste', e => {
-  const items = e.clipboardData ? [...e.clipboardData.items] : [];
-  const imgItem = items.find(i => i.kind === 'file' && i.type.startsWith('image/'));
-  if (!imgItem) return; // normal text paste continues as usual
-  const target = pickPasteTarget();
-  if (!target) { showToast('Görseli eklemek için önce "+ Ekle" sayfasını veya kapanış ekranını aç', 'err'); return; }
-  e.preventDefault();
-  feedImageToInput(target, imgItem.getAsFile());
-});
-
-function enhanceImageDrops() {
-  const desktop = window.matchMedia('(pointer: fine)').matches;
-  const canCapture = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
-  IMG_TARGETS.forEach(({ drop, input }) => {
-    const area = document.getElementById(drop);
-    if (!area) return;
-    // remember which area the user last interacted with (for Ctrl+V)
-    ['mouseenter', 'click'].forEach(ev => area.addEventListener(ev, () => { lastImageTarget = input; }));
-    // drag & drop
-    area.addEventListener('dragover', e => { e.preventDefault(); area.style.borderColor = 'var(--accent)'; });
-    area.addEventListener('dragleave', () => { area.style.borderColor = ''; });
-    area.addEventListener('drop', e => {
-      e.preventDefault(); area.style.borderColor = '';
-      const f = [...(e.dataTransfer?.files || [])].find(f => f.type.startsWith('image/'));
-      if (f) { lastImageTarget = input; feedImageToInput(input, f); }
-    });
-    if (!desktop) return;
-    const bar = document.createElement('div');
-    bar.className = 'shot-toolbar';
-    bar.innerHTML =
-      (canCapture ? `<button type="button" class="shot-btn" onclick="captureScreenTo('${input}', event)">🖥 Ekrandan Al</button>` : '') +
-      `<button type="button" class="shot-btn" onclick="pasteImageTo('${input}', event)">📋 Yapıştır</button>` +
-      `<div class="shot-hint">Win+Shift+S ile alıntı alıp Ctrl+V ile de yapıştırabilir ya da görseli buraya sürükleyebilirsin</div>`;
-    area.insertAdjacentElement('afterend', bar);
-  });
-}
-
-function cancelCrop() {
-  if (cropperInstance) { cropperInstance.destroy(); setCropperInstance(null); }
-  document.getElementById('crop-modal').style.display = 'none';
-  if (cropTarget === 'close') {
-    document.getElementById('cf-screenshot').value = '';
-  } else {
-    document.getElementById('f-screenshot').value = '';
-  }
-}
-
-function handleCloseScreenshot(input) {
-  const file = input.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = e => openCropModalForClose(e.target.result);
-  reader.readAsDataURL(file);
-}
-
-function removeCloseScreenshot() {
-  setCloseScreenshotData(null);
-  document.getElementById('cf-screenshot').value = '';
-  document.getElementById('close-screenshot-img').src = '';
-  document.getElementById('close-screenshot-preview').style.display = 'none';
-  document.getElementById('close-screenshot-placeholder').style.display = 'block';
-  document.getElementById('close-screenshot-remove').style.display = 'none';
-  document.getElementById('close-screenshot-drop').style.borderColor = 'var(--border)';
-}
-
-function removeScreenshot() {
-  setScreenshotData(null);
-  document.getElementById('f-screenshot').value = '';
-  document.getElementById('screenshot-img').src = '';
-  document.getElementById('screenshot-preview').style.display = 'none';
-  document.getElementById('screenshot-placeholder').style.display = 'block';
-  document.getElementById('screenshot-remove-btn').style.display = 'none';
-  document.getElementById('screenshot-drop-area').style.borderColor = 'var(--border)';
 }
 
 function setPlan(p) {
@@ -1701,15 +1487,13 @@ function loadCompactPref() {
 
 // ── window köprüsü için dışa aktarımlar (bkz. expose-globals.js): satır içi işleyicilerin çağırdığı 58 fonksiyon ──
 export {
-  applyDraft, cancelCrop, captureScreenTo, checkOtherStrategy, clearFibButtons,
-  closeAddPositionModal, closePartialCloseModal, closeTrade, confirmAddPosition, confirmChecklist,
-  confirmCrop, confirmPartialClose, discardDraft, editTrade, handleCloseScreenshot,
-  handleInlineCloseScreenshot, handleScreenshot, onMarketChange, onSymbolPresetChange,
-  openAddPositionModal, openCloseModal, openCropModal, openCropModalForClose, openPartialCloseModal,
-  pasteImageTo, recalc, recalcAddPosition, recalcClose, recalcEntry, recalcPartialClose,
-  removeCloseScreenshot, removeInlineCloseScreenshot, removeScreenshot, saveTrade, selectFibLevel,
-  setDir, setInlineReview, setPlan, setReview, setSetupQuality, setTradeStatus, showDetail,
-  switchPage, toggleCompact, toggleInlineMistake, toggleMistake,
+  applyDraft, checkOtherStrategy, clearFibButtons, closeAddPositionModal, closePartialCloseModal,
+  closeTrade, confirmAddPosition, confirmChecklist, confirmPartialClose, discardDraft, editTrade,
+  handleInlineCloseScreenshot, onMarketChange, onSymbolPresetChange, openAddPositionModal,
+  openCloseModal, openPartialCloseModal, recalc, recalcAddPosition, recalcClose, recalcEntry,
+  recalcPartialClose, removeInlineCloseScreenshot, saveTrade, selectFibLevel, setDir,
+  setInlineReview, setPlan, setReview, setSetupQuality, setTradeStatus, showDetail, switchPage,
+  toggleCompact, toggleInlineMistake, toggleMistake,
 };
 export { setReviewPeriod } from '../features/review/review.js';
 export { closeChecklist, toggleCheck } from '../features/discipline/checklist.js';
@@ -1719,5 +1503,8 @@ export { exportToExcel } from '../features/export/excel.js';
 export { resetAllData } from '../storage/reset.js';
 export { cloudSignOut, cloudSyncNow } from '../sync/firebase.js';
 export { syncButtonClick } from '../ui/sync-menu.js';
+export { cancelCrop, confirmCrop, openCropModal, openCropModalForClose } from '../features/images/cropper.js';
+export { handleCloseScreenshot, handleScreenshot, removeCloseScreenshot, removeScreenshot } from '../features/images/screenshots.js';
+export { captureScreenTo, pasteImageTo } from '../features/images/capture.js';
 // Başlatma (src/main.js çağırır):
 export { init };
