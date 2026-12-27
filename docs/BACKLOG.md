@@ -90,7 +90,7 @@ Son güncelleme: 2026-12-21 · Dal: `app-store` · Sahibi: Patron (PM/Teknik lid
 | A3-17 | Canlı görsel düzeltmesinin (main cf94587: vendor Cropper, Cropper yoksa kırpmadan kaydetme yedek yolu, try/catch, onload src'den önce, "kırpılmadan eklendi" ve onerror mesajları) yeni yapıya portu (Cropper npm/SW kısmı Kart 5'te var) | MW | 0,25 | A3-18 | ⬜ |
 | A3-19 | Görsel açılamadığında (onerror) kırpma penceresini de kapat (canlıda ve yeni yapıda; canlı için CEO onayı) | MW | 0,1 | — | ⬜ |
 | A3-20 | Canlı düzeltmelerin (main 1cc803b; canli-duzeltmeler dalı, rapor docs-canli/canli-duzeltmeler-raporu.md) yeni yapıya portu: (1) kısmi çıkışta kalan = posSize, kalandan büyük çıkış engeli, "Kısmi çıkışları düzenle / Geri al / Açık pozisyonu düzelt", G-02 ve a3 yolu; (2) kapanmış kart çıkış özeti; (3) tekli seçimin ikinci dokunuşta kalkması; (4) değerlendirme 1–5 (aynı alanlarda sayı; eski yes/partial/no→5/3/1, early/right/late→2/3/4); (5) yeni/düzenleme taslağı (`tradelog_edit_draft_{id}`); (6) TP/SL düğmeleri — app-store'daki karşılıklarıyla birleştirilerek, testleriyle | MW + KV + TK | 2,5 | A3-18 | ⬜ |
-| A3-21 | G-07: plan uyumu analizi hep %0 (yanlış alan okuyor) — CEO kararı bekliyor; canlı ve yeni yapı | MW | 0,25 | — | ⛔ |
+| A3-21 | G-07 plan uyumu %0: canlı düzeltme canli-g07 dalında hazır (b781b81 + sw 92fb4ec; 7 yeni test), main'e alınması CEO izni bekliyor; yeni yapıya portu A3-20 ile | MW | 0,25 | — | 🟦 |
 | A3-18 | Ayrıştırma: mağaza uygulamasını ayrı repoya (`calojemax/tradelog-app`, private) taşıma — CEO repoyu açıp erişim verecek; plan docs/raporlar/ayristirma-plani.md | Patron + CEO | 0,5 | — | ⛔ |
 | A3-12 | Aşama 3 raporu, CEO onayı | Patron | 0,25 | A3-10 | ⬜ |
 
