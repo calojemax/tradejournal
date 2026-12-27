@@ -1,6 +1,6 @@
 // Network-first for the app shell (always get the latest index.html when online),
 // cache fallback for offline. Cross-origin requests (Firebase, CDNs) are not touched.
-const CACHE_NAME = 'tradelog-v6';
+const CACHE_NAME = 'tradelog-v7';
 const SHELL = ['./', './index.html', './manifest.json', './vendor/cropper.min.js', './vendor/cropper.min.css'];
 
 self.addEventListener('install', e => {
