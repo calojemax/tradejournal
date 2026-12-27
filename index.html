@@ -1655,6 +1655,18 @@ function reviewScore(key, val) {
   if (Number.isInteger(n) && n >= 1 && n <= 5) return n;
   return sc.legacy[val] || null;
 }
+// Plan uyumu (Review): işlem başına 0–1 puan. Önce kapanış değerlendirmesi review.plan
+// (1–5 → (v−1)/4; eski yes/partial/no → 1/0.5/0), yoksa girişteki planFollowed ('yes'=1, 'no'=0).
+// İkisi de yoksa null: işlem paydaya girmez. Yalnızca okur, kayıtları değiştirmez.
+function planComplianceScore(t) {
+  const n = reviewScore('plan', t && t.review ? t.review.plan : null);
+  if (n) return (n - 1) / 4;
+  const pf = t ? t.planFollowed : null;
+  if (pf === 'yes' || pf === true) return 1;
+  if (pf === 'partial') return 0.5;
+  if (pf === 'no' || pf === false) return 0;
+  return null;
+}
 function reviewLabel(key, val) {
   const sc = REVIEW_SCALES[key];
   if (!sc || val == null || val === '') return '';
@@ -4175,8 +4187,8 @@ function renderReview() {
   const worstEmo = Object.entries(emoPnl).sort((a,b) => a[1]-b[1])[0];
 
   // Plan compliance
-  const planFollowed = closed.filter(t => t.planCompliance === true).length;
-  const planRate = closed.length > 0 ? (planFollowed / closed.length * 100).toFixed(0) : 0;
+  const planScores = closed.map(planComplianceScore).filter(v => v !== null);
+  const planRate = planScores.length > 0 ? Math.round(planScores.reduce((s, v) => s + v, 0) / planScores.length * 100) : null;
 
   // Daily distribution
   const byDay = {};
@@ -4207,7 +4219,7 @@ function renderReview() {
       <div class="analytics-card full">
         <div class="a-label">Net P&L</div>
         <div class="a-val ${pnl >= 0 ? 'pos' : 'neg'}">${pnl>=0?'+':''}$${pnl.toFixed(2)}</div>
-        <div class="a-sub">Plan uyumu: ${planRate}%</div>
+        <div class="a-sub" id="review-plan-rate">Plan uyumu: ${planRate === null ? 'veri yok' : `${planRate}% (${planScores.length} işlem)`}</div>
       </div>
     </div>
 
@@ -4251,7 +4263,7 @@ function renderReview() {
       <div style="margin-top:10px;font-size:13px;line-height:1.7;color:var(--text)">
         ${pnl >= 0 ? '✓ Dönem pozitif kapandı.' : '✗ Dönem negatif kapandı — hatalarına bak.'}<br>
         ${wr >= 50 ? '✓ Win rate ≥ %50.' : '✗ Win rate düşük — setup kalitesini sorgula.'}<br>
-        ${planRate >= 80 ? '✓ Plan uyumu yüksek.' : '✗ Plan uyumu düşük — disiplin sorunu.'}<br>
+        ${planRate === null ? '– Plan uyumu için veri yok (giriş ya da kapanışta plan uyumu seçilmemiş).' : planRate >= 80 ? '✓ Plan uyumu yüksek.' : '✗ Plan uyumu düşük — disiplin sorunu.'}<br>
         ${avgPerDay > 3 ? `✗ Günlük ${avgPerDay.toFixed(1)} trade ortalaması — overtrading.` : `✓ Trade sayısı makul (günlük ort. ${avgPerDay.toFixed(1)}).`}
       </div>
     </div>
