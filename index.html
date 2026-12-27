@@ -650,7 +650,7 @@
       <div id="exit-fields" style="display:none">
         <div class="row-2" style="margin-top:11px">
           <div class="form-group">
-            <label class="px-label">Çıkış Fiyatı <span class="px-btns"><button type="button" class="px-btn" id="f-exit-tp" onclick="fillExitPrice('f-exit','tp')" disabled>TP</button><button type="button" class="px-btn" id="f-exit-sl" onclick="fillExitPrice('f-exit','sl')" disabled>SL</button></span></label>
+            <label class="px-label" for="f-exit">Çıkış Fiyatı <span class="px-btns"><button type="button" class="px-btn" id="f-exit-tp" onclick="fillExitPrice('f-exit','tp')" disabled>TP</button><button type="button" class="px-btn" id="f-exit-sl" onclick="fillExitPrice('f-exit','sl')" disabled>SL</button></span></label>
             <input type="number" id="f-exit" placeholder="0.00" step="any" oninput="recalcEntry()">
           </div>
           <div class="form-group">
@@ -879,7 +879,7 @@
       <div class="modal-section-title">🔒 Pozisyonu Kapat</div>
 
       <div class="row-2" style="margin-bottom:11px">
-        <div class="form-group"><label class="px-label">Kapanış Fiyatı <span class="px-btns"><button type="button" class="px-btn" id="cf-exit-tp" onclick="fillExitPrice('cf-exit','tp')" disabled>TP</button><button type="button" class="px-btn" id="cf-exit-sl" onclick="fillExitPrice('cf-exit','sl')" disabled>SL</button></span></label><input type="number" id="cf-exit" placeholder="0.00" step="any" oninput="recalcClose()"></div>
+        <div class="form-group"><label class="px-label" for="cf-exit">Kapanış Fiyatı <span class="px-btns"><button type="button" class="px-btn" id="cf-exit-tp" onclick="fillExitPrice('cf-exit','tp')" disabled>TP</button><button type="button" class="px-btn" id="cf-exit-sl" onclick="fillExitPrice('cf-exit','sl')" disabled>SL</button></span></label><input type="number" id="cf-exit" placeholder="0.00" step="any" oninput="recalcClose()"></div>
         <div class="form-group"><label>Kapanış Tarihi</label><input type="date" id="cf-date"></div>
       </div>
 
@@ -1068,7 +1068,7 @@
     </div>
     <div class="row-2">
       <div class="form-group">
-        <label class="px-label">Çıkış Fiyatı <span class="px-btns"><button type="button" class="px-btn" id="pc-price-tp" onclick="fillExitPrice('pc-price','tp')" disabled>TP</button><button type="button" class="px-btn" id="pc-price-sl" onclick="fillExitPrice('pc-price','sl')" disabled>SL</button></span></label>
+        <label class="px-label" for="pc-price">Çıkış Fiyatı <span class="px-btns"><button type="button" class="px-btn" id="pc-price-tp" onclick="fillExitPrice('pc-price','tp')" disabled>TP</button><button type="button" class="px-btn" id="pc-price-sl" onclick="fillExitPrice('pc-price','sl')" disabled>SL</button></span></label>
         <input type="number" id="pc-price" placeholder="0.00" step="any" oninput="recalcPartialClose()">
       </div>
       <div class="form-group">
