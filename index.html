@@ -2256,6 +2256,7 @@ function _openCropper(src) {
   if (cropperInstance) { cropperInstance.destroy(); cropperInstance = null; }
   img.onerror = () => {
     showToast('⚠️ Bu görsel açılamadı — PNG veya JPG dene', 'err');
+    cancelCrop(); // A3-19: boş kırpma penceresi açık kalmasın, dosya seçimi sıfırlansın
   };
   img.onload = () => {
     if (typeof Cropper === 'undefined') return; // kırpma yoksa "Uygula" görseli olduğu gibi kaydeder
