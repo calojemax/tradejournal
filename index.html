@@ -1612,6 +1612,28 @@ function onMarketChange() {
   }
 }
 
+// A3-29: kayıtlı sembol büyük harfe çevrilmiş olabilir ("Altın" → "ALTIN"); hazır listede harf farkı gözetmeden eşleştir
+function presetMatch(preset, sym) {
+  if (!preset || !sym) return null;
+  return preset.find(p => p === sym) || preset.find(p => p.toUpperCase() === String(sym).toUpperCase()) || null;
+}
+
+// A3-29: statik listede olmayan kayıtlı değer düzenlemede silinmesin → geçici seçenek eklenir, değer aynen kalır
+function ensureOption(sel, val) {
+  if (!sel || !val || [...sel.options].some(o => o.value === val)) return;
+  const o = document.createElement('option');
+  o.value = val; o.textContent = val + ' (listede yok)'; o.dataset.temp = '1';
+  sel.appendChild(o);
+}
+function clearTempOptions() {
+  document.querySelectorAll('[data-temp="1"]').forEach(el => {
+    const sel = el.selected ? el.parentNode : null;
+    el.remove();
+    if (sel) { const d = [...sel.options].find(o => o.defaultSelected); sel.value = d ? d.value : ''; }
+  });
+  strategyOrder = null;
+}
+
 function onSymbolPresetChange() {
   const sel = document.getElementById('f-symbol-select');
   const customWrap = document.getElementById('symbol-custom-wrap');
@@ -1896,12 +1918,13 @@ function loadDraft() {
 }
 
 function applyDraftData(d) {
-  if (d.market) { document.getElementById('f-market').value = d.market; onMarketChange(); }
+  if (d.market) { ensureOption(document.getElementById('f-market'), d.market); document.getElementById('f-market').value = d.market; onMarketChange(); }
   if (d.symbol) {
     const sel = document.getElementById('f-symbol-select');
     const preset = SYMBOL_PRESETS[d.market];
-    if (preset && preset.includes(d.symbol)) {
-      sel.value = d.symbol;
+    const pm = presetMatch(preset, d.symbol);
+    if (pm) {
+      sel.value = pm;
       document.getElementById('f-symbol').value = d.symbol;
       document.getElementById('symbol-custom-wrap').style.display = 'none';
     } else {
@@ -1912,6 +1935,8 @@ function applyDraftData(d) {
   }
   const setIf = (id, v, always) => { if (always || v) document.getElementById(id).value = v || ''; };
   const always = !!d.editingId; // düzenlemede boşaltılmış alanlar da geri gelir
+  ensureOption(document.getElementById('f-tf'), d.tf);
+  ensureOption(document.getElementById('f-emotion'), d.emotion_val);
   setIf('f-date', d.date, false);
   setIf('f-trade-number', d.tradeNumber, always);
   setIf('f-entry', d.entry, always);
@@ -2092,27 +2117,46 @@ function getSelectedStrategies() {
     }
     return cb.value;
   });
+  // A3-29: düzenlenen kayıttaki sıra korunur (yeni seçilenler sona)
+  if (strategyOrder) {
+    const ix = v => { const i = strategyOrder.indexOf(v); return i < 0 ? Infinity : i; };
+    selected.sort((a, b) => ix(a) - ix(b));
+  }
   return selected;
 }
+let strategyOrder = null;
 
 function setSelectedStrategies(strategies) {
-  const checkboxes = document.querySelectorAll('#strategy-checkboxes input[type="checkbox"]');
+  // A3-29: eski tekil metin de dizi gibi ele alınır; listede karşılığı olmayan değer geçici kutu olarak seçili kalır
+  const list = (Array.isArray(strategies) ? strategies : (strategies ? [strategies] : [])).filter(s => typeof s === 'string' && s);
+  strategyOrder = list;
+  const box = document.getElementById('strategy-checkboxes');
+  box.querySelectorAll('[data-temp="1"]').forEach(el => el.remove());
+  const isOther = s => s === 'Diğer' || s.startsWith('Diğer (');
+  const isFib = s => s === 'Fibonacci' || s.startsWith('Fibonacci (');
+  const otherStrategy = list.find(isOther);
+  const fibStrategy = list.find(isFib);
+  const checkboxes = box.querySelectorAll('input[type="checkbox"]');
+  const known = new Set([...checkboxes].map(cb => cb.value));
   checkboxes.forEach(cb => {
-    const isSelected = Array.isArray(strategies)
-      ? strategies.some(s => s === cb.value || (cb.value === 'Diğer' && s.startsWith('Diğer')) || (cb.value === 'Fibonacci' && s.startsWith('Fibonacci')))
-      : strategies === cb.value;
-    cb.checked = isSelected;
+    cb.checked = cb.value === 'Diğer' ? !!otherStrategy : cb.value === 'Fibonacci' ? !!fibStrategy : list.includes(cb.value);
   });
-  const otherStrategy = Array.isArray(strategies) ? strategies.find(s => s.startsWith('Diğer (')) : null;
   if (otherStrategy) {
-    const match = otherStrategy.match(/Diğer \((.*?)\)/);
+    const match = otherStrategy.match(/^Diğer \((.*)\)$/);
     if (match) document.getElementById('strategy-other-text').value = match[1];
   }
-  const fibStrategy = Array.isArray(strategies) ? strategies.find(s => s.startsWith('Fibonacci (')) : null;
   if (fibStrategy) {
-    const match = fibStrategy.match(/Fibonacci \((.*?)\)/);
+    const match = fibStrategy.match(/^Fibonacci \((.*)\)$/);
     if (match) setFibLevel(match[1]);
   }
+  const otherLabel = document.getElementById('strategy-other-cb').closest('label');
+  list.filter(s => s !== otherStrategy && s !== fibStrategy && !(known.has(s) && s !== 'Diğer' && s !== 'Fibonacci')).forEach(s => {
+    const lab = otherLabel.cloneNode(true);
+    lab.dataset.temp = '1';
+    const cb = lab.querySelector('input'); cb.removeAttribute('id'); cb.value = s; cb.checked = true;
+    lab.lastChild.textContent = ' ' + s + ' (listede yok)';
+    box.insertBefore(lab, otherLabel);
+  });
   checkOtherStrategy();
 }
 
@@ -2691,6 +2735,7 @@ function resetForm() {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
+  clearTempOptions(); // A3-29
   document.getElementById('f-emotion').value = '';
   document.querySelectorAll('#strategy-checkboxes input[type="checkbox"]').forEach(cb => cb.checked = false);
   document.getElementById('f-exit-date').value = '';
@@ -3574,12 +3619,15 @@ function editTrade(e, id) {
   document.getElementById('f-note').value = t.note || '';
 
   // Market + Symbol restore
+  clearTempOptions(); // A3-29: önceki düzenlemenin geçici seçenekleri
+  ensureOption(document.getElementById('f-market'), t.market);
   document.getElementById('f-market').value = t.market || 'Kripto';
   onMarketChange();
   const sel = document.getElementById('f-symbol-select');
   const preset = SYMBOL_PRESETS[t.market || 'Kripto'];
-  if (preset && preset.includes(t.symbol)) {
-    sel.value = t.symbol;
+  const pm = presetMatch(preset, t.symbol);
+  if (pm) {
+    sel.value = pm;
     document.getElementById('f-symbol').value = t.symbol;
     document.getElementById('symbol-custom-wrap').style.display = 'none';
   } else if (t.symbol) {
@@ -3587,13 +3635,13 @@ function editTrade(e, id) {
     document.getElementById('symbol-custom-wrap').style.display = '';
     document.getElementById('f-symbol').value = t.symbol;
   }
-  if (t.timeframe) document.getElementById('f-tf').value = t.timeframe;
+  if (t.timeframe) { ensureOption(document.getElementById('f-tf'), t.timeframe); document.getElementById('f-tf').value = t.timeframe; }
   
   setSelectedStrategies(t.strategies || t.strategy || []);
   setDir(t.direction || 'long');
-  if (t.emotion) document.getElementById('f-emotion').value = t.emotion;
+  if (t.emotion) { ensureOption(document.getElementById('f-emotion'), t.emotion); document.getElementById('f-emotion').value = t.emotion; }
   if (t.planFollowed) setPlan(t.planFollowed);
-  if (t.setupQuality) setSetupQuality(t.setupQuality);
+  if (t.setupQuality) { ensureOption(document.getElementById('f-quality'), t.setupQuality); setSetupQuality(t.setupQuality); }
   // Restore mistakes
   selectedMistakes = t.mistakes ? [...t.mistakes] : [];
   document.querySelectorAll('.mistake-item').forEach(m => {
@@ -3625,6 +3673,18 @@ function editTrade(e, id) {
     }
     if (t.mistakes && t.mistakes.length) {
       inlineMistakes = [...t.mistakes];
+      // A3-29: listede olmayan hata geçici satır olarak seçili görünür (veride zaten aynen kalır)
+      const ml = document.getElementById('inline-mistake-list');
+      inlineMistakes.forEach(v => {
+        if (typeof v !== 'string' || [...ml.querySelectorAll('.mistake-item')].some(m => m.dataset.val === v)) return;
+        const it = document.createElement('div');
+        it.className = 'mistake-item'; it.dataset.val = v; it.dataset.temp = '1';
+        it.setAttribute('onclick', 'toggleInlineMistake(this)');
+        const nm = document.createElement('span'); nm.className = 'mistake-name'; nm.textContent = v;
+        const ds = document.createElement('span'); ds.className = 'mistake-desc'; ds.textContent = 'Listede yok (kayıtlı değer)';
+        const pl = document.createElement('span'); pl.className = 'mistake-plus'; pl.textContent = '+';
+        it.append(nm, ds, pl); ml.appendChild(it);
+      });
       document.querySelectorAll('#inline-mistake-list .mistake-item').forEach(m => {
         m.classList.toggle('selected', inlineMistakes.includes(m.dataset.val));
       });
