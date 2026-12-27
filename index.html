@@ -482,12 +482,11 @@
           <select id="f-symbol-select" onchange="onSymbolPresetChange()" style="padding:8px 10px;font-size:13px;height:38px">
             <option value="">— seç —</option>
           </select>
+          <!-- Custom symbol input (shown only when "Diğer" selected or non-preset market) — Sembol sütununun içinde, satır altına düşmez -->
+          <div id="symbol-custom-wrap" style="display:none">
+            <input type="text" id="f-symbol" placeholder="Sembol/parite yazın" autocomplete="off" style="text-transform:uppercase;padding:8px 10px;font-size:13px;height:38px">
+          </div>
         </div>
-      </div>
-
-      <!-- Custom symbol input (shown only when "Diğer" selected or non-preset market) -->
-      <div class="form-group" id="symbol-custom-wrap" style="display:none">
-        <input type="text" id="f-symbol" placeholder="Sembol/parite yazın" autocomplete="off" style="text-transform:uppercase;padding:9px 12px;font-size:13px">
       </div>
 
       <div class="row-3">
@@ -1603,11 +1602,13 @@ function onMarketChange() {
     sel.innerHTML += '<option value="__other__">Diğer...</option>';
     sel.style.display = '';
     customWrap.style.display = 'none';
+    customWrap.style.marginTop = '6px'; // "Diğer..." seçilirse listenin altında
     custom.value = '';
   } else {
-    // No presets — always show text input
+    // No presets — always show text input (listenin yerinde, aynı satırda)
     sel.style.display = 'none';
     customWrap.style.display = '';
+    customWrap.style.marginTop = '0';
   }
 }
 
