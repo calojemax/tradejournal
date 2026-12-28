@@ -35,6 +35,9 @@
             emit(uid, [{ type: existed ? 'modified' : 'added', doc: mkDoc(id, v, true) }]);
           },
           async delete() {
+            if (window.__mockOffline) return new Promise(() => {}); // çevrimdışı: sunucu onayı hiç gelmez
+            const log = JSON.parse(localStorage.getItem('__mockfb_dellog') || '[]'); log.push(uid + '/' + id);
+            localStorage.setItem('__mockfb_dellog', JSON.stringify(log)); // buluttan silme günlüğü (A3-33)
             const s = load(); const v = (s[uid] || {})[id]; if (!v) return;
             delete s[uid][id]; save(s);
             emit(uid, [{ type: 'removed', doc: mkDoc(id, v) }]);
@@ -66,5 +69,17 @@
     auth,
     firestore: () => ({ collection: n => ({ doc: uid => ({ collection: c => tradesCol(uid) }) }) })
   };
-  window.__mockfb = { cloud: uid => load()[uid] || {} };
+  window.__mockfb = {
+    cloud: uid => load()[uid] || {},
+    deletes: () => JSON.parse(localStorage.getItem('__mockfb_dellog') || '[]'),
+    // Başka cihazdan yazma/silme (bu cihazın yankısı değil: hasPendingWrites false)
+    remoteSet(uid, id, v) {
+      const s = load(); s[uid] = s[uid] || {}; const existed = !!s[uid][id]; s[uid][id] = v; save(s);
+      emit(uid, [{ type: existed ? 'modified' : 'added', doc: mkDoc(id, v) }]);
+    },
+    remoteDelete(uid, id) {
+      const s = load(); const v = (s[uid] || {})[id]; if (!v) return; delete s[uid][id]; save(s);
+      emit(uid, [{ type: 'removed', doc: mkDoc(id, v) }]);
+    }
+  };
 })();
