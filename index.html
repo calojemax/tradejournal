@@ -1164,10 +1164,24 @@ const tradeHash = t => cyrb53(JSON.stringify(t));
 function cloudSyncedKey() { return 'tradelog_sync_' + cloud.user.uid; }
 function cloudLoadSynced() {
   try { cloud.synced = JSON.parse(localStorage.getItem(cloudSyncedKey()) || '{}'); } catch (e) { cloud.synced = {}; }
+  // A3-33: yerel veri IndexedDB'den güvenilir biçimde yüklenemediyse (açılamadı / kayıt yok / boş) haritadaki
+  // "yerelde olmayan" kayıtlar "burada silinmiş" sayılmaz: haritadan çıkarılır → buluttan yeniden iner, silinmez.
+  if (localLoadSuspect) {
+    const local = new Set(trades.map(t => String(t.id)));
+    Object.keys(cloud.synced).forEach(id => { if (!local.has(id)) delete cloud.synced[id]; });
+  }
 }
+// A3-33: harita (localStorage, eşzamanlı) ancak işlemler IndexedDB'ye (eşzamansız) yazıldıktan SONRA diske yazılır.
+// Eskiden harita önce yazılıyordu; sayfa IndexedDB işlemi bitmeden kapanırsa tarayıcı işlemi iptal eder ve sonraki
+// açılışta "haritada var, yerelde yok" = "burada silinmiş" sanılıp işlem BULUTTAN silinirdi. Bekleyen yazmalar bitince
+// o anki harita yazılır; son yazma başarısızsa yazılmaz (diskteki eski harita + eski işlemler tutarlı kalır).
 function cloudSaveSynced() {
   if (!cloud.user) return;
-  try { localStorage.setItem(cloudSyncedKey(), JSON.stringify(cloud.synced)); } catch (e) {}
+  const uid = cloud.user.uid;
+  whenTradesSaved().then(ok => {
+    if (!ok || !cloud.user || cloud.user.uid !== uid) return;
+    try { localStorage.setItem(cloudSyncedKey(), JSON.stringify(cloud.synced)); } catch (e) {}
+  });
 }
 function tradesCol() {
   return cloud.db.collection('users').doc(cloud.user.uid).collection('trades');
@@ -1361,9 +1375,10 @@ function cloudSubscribe() {
       cloud.initialSynced = true;
     }
 
+    // A3-33: önce işlemler (IndexedDB), sonra harita — harita yazımı bu kaydın bitmesini bekler
+    if (changed) dbSaveTrades(trades).catch(err => console.error('[cloud] local save', err));
     cloudSaveSynced();
     if (changed) {
-      dbSaveTrades(trades).catch(err => console.error('[cloud] local save', err));
       renderTradeList(); updateStats();
       if (document.getElementById('page-analytics')?.classList.contains('active')) updateAnalytics();
       if (document.getElementById('page-review')?.classList.contains('active')) renderReview();
@@ -1455,7 +1470,7 @@ async function cloudPush() {
       const worker = async () => { while (i < jobs.length) { const j = jobs[i++]; try { await j(); } catch (e) { failed = true; console.error('[cloud] write', e); } } };
       await Promise.all([worker(), worker(), worker(), worker()]);
     }
-    if (localModified) await dbSaveTrades(trades).catch(() => {});
+    if (localModified) { await dbSaveTrades(trades).catch(() => {}); cloudSaveSynced(); }
     setSyncStatus(failed ? 'error' : 'ok');
   } finally {
     cloud.pushing = false;
@@ -1528,7 +1543,7 @@ function openDB() {
 async function dbLoadTrades() {
   try {
     const db = await openDB();
-    return new Promise((resolve, reject) => {
+    return await new Promise((resolve, reject) => {
       const tx = db.transaction([STORE_NAME], 'readonly');
       const req = tx.objectStore(STORE_NAME).get('all');
       req.onsuccess = e => resolve(e.target.result || null);
@@ -1540,7 +1555,7 @@ async function dbLoadTrades() {
   }
 }
 
-async function dbSaveTrades(tradesArray) {
+async function writeTrades(tradesArray) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
     const tx = db.transaction([STORE_NAME], 'readwrite');
@@ -1551,8 +1566,29 @@ async function dbSaveTrades(tradesArray) {
   });
 }
 
+// A3-33: bekleyen işlem yazmaları izlenir; senkron haritası bunların bitmesini bekler (cloudSaveSynced).
+// IndexedDB işlemleri aynı depoda oluşturuldukları sırayla tamamlanır: en son biten yazma en son verilen dizidir.
+let _tradeSavesPending = 0, _lastTradeSaveOk = true;
+const _tradeSaveWaiters = [];
+function dbSaveTrades(tradesArray) {
+  _tradeSavesPending++;
+  const p = writeTrades(tradesArray);
+  p.then(() => { _lastTradeSaveOk = true; }, () => { _lastTradeSaveOk = false; }).then(() => {
+    if (--_tradeSavesPending === 0) _tradeSaveWaiters.splice(0).forEach(r => r(_lastTradeSaveOk));
+  });
+  return p;
+}
+/** Bekleyen bütün işlem yazmaları bitince çözülür: true = son yazma başarılı (diskteki dizi bellektekiyle aynı). */
+function whenTradesSaved() {
+  return _tradeSavesPending ? new Promise(r => _tradeSaveWaiters.push(r)) : Promise.resolve(_lastTradeSaveOk);
+}
+// A3-33: IndexedDB'den dolu bir dizi yüklenemediyse (açılamadı, kayıt yok, boş) yerel veri haritaya göre eksik
+// olabilir; giriş yapılınca haritadaki eksikler silme yerine yeniden indirilir (cloudLoadSynced).
+let localLoadSuspect = false;
+
 async function initStorage() {
   const dbTrades = await dbLoadTrades();
+  localLoadSuspect = !(dbTrades && dbTrades.length > 0);
   if (dbTrades && dbTrades.length > 0) {
     // IndexedDB has data, use it
     trades = dbTrades;
