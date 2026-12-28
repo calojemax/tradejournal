@@ -1633,6 +1633,16 @@ function clearTempOptions() {
   });
   strategyOrder = null;
 }
+// A3-32: zamanı boş/olmayan eski işlem düzenlenirken zaman seçimi boş görünür (kayıttaki değer kaydedince korunur)
+function selectEmptyTimeframe() {
+  const sel = document.getElementById('f-tf');
+  if (![...sel.options].some(o => o.value === '')) {
+    const o = document.createElement('option');
+    o.value = ''; o.textContent = '— (kayıtta yok)'; o.dataset.temp = '1';
+    sel.appendChild(o);
+  }
+  sel.value = '';
+}
 
 function onSymbolPresetChange() {
   const sel = document.getElementById('f-symbol-select');
@@ -2676,6 +2686,10 @@ function doSaveTrade() {
   if (existing) {
     // Edit mode: merge over existing, preserving fields that aren't in the form
     trade = { ...existing, ...formFields, ...statusFields };
+    // A3-32: zaman seçimi boşsa (kayıtta zaman yoktu, kullanıcı seçmedi) kayıttaki değer aynen kalır; alan yoksa eklenmez
+    if (formFields.timeframe === '') {
+      if ('timeframe' in existing) trade.timeframe = existing.timeframe; else delete trade.timeframe;
+    }
     // Only touch close data if the trade is being closed via this form
     // (i.e. it was open and now being closed, or already closed and user edits exit price)
     if (!isOpen && (existing.isOpen || exitPrice)) {
@@ -2728,6 +2742,11 @@ function doSaveTrade() {
 
 function resetForm() {
   if (!editingTradeId) localStorage.removeItem(DRAFT_KEY);
+  resetFormFields();
+}
+
+// Formu boşaltır; taslak anahtarlarına dokunmaz. A3-31: editTrade her düzenlemenin başında da çağırır
+function resetFormFields() {
   draftDirty = false;
   const cancelBtn = document.getElementById('btn-cancel-edit');
   if (cancelBtn) cancelBtn.style.display = 'none';
@@ -3604,6 +3623,7 @@ function editTrade(e, id) {
   if (!t) return;
   flushDraft(); // önceki formun bekleyen taslağı kendi anahtarına yazılır
   removeDraftBanner();
+  resetFormFields(); // A3-31: önceki işlemin değerleri boş alanlarda kalmaz
 
   // Switch to add page
   switchPage('add', document.querySelector('.tab'));
@@ -3636,6 +3656,7 @@ function editTrade(e, id) {
     document.getElementById('f-symbol').value = t.symbol;
   }
   if (t.timeframe) { ensureOption(document.getElementById('f-tf'), t.timeframe); document.getElementById('f-tf').value = t.timeframe; }
+  else selectEmptyTimeframe(); // A3-32
   
   setSelectedStrategies(t.strategies || t.strategy || []);
   setDir(t.direction || 'long');
@@ -3775,19 +3796,21 @@ function updateAnalytics() {
   document.getElementById('a-worst').textContent = pnlList.length ? `-$${Math.abs(worst).toFixed(2)}` : '—';
   document.getElementById('a-worst-sym').textContent = closed.find(t=>t.pnl===worst)?.symbol || '';
 
-  // Strategy
+  // Strategy — A3-30: strategies dizisi sayılır; dizi yoksa ya da boşsa eski tekil `strategy`. Bir işlemde aynı değer bir kez sayılır.
   const strats = {};
   closed.forEach(t => {
-    if (!t.strategy) return;
-    if (!strats[t.strategy]) strats[t.strategy] = {total:0,wins:0};
-    strats[t.strategy].total++;
-    if (t.outcome === 'win') strats[t.strategy].wins++;
+    const list = Array.isArray(t.strategies) && t.strategies.length ? t.strategies : (t.strategy ? [t.strategy] : []);
+    new Set(list.filter(s => typeof s === 'string' && s)).forEach(s => {
+      if (!strats[s]) strats[s] = {total:0,wins:0};
+      strats[s].total++;
+      if (t.outcome === 'win') strats[s].wins++;
+    });
   });
   document.getElementById('strategy-breakdown').innerHTML = Object.keys(strats).length === 0
     ? '<span style="color:var(--muted);font-size:13px">Strateji verisi yok</span>'
     : Object.entries(strats).sort((a,b)=>b[1].total-a[1].total).map(([name,s]) => {
         const wr = Math.round(s.wins/s.total*100);
-        return `<div class="symbol-row"><span class="symbol-name">${name}</span><div class="symbol-meta"><div class="${wr>=50?'pos':'neg'}" style="font-weight:700;font-family:'Space Mono',monospace">${wr}%</div><div class="symbol-trades">${s.total} işlem</div></div></div>`;
+        return `<div class="symbol-row"><span class="symbol-name">${esc(name)}</span><div class="symbol-meta"><div class="${wr>=50?'pos':'neg'}" style="font-weight:700;font-family:'Space Mono',monospace">${wr}%</div><div class="symbol-trades">${s.total} işlem</div></div></div>`;
       }).join('');
 
   // Symbols
