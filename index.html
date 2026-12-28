@@ -1142,6 +1142,9 @@ const cloud = {
   auth: null, db: null, user: null, unsub: null,
   synced: {},            // tradeId -> hash of last version known to be in the cloud
   initialSynced: false,  // first server snapshot processed?
+  deleted: {},           // A3-33: tradeId -> 1, kullanıcının açıkça sildiği (buluttan silinmesi bekleyen) işlemler
+  remote: {},            // A3-33: son anlık görüntüdeki bulut belgeleri (id -> data), geri yükleme için
+  bulkDeleteOk: false,   // A3-33: SIFIRLA onaylandı; toplu silme için ikinci kez sorulmaz
   pushTimer: null, pushing: false, pushAgain: false,
   status: 'off'          // off | syncing | ok | offline | error
 };
@@ -1170,6 +1173,35 @@ function cloudLoadSynced() {
     const local = new Set(trades.map(t => String(t.id)));
     Object.keys(cloud.synced).forEach(id => { if (!local.has(id)) delete cloud.synced[id]; });
   }
+}
+// A3-33 (B): buluttan YALNIZ kullanıcının açıkça sildiği işlemler silinir (deleteTrade, SIFIRLA). İstek, sayfa
+// kapanırsa kaybolmasın diye hemen ek anahtara yazılır: tradelog_deleted_{uid} (eski sürümler bu anahtarı görmez).
+// Haritada olup yerelde olmayan ama açıkça silinmemiş işlem silinmez, buluttan yeniden indirilir.
+function cloudDeletedKey() { return 'tradelog_deleted_' + cloud.user.uid; }
+function cloudLoadDeleted() {
+  try { cloud.deleted = JSON.parse(localStorage.getItem(cloudDeletedKey()) || '{}') || {}; } catch (e) { cloud.deleted = {}; }
+}
+function cloudSaveDeleted() {
+  if (!cloud.user) return;
+  try {
+    if (Object.keys(cloud.deleted).length) localStorage.setItem(cloudDeletedKey(), JSON.stringify(cloud.deleted));
+    else localStorage.removeItem(cloudDeletedKey());
+  } catch (e) {}
+}
+function cloudMarkDeleted(ids) {
+  if (typeof cloud === 'undefined' || !cloud.user) return;
+  ids.forEach(id => { cloud.deleted[String(id)] = 1; });
+  cloudSaveDeleted();
+}
+// Son anlık görüntüdeki bulut sürümünü yerele geri koyar (en yeni üstte); yoksa false
+function cloudRestoreFromRemote(id) {
+  const data = cloud.remote[id];
+  if (typeof data !== 'string') return false;
+  const t = JSON.parse(data);
+  const pos = trades.findIndex(x => Number(x.id) < Number(t.id));
+  if (pos === -1) trades.push(t); else trades.splice(pos, 0, t);
+  cloud.synced[id] = cyrb53(data);
+  return true;
 }
 // A3-33: harita (localStorage, eşzamanlı) ancak işlemler IndexedDB'ye (eşzamansız) yazıldıktan SONRA diske yazılır.
 // Eskiden harita önce yazılıyordu; sayfa IndexedDB işlemi bitmeden kapanırsa tarayıcı işlemi iptal eder ve sonraki
@@ -1235,6 +1267,7 @@ function cloudInit() {
     if (user) {
       document.getElementById('sync-menu-user').textContent = user.email || user.displayName || '';
       cloudLoadSynced();
+      cloudLoadDeleted();
       cloudDropForeign(user.uid);
       cloudSubscribe();
     } else {
@@ -1291,7 +1324,8 @@ async function cloudSignOut() {
   if (cloud.unsub) { cloud.unsub(); cloud.unsub = null; }
   cloud.user = null; cloud.initialSynced = false; clearTimeout(cloud.pushTimer);
   // Haritayı da sil: kalırsa aynı hesapla dönüşte bulut kayıtları "burada silinmiş" sanılıp buluttan silinir
-  try { localStorage.removeItem('tradelog_sync_' + uid); } catch (e) {}
+  try { localStorage.removeItem('tradelog_sync_' + uid); localStorage.removeItem('tradelog_deleted_' + uid); } catch (e) {}
+  cloud.deleted = {};
   cloudClearLocalView();
   showToast('Çıkış yapıldı');
 }
@@ -1326,8 +1360,11 @@ function cloudDropForeign(uid) {
 
 // ── PULL: cloud → local ──
 function cloudSubscribe() {
+  cloud.remote = {};
   cloud.unsub = tradesCol().onSnapshot({ includeMetadataChanges: false }, snap => {
-    let changed = false;
+    let changed = false, delChanged = false;
+    cloud.remote = {};
+    snap.docs.forEach(d => { const v = d.data(); if (v && typeof v.data === 'string') cloud.remote[d.id] = v.data; });
 
     snap.docChanges().forEach(ch => {
       const id = ch.doc.id;
@@ -1336,6 +1373,7 @@ function cloudSubscribe() {
       if (ch.type === 'removed') {
         if (idx >= 0 && tradeHash(trades[idx]) === cloud.synced[id]) { trades.splice(idx, 1); changed = true; }
         delete cloud.synced[id];
+        if (cloud.deleted[id]) { delete cloud.deleted[id]; delChanged = true; }
         return;
       }
       if (ch.doc.metadata.hasPendingWrites) return; // our own write echo
@@ -1353,7 +1391,8 @@ function cloudSubscribe() {
         cloud.synced[id] = rh; changed = true;
       } else {
         // Known version but missing locally → deleted here, deletion pending push
-        if (cloud.synced[id] === rh) return;
+        // A3-33: yalnız açıkça silindiyse; değilse (yerel kayıt kaybı) buluttan yeniden indirilir
+        if (cloud.synced[id] === rh && cloud.deleted[id]) return;
         const t = JSON.parse(d.data);
         const pos = trades.findIndex(x => Number(x.id) < Number(t.id)); // keep newest-first order
         if (pos === -1) trades.push(t); else trades.splice(pos, 0, t);
@@ -1372,9 +1411,12 @@ function cloudSubscribe() {
         }
       }
       Object.keys(cloud.synced).forEach(id => { if (!remoteIds.has(id)) delete cloud.synced[id]; });
+      // Bulutta artık olmayan işlemin silme isteği tamamlanmıştır
+      Object.keys(cloud.deleted).forEach(id => { if (!remoteIds.has(id)) { delete cloud.deleted[id]; delChanged = true; } });
       cloud.initialSynced = true;
     }
 
+    if (delChanged) cloudSaveDeleted();
     // A3-33: önce işlemler (IndexedDB), sonra harita — harita yazımı bu kaydın bitmesini bekler
     if (changed) dbSaveTrades(trades).catch(err => console.error('[cloud] local save', err));
     cloudSaveSynced();
@@ -1440,6 +1482,33 @@ async function cloudPush() {
   let localModified = false, failed = false;
 
   try {
+    // A3-33 (B): buluttan silme yalnız açıkça silinenler için; diğer eksikler buluttan geri yüklenir
+    const present = new Set(trades.map(t => String(t.id)));
+    let markChanged = false, restored = false;
+    Object.keys(cloud.deleted).forEach(id => { if (present.has(id)) { delete cloud.deleted[id]; markChanged = true; } }); // geri gelmiş/eskimiş istek
+    let toDelete = [];
+    Object.keys(cloud.synced).forEach(id => {
+      if (present.has(id)) return;
+      if (cloud.deleted[id]) { toDelete.push(id); return; }
+      if (cloudRestoreFromRemote(id)) restored = true; else delete cloud.synced[id];
+    });
+    // Toplu silme koruması: tek seferde 5'ten fazla ya da (birden çoksa) yerel sayının %50'sinden fazlası
+    const n = toDelete.length;
+    if (n && !cloud.bulkDeleteOk && (n > 5 || (n > 1 && n > (trades.length + n) * 0.5))) {
+      if (!confirm(`⚠️ ${n} işlem buluttan da silinecek (tüm cihazlardan kaybolur).\nDevam edilsin mi?\n\nİptal: buluttan silinmez, işlemler buluttan geri yüklenir.`)) {
+        toDelete.forEach(id => { delete cloud.deleted[id]; if (cloudRestoreFromRemote(id)) restored = true; else delete cloud.synced[id]; });
+        toDelete = []; markChanged = true;
+      }
+    }
+    if (n) cloud.bulkDeleteOk = false;
+    if (markChanged) cloudSaveDeleted();
+    if (restored) {
+      dbSaveTrades(trades).catch(err => console.error('[cloud] local save', err));
+      cloudSaveSynced();
+      renderTradeList(); updateStats();
+    }
+    const deleteSet = new Set(toDelete);
+
     const localIds = new Set();
     const jobs = [];
     for (const t of trades) {
@@ -1456,9 +1525,10 @@ async function cloudPush() {
       });
     }
     Object.keys(cloud.synced).forEach(id => {
-      if (!localIds.has(id)) jobs.push(async () => {
+      if (!localIds.has(id) && deleteSet.has(id)) jobs.push(async () => {
         await col.doc(id).delete();
         delete cloud.synced[id];
+        delete cloud.deleted[id]; cloudSaveDeleted();
         cloudSaveSynced();
       });
     });
@@ -3770,6 +3840,7 @@ function editTrade(e, id) {
 function deleteTrade(e, id) {
   e.stopPropagation();
   if (confirm('Bu işlemi silmek istiyor musun?')) {
+    cloudMarkDeleted([id]); // A3-33: açık silme — buluttan da silinir
     trades = trades.filter(t => t.id !== id);
     saveData(); renderTradeList(); updateStats();
     showToast('Silindi');
@@ -3921,6 +3992,11 @@ function exportToExcel() {
 function resetAllData() {
   const cloudWarn = (typeof cloud !== 'undefined' && cloud.user) ? '\n\n⚠️ Bulut hesabındaki veriler de silinir — tüm cihazlardan kaybolur!' : '';
   if (confirm('Tüm işlemleri silmek istediğine emin misin? Bu işlem geri alınamaz.' + cloudWarn)) {
+    // A3-33: açık toplu silme — buluttan da silinir, toplu silme koruması ikinci kez sormaz
+    if (typeof cloud !== 'undefined' && cloud.user) {
+      cloudMarkDeleted([...trades.map(t => t.id), ...Object.keys(cloud.synced)]);
+      cloud.bulkDeleteOk = true;
+    }
     trades = [];
     saveData();
     // Also clear legacy localStorage
