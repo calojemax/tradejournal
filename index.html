@@ -2143,7 +2143,7 @@ function attachDraftListeners() {
 async function init() {
   renderReviewScales();
   const now = new Date();
-  document.getElementById('f-date').value = now.toISOString().slice(0,10);
+  document.getElementById('f-date').value = localYmd(now);
   // Load trades from IndexedDB (async). Falls back to localStorage if IndexedDB unavailable.
   await initStorage();
   renderTradeList();
@@ -2286,7 +2286,7 @@ function setTradeStatus(status) {
   if (reviewSection) reviewSection.style.display = status === 'closed' ? 'block' : 'none';
   if (status === 'closed') {
     const now = new Date();
-    document.getElementById('f-exit-date').value = now.toISOString().slice(0,10);
+    document.getElementById('f-exit-date').value = localYmd(now);
   }
 }
 
@@ -3064,7 +3064,7 @@ function openPartialCloseModal(id) {
 
   document.getElementById('pc-price').value = '';
   document.getElementById('pc-size').value = '';
-  document.getElementById('pc-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('pc-date').value = localYmd();
   document.getElementById('pc-note').value = '';
   document.getElementById('pc-calc').className = 'calc-box';
   document.getElementById('pc-calc').innerHTML = '<div class="calc-empty">Fiyat ve miktar gir → kısmi P&L hesaplanır</div>';
@@ -3300,7 +3300,7 @@ function openCloseModal(id) {
 
   document.getElementById('cf-exit').value = '';
   document.getElementById('cf-note').value = '';
-  document.getElementById('cf-date').value = new Date().toISOString().slice(0,10);
+  document.getElementById('cf-date').value = localYmd();
   document.getElementById('close-calc-box').className = 'calc-box';
   document.getElementById('close-calc-box').innerHTML = '<div class="calc-empty">Kapanış fiyatı gir → P&L ve sonuç otomatik hesaplanır</div>';
 
@@ -4122,25 +4122,44 @@ function confirmChecklist() {
 }
 
 // ── DISCIPLINE WARNINGS ──
+// A3-39: yerel takvime göre "YYYY-MM-DD" (UTC değil; TR'de 00:00-03:00 arası önceki güne düşmesin)
+function localYmd(d = new Date()) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+// A3-39: kapalı işlemler, en yeni KAPANAN başta. trades dizisi en yeni başta tutulur ama sıraya güvenilmez.
+// Kural: kapanış günü (exitDate → exitTime'ın gün kısmı → date) geç olan önce; aynı günde giriş date+time (saat boşsa
+// 00:00); yine eşitse id (oluşturma ms) büyük olan; o da eşitse dizideki sıra. Kapanış saati kayıtlarda yok.
+function closedNewestFirst(list) {
+  const day = v => { const m = typeof v === 'string' ? /^(\d{4}-\d{2}-\d{2})/.exec(v.trim()) : null; return m ? m[1] : ''; };
+  const ts = t => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(t.date || '').trim()); if (!m) return -Infinity;
+    const h = /^(\d{1,2}):(\d{2})/.exec(String(t.time || '').trim());
+    const v = new Date(+m[1], +m[2] - 1, +m[3], h ? +h[1] : 0, h ? +h[2] : 0).getTime(); return isNaN(v) ? -Infinity : v; };
+  const num = v => { const n = Number(v); return isFinite(n) ? n : -Infinity; };
+  return (list || []).map((t, i) => ({ t, i })).filter(x => x.t && !x.t.isOpen)
+    .map(x => ({ t: x.t, i: x.i, d: day(x.t.exitDate) || day(x.t.exitTime) || day(x.t.date), e: ts(x.t), n: num(x.t.id) }))
+    .sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : 0) || (b.e > a.e ? 1 : b.e < a.e ? -1 : 0) || (b.n > a.n ? 1 : b.n < a.n ? -1 : 0) || a.i - b.i)
+    .map(x => x.t);
+}
 function updateDisciplineWarnings() {
   const container = document.getElementById('discipline-warnings');
   if (!container) return;
   const warnings = [];
 
-  const today = new Date().toISOString().slice(0,10);
+  const today = localYmd();
   const todaysTrades = trades.filter(t => t.date === today);
   if (todaysTrades.length >= 3) {
     warnings.push({ icon: '🚨', text: `Bugün ${todaysTrades.length} trade açtın. Overtrading riski.`, color: 'red' });
   }
 
   // Last 3 trades win streak
-  const closed = trades.filter(t => !t.isOpen).slice(-3);
+  const closedNewest = closedNewestFirst(trades);
+  const closed = closedNewest.slice(0, 3);
   if (closed.length === 3 && closed.every(t => t.outcome === 'win')) {
     warnings.push({ icon: '⚡', text: 'Son 3 trade kazanç. Overconfidence — kurallarına sıkı sıkı bağlı kal.', color: 'orange' });
   }
 
   // Last trade was loss → revenge risk
-  const lastClosed = trades.filter(t => !t.isOpen).slice(-1)[0];
+  const lastClosed = closedNewest[0];
   if (lastClosed && lastClosed.outcome === 'loss') {
     const lastDate = lastClosed.date + ' ' + (lastClosed.time || '00:00');
     const lastTime = new Date(lastDate).getTime();
